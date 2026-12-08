@@ -251,7 +251,7 @@ export default function Home() {
     setExampleBusy(null);
   };
   return (
-    <div className="home" role="region" aria-label={t('首页')} aria-busy={busy || initBusy || exampleBusy !== null || openBusy}>
+    <div className="home" role="region" aria-label={t('首页')} aria-busy={busy || initBusy || exampleBusy !== null || revealDirBusy || openBusy}>
       {/* ：欢迎页照 VS Code 欢迎页——**左对齐两栏**（左＝「开始」＋「最近」，右＝工程内容卡），
           退役旧的居中卡片流。锚一颗不少：data-home-* 全保留（活闸族/tauriMirror 咬着）。 */}
       <div className="welcome-head">
@@ -410,8 +410,9 @@ export default function Home() {
           )}
         </div>
       </div>
-      {/* ：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。 */}
-      {cfgLine && <p className="d" data-home-config role="status" aria-live="polite">{cfgLine}</p>}
+      {/* ：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。92-1：live region 常驻
+          （⛔ 与内容同帧插入——读屏对「节点插入即带文本」不保证播报），空态不留高度。 */}
+      <p className="d" data-home-config role="status" aria-live="polite" aria-atomic="true">{cfgLine}</p>
       {/* ：当前工程目录（路径真值；桌面壳状态栏已有同一颗，首页不再重复——R667v）。 */}
       {rootLine && !isDesktopShell() && <p className="d" data-home-root>{rootLine}</p>}
     </div>

@@ -51,7 +51,7 @@ import { parseVerilogInstances, parseVerilogModules, parseVerilogInstancesWithLi
 import * as mainParse from '../../shared/verilogParse';
 import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel';
 import { pushToAllCanvases } from './activeCanvas';   // R502 A1＋X24（20 号档）：sim.* 六颗的宿主投递件——桌面 app.emit 同形**广播**（旧 pushToActiveCanvas 单发＝双画布同开另一颗永远收不到）
-import { waitForCanvasAck, ACK_TIMEOUT_MS, type CanvasAckBody } from './canvasAck';   // R502 A1：回程路等待表（⇔ 桌面 canvas_ack.rs）
+import { waitForCanvasAck, ACK_TIMEOUT_MS, COPY_ACK_TIMEOUT_MS, type CanvasAckBody } from './canvasAck';   // R502 A1：回程路等待表（⇔ 桌面 canvas_ack.rs）
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { isExcludedDirName } from '../../shared/projectScan';   // res.searchProject 的目录排除尺（与走树/事件同一把）
 import { globAllows } from '../../shared/searchGlobs';          // R456：include/exclude 两壳同形判据
@@ -338,7 +338,7 @@ function publishedToolSchema(id: string, schema: ToolSchema) {
 /** MCP 无 files 模式：编译画布收集主图/子部件并经既有 host.copyToSandbox RPC 落盘，回执才交真实路径。 */
 async function copyCurrentCompileCanvasToSandbox(): Promise<string[]> {
   const id = newTraceId();
-  const ackP = waitForCanvasAck(id);
+  const ackP = waitForCanvasAck(id, COPY_ACK_TIMEOUT_MS);
   void ackP.catch(() => undefined);   // push 慢过帽时也有人接；真下落仍由下面 try/catch 折成 TOOL_TIMEOUT
   const pushed = await pushToAllCanvases({
     vvh: 'push', op: 'canvasCmd', cmd: 'copyToSandbox', id, args: { canvas: 'compile' },
@@ -351,7 +351,7 @@ async function copyCurrentCompileCanvasToSandbox(): Promise<string[]> {
   try {
     ack = await ackP;
   } catch {
-    throw new ToolError('TOOL_TIMEOUT', `[API_TOOL_TIMEOUT] host.copyToSandbox 发出后 ${ACK_TIMEOUT_MS}ms 内没等到画布回执（编译画布没开？）`,
+    throw new ToolError('TOOL_TIMEOUT', `[API_TOOL_TIMEOUT] host.copyToSandbox 发出后 ${COPY_ACK_TIMEOUT_MS}ms 内没等到画布回执（编译画布没开？）`,
       '', '先确认编译画布开着；超时可能发生在落盘过程中，核对沙盒目录后再决定是否重试');
   }
   if (!ack.ok) {

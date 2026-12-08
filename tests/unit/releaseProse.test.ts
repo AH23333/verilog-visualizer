@@ -29,8 +29,8 @@ const legsOf = (script: string): string[] => scripts[script].split('&&').map(can
 
 /** 腿名 → 文档里可能怎么写（中文叙述的别名，逐颗写死，⛔ 模糊匹配）。 */
 const ALIAS: Record<string, string[]> = {
-  'pnpm test': ['`pnpm test`', '测试'],
-  'pnpm ext:build': ['`pnpm ext:build`', '宿主产物'],
+  'pnpm test': ['`pnpm test`', '测试', '单测'],
+  'pnpm ext:build': ['`pnpm ext:build`', '宿主产物', '扩展构建'],
   'cargo test': ['`cargo test', 'cargo test'],
   'tauri build': ['`tauri build`', 'tauri build'],
   'typecheck': ['typecheck'],
@@ -41,10 +41,8 @@ const ALIAS: Record<string, string[]> = {
 
 /** 活叙述锚点：一颗＝（档・**逐字** locating 串・归属那颗脚本）。锚点找不到＝叙述被改了而本尺⛔ 跟着改（③ 那格当场红）。 */
 const SITES: Array<{ file: string; anchor: string; script: string }> = [
-  { file: 'README.md', anchor: '出安装包 `pnpm app:build`（R232／#165 起这条先跑', script: 'app:build' },
-  { file: 'README.md', anchor: '这条现在自带 `pnpm ext:build` ＋ `pnpm test` ＋ `cargo test` 三腿', script: 'app:build' },
-  { file: 'README.md', anchor: '桌面安装包＝`pnpm app:build`（先 `pnpm ext:build` ＋ `pnpm test` ＋ `cargo test`，再官方 tauri build）', script: 'app:build' },
-  { file: 'README.md', anchor: '扩展壳安装物＝`pnpm ext:package` 出 .vsix（同样先 typecheck ＋ 测试）', script: 'ext:package' },
+  { file: 'README.md', anchor: '| `pnpm app:build` | 桌面安装包：扩展构建 → 单测 → Rust 测试 → `tauri build` |', script: 'app:build' },
+  { file: 'README.md', anchor: '| `pnpm ext:package` | 扩展壳安装包：typecheck → 单测 → 构建 → 扩展同步 → vsce 打包 |', script: 'ext:package' },
   { file: 'docs/PRODUCT_FORM_AND_HANDOFF.md', anchor: '**发版**：`pnpm ext:build` → `pnpm test` → `cargo test --manifest-path', script: 'app:build' },
   { file: 'docs/PRODUCT_FORM_AND_HANDOFF.md', anchor: '现＝typecheck ＋ `pnpm test` ＋ 构建 ＋ 同步 ＋ vsce', script: 'ext:package' },
 ];
@@ -95,9 +93,7 @@ describe('发版叙述 ⇔ `package.json` 真串（#168・两头判据）', () =
     expect(unknown, '这些命令片段⛔ 在 `package.json` 那颗串里：\n' + unknown.join('\n')).toEqual([]);
   });
 
-  it('④ 废止陈述：README 说⛔ 再用基座那条 gulp 打包线 ⇒ 所有 scripts 里⛔ 得有 gulp', () => {
-    const readme = read('README.md');
-    expect(readme, 'README 那句"⛔ 再用基座那条 gulp 打包线"没了＝本格的反面陈述要跟着改').toContain('gulp 打包线');
+  it('④ 废止陈述：所有 scripts 里⛔ 再有基座那条 gulp 打包线', () => {
     const withGulp = Object.entries(scripts).filter(([, v]) => v.includes('gulp')).map(([k]) => k);
     expect(withGulp, `这些官方命令又去吃已废止的基座 gulp 线：${withGulp.join(' / ')}`).toEqual([]);
   });

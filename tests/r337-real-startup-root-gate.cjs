@@ -11,9 +11,9 @@
  *       （＝双击 `.exe` 那一档）→ source==='lastProject'＋首页＝那颗＋「上次挑的那颗」
  *   [3] noProjectChosen 档：last-project.json 撤走＋cwd=exe 目录 → source==='noProjectChosen'＋
  *       首页＝exe 目录＋「还没选过工程——用菜单…」
- *   [4] 自动摆框：[3] 那颗进程起手自己把原生选目录框摆到面前（#32770 在场）——⛔ 要求先发现菜单
- *   [5] 写臂（本跑真验）：在 [4] 那颗自动框里真挑 [1] 那颗证人目录（UIA 填＋点「选择文件夹」）→
- *       last-project.json 真被写成那颗＋新进程（ppid=本格进程）＋新窗标题＝选中那颗
+ *   [4] 不自动摆框：[3] 那颗进程停在欢迎页，起手不再把原生选目录框摆到面前（#32770 不在场）
+ *   [5] 写臂（本跑真验）：点欢迎页「打开工程文件夹…」→ 原生框出现，在框里真挑 [1] 那颗证人目录
+ *       （UIA 填＋点「选择文件夹」）→ last-project.json 真被写成那颗＋新进程（ppid=本格进程）＋新窗标题＝选中那颗
  * 证人目录＝%TEMP%\deveco\r337-witness-launched／r337-witness-last（仓外＝零仓污染），内含 r337x.v；
  * last-project.json＝%APPDATA%\com.verilogviz.app\（起手原样备份，finally 原样还原）。
  * 不进 run-all GATES（跑批无真窗可连）・也⛔ 进 vitest——牙＝真 app 本身，哪一步证不到就是真机真断了那根线。
@@ -264,9 +264,26 @@ async function main() {
       ok3 ? `projectRoot=${stripPrefix(r3.reply.data.projectRoot)}・根行「${r3.line.replace(/\s+/g, ' ')}」`
         : `r3=${JSON.stringify(r3 && { fatal: r3.fatal, source: r3.reply && r3.reply.data && r3.reply.data.projectRootSource, root: r3.reply && r3.reply.data && r3.reply.data.projectRoot, line: r3.line })}`);
 
-    // ── [4] 自动摆框：[3] 那颗进程起手自己把原生选目录框摆到面前
-    let dialogOpen = false;
+    // ── [4] 不自动摆框：[3] 那颗进程停在欢迎页，起手不把原生选目录框摆到面前
+    let autoDialog = false;
     if (ok3) {
+      const until = Date.now() + 2500;
+      while (Date.now() < until && !autoDialog) {
+        const c = ps(['-Action', 'windows', '-AppPid', String(w3Pid)]);
+        autoDialog = !!c.dialogOpen;
+        if (!autoDialog) await sleep(400);
+      }
+    }
+    step(4, ok3 && !autoDialog, '未选择工程：停在欢迎页（⛔ 起手自动摆选框）',
+      !ok3 ? '跳过（[3] 没绿）' : autoDialog ? `框挂在 pid=${w3Pid} 名下——自动弹框回潮` : '欢迎页在・选框不在场');
+
+    // ── [5] 写臂（本跑真验）：点欢迎页「打开工程文件夹…」→ 原生框真出现 → 真挑 [1] 那颗证人目录
+    let clicked = false;
+    if (ok3 && conn) {
+      clicked = !!(await conn.evalExpr('(() => { const b = document.querySelector("[data-home-open-folder]"); if (!b) return false; b.click(); return true; })()'));
+    }
+    let dialogOpen = false;
+    if (clicked) {
       const until = Date.now() + 30000;
       while (Date.now() < until && !dialogOpen) {
         const c = ps(['-Action', 'windows', '-AppPid', String(w3Pid)]);
@@ -274,10 +291,6 @@ async function main() {
         if (!dialogOpen) await sleep(800);
       }
     }
-    step(4, dialogOpen, '自动摆框：noProjectChosen 起手自动把原生选目录框摆到面前（#32770 在场）',
-      dialogOpen ? `框挂在 pid=${w3Pid} 名下` : '30 秒内没等到那颗框（setup 里 open_project 那一支没走？）');
-
-    // ── [5] 写臂（本跑真验）：在 [4] 那颗自动框里真挑 [1] 那颗证人目录 → last-project.json 真被写＋新进程＋新窗标题
     let pick = null;
     let child = null;
     if (dialogOpen) pick = ps(['-Action', 'pick', '-AppPid', String(w3Pid), '-Dir', WITNESS_LAUNCHED, '-TimeoutSec', '40']);
@@ -289,10 +302,10 @@ async function main() {
     const wroteOk = !!(wrote && wrote.projectDir === WITNESS_LAUNCHED);
     if (pickedOk) child = ps(['-Action', 'child', '-AppPid', String(w3Pid), '-ExpectDir', WITNESS_LAUNCHED, '-TimeoutSec', '120']);
     if (child && child.childPid) childPid = child.childPid;
-    const ok5 = !!(pickedOk && wroteOk && child && child.found && child.titleIsWitness);
-    step(5, ok5, '写臂（本跑真验）：自动框里真挑 [1] 那颗 → last-project.json 真被写成那颗＋新进程（ppid=本格）＋新窗标题＝选中那颗',
+    const ok5 = !!(clicked && dialogOpen && pickedOk && wroteOk && child && child.found && child.titleIsWitness);
+    step(5, ok5, '写臂（本跑真验）：点欢迎页「打开工程文件夹…」→ 真框里挑 [1] 那颗 → last-project.json 真被写成那颗＋新进程＋新窗标题＝选中那颗',
       ok5 ? `last-project.json={"projectDir":"${wrote.projectDir}"}・子 pid=${childPid}・子窗标题「${child.titleStripped}」`
-        : `picked=${pickedOk ? '真选到・框关' : JSON.stringify(pick)}・last-project.json=${wroteOk ? '对上' : JSON.stringify(wrote)}・child=${child ? (child.found ? '在・标题' + child.titleStripped : '没等到') : '没查'}`);
+        : `clicked=${clicked}・dialog=${dialogOpen}・picked=${pickedOk ? '真选到・框关' : JSON.stringify(pick)}・last-project.json=${wroteOk ? '对上' : JSON.stringify(wrote)}・child=${child ? (child.found ? '在・标题' + child.titleStripped : '没等到') : '没查'}`);
   } finally {
     // ── 收尾：杀全部子树（框随树死）＋还原 last-project.json＋收 vite（自己起的才收）＋合 CDP
     if (childPid > 0) killTree(childPid);

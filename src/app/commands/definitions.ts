@@ -190,6 +190,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('切换终端'),
     category: () => t('视图'),
     keybinding: { base: 'Mod+`' },
+    isChecked: (ctx) => ctx.panelOpen && ctx.terminalOpen === true,   // 97-1：视图组 toggle 勾态族补漏颗
     menu: { group: 'view', order: 31 },
     run: (ctx) => ctx.toggleTerminal(),
   },
@@ -664,6 +665,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'editor.toggleColumnSelection',
     title: () => t('切换列选择模式'),
     category: () => t('编辑器'),
+    isChecked: (ctx) => ctx.columnSelectionOn?.() === true,   // 88-1：R666y 勾态族补漏颗
     menu: { group: 'selection', order: 20 },
     run: (ctx) => ctx.toggleColumnSelection(),
   },

@@ -622,8 +622,14 @@ export function saveGateFromCellsToFolder(name: string, cellsJson: any, folder =
 /**
  * 剥离已绑定实例的内嵌 subcircuitGraph（持久化瘦身 + 单一真源）。
  * 只处理顶层 cells；解析失败原样返回。
+ * UI-92：导入时若本地同名部件与内嵌快照实现不同，默认保留内嵌快照——
+ * 不能让分享文件静默改绑到另一份本地实现。
  */
-export function stripBoundInlineJson(graphJsonText: string, scope = ''): string {
+export function stripBoundInlineJson(
+  graphJsonText: string,
+  scope = '',
+  opts?: { preserveDifferentInline?: boolean },
+): string {
   try {
     const obj = JSON.parse(graphJsonText);
     if (!Array.isArray(obj?.cells)) return graphJsonText;
@@ -632,6 +638,12 @@ export function stripBoundInlineJson(graphJsonText: string, scope = ''): string 
       if (c?.type !== 'Subcircuit') continue;
       const name = String(c.celltype || '');
       if (name && partExists(name, scope) && c.subcircuitGraph) {
+        if (opts?.preserveDifferentInline) {
+          const local = resolveDefCells(name, scope);
+          let same = false;
+          try { same = !!local && JSON.stringify(local.cells) === JSON.stringify(c.subcircuitGraph.cells); } catch { same = false; }
+          if (!same) continue;
+        }
         delete c.subcircuitGraph;
         touched = true;
       }

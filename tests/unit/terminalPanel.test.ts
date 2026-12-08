@@ -92,7 +92,8 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
   });
   it('复用优先（list→reconcile→首个活会话 attach——面板重开⛔ 重造 shell）＋回放 read(since:0)＋seq 台账跟 r.to', () => {
     expect(tp).toContain('const list = await bridgeTermList();');
-    expect(tp).toContain('reconcileTabs([], list.sessions, cwdBase)');
+    expect(tp, 'UI-135：只接管本窗持凭证的会话').toContain('const owned = ownedSessions(list.sessions);');
+    expect(tp).toContain('reconcileTabs([], owned, cwdBase)');
     expect(tp).toContain('await bridgeTermOpen({ cols: term.cols, rows: term.rows })');
     expect(tp, 'open 回包带 token（RT-32②）').toContain('termTokenSet(o.id, o.token)');
     expect(tp).toContain("await bridgeTermRead(id, 0, termTokenGet(id) ?? '')");   // R394：attach 也带凭证

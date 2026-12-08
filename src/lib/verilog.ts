@@ -207,6 +207,27 @@ interface CompileInputs {
   synOptsRejected: string[];
 }
 
+/** SystemVerilog 语法落在 `.v` 后缀里时的判定（2026-12-08 真机：`input logic` 被 Verilog-2005
+ *  frontend 读成 `unexpected TOK_ID`，`read_verilog` 不带 `-sv` 就整颗编译不了）。扩展名 `.sv/.svh`
+ *  无条件走 `-sv`；`.v` 按内容认 SV 关键字（注释先剥掉，避免注释里的词误开）。关键字表只收
+ *  「一旦出现就说明不是 Verilog-2005」的那几种——`bit`/`byte` 之类也收，误开 `-sv` 对普通
+ *  Verilog 是向后兼容的，漏开才是硬错。 */
+export function isSystemVerilogSource(name: string, content: string): boolean {
+  if (/\.(sv|svh)$/i.test(name)) return true;
+  const code = content
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/\/\/[^\n]*/g, ' ');
+  return /(^|[^\w$])(logic|always_comb|always_ff|always_latch|interface|package|typedef|struct|union|enum|bit|byte|shortint|longint|assert|property|sequence|covergroup|class|rand|constraint)([^\w$]|$)/.test(code);
+}
+
+/** Yosys 认的是带反引号的 timescale 指令；真机 `D:\VV1\microcomputer\microcpu.v`
+ *  第 3 行漏了反引号，写成裸 `timescale 1ns / 1ps`，被 frontend 当成普通标识符，
+ *  报 `unexpected TOK_ID`。综合不消费时间精度；这里按行抹掉（反引号可选），
+ *  保留行号与字符偏移，报错仍指向用户源文件的原始行，不把整行删掉导致行号错位。 */
+function stripTimescaleDirective(content: string): string {
+  return content.replace(/^[ \t]*`?timescale\b[ \t]+\d[^\n]*/gm, (line) => ' '.repeat(line.length));
+}
+
 function buildCompileInputs(
   files: { name: string; content: string }[],
   topModule: string | undefined,
@@ -220,6 +241,7 @@ function buildCompileInputs(
   }
   const workerFiles: { path: string; content: string }[] = [];
   const filePaths: string[] = [];
+  const svFlags: boolean[] = [];
   const srcFileMap: Record<string, string> = {};
   for (let i = 0; i < files.length; i++) {
     const fp = `/input_${i}.v`;
@@ -227,8 +249,10 @@ function buildCompileInputs(
     // （「Exception catching is disabled, this exception cannot be caught」），
     // 整个编译连一条人话错误都拿不到。Windows 记事本/VSCode 存出来的 .v 常带 BOM，
     // 所以在进综合器之前就剥掉；CRLF 一并归一成 LF。
-    workerFiles.push({ path: fp, content: stripBom(files[i].content) });
+    const content = stripTimescaleDirective(stripBom(files[i].content));
+    workerFiles.push({ path: fp, content });
     filePaths.push(fp);
+    svFlags.push(isSystemVerilogSource(files[i].name, content));
     srcFileMap[fp] = files[i].name;
   }
 
@@ -264,7 +288,7 @@ function buildCompileInputs(
   //   Memory.words）真实进产物（r116 实验闸门已实证）；**已知缺口**：异宽操作数（count+1 → in2:1）
   //   触发 InputPanel 驱动链 setInput 位宽错（r42/r50/r85 红的根因）、同步读 mem 被降级成 FF 海。
   //   缺口清单与修复排期见账本卷十八；修复完才允许把默认切到官方流。
-  const readCmds = filePaths.map((fp) => `read_verilog ${fp}`).join('\n');
+  const readCmds = filePaths.map((fp, i) => `read_verilog ${svFlags[i] ? '-sv ' : ''}${fp}`).join('\n');
   const hierarchyCmd = topModule
     ? `hierarchy -top ${topModule}`
     : 'hierarchy -auto-top';
@@ -520,7 +544,9 @@ export function buildViewJson(
     cur = {
       devices: structuredClone(sub.devices),
       connectors: structuredClone(sub.connectors ?? []),
-      subcircuits: structuredClone(sub.subcircuits ?? {}),
+      // UI-104：yosys2digitaljs 把全部子模块放在**根级平表**；每层钻取都继承根表，
+      // 不能取 `sub.subcircuits`（模块体通常没有这张字段 ⇒ 二级以下全变不可钻）。
+      subcircuits: structuredClone((circuitJson as any).subcircuits ?? {}),
     };
     try { io_ui(cur); } catch { /* keep raw Input/Output if io_ui rejects */ }
     try { normalizeIoLabels(cur); } catch { /* labels optional */ }

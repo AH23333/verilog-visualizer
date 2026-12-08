@@ -105,6 +105,8 @@ interface UnifiedTreeProps {
   onPreviewFile?: (rel: string) => void;
   /** 改名成功回调（ExplorerOps 透传——已开的源码格/画布格随迁 retarget，R370 同款）。 */
   onSourceRenamed?: (from: string, to: string) => void;
+  /** 改名**前**守卫（61-2：脏 .djs 文档格先存后改；false＝取消）。 */
+  beforeSourceRename?: (from: string, to: string) => Promise<boolean>;
   /** 树内文件操作真落了盘（增/删/改/拖/贴）那一枪——状态栏颗数这类**树外读数**的刷新腿
    *  （r369 [s1] 实证：R387 懒树换代把这颗腿弄丢了＝删完档状态栏照念旧数）。角色切换
    *  （onChanged undefined 那支＝⛔ 动盘）不点这颗。 */
@@ -132,7 +134,7 @@ interface UnifiedTreeProps {
   sectionId?: string;
 }
 
-export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, externalOp, onExternalOpDone, onOpenFile, onOpenDoc, onPreviewFile, onSourceRenamed, onFsChanged, fileFilter, sectionName, sectionId }: UnifiedTreeProps) {
+export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, externalOp, onExternalOpDone, onOpenFile, onOpenDoc, onPreviewFile, onSourceRenamed, beforeSourceRename, onFsChanged, fileFilter, sectionName, sectionId }: UnifiedTreeProps) {
   /** 目录缓存（''＝根）——ref＋版本计数：缓存突变走 cacheRef.current（同步可读，粘贴让位命名要
    *  现场查同层实名）＋bumpCache() 递增计数触发派生重算（⛔ setState 存 Map：突变要在事件链里
    *  同步可见，异步 setState 的旧值会让让位命名撞车）。 */
@@ -676,7 +678,7 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
           （中③/低④）：section 按 sectionId 下钻（src/doc 之外的节＝缺席）——新建缺省名
           口径与 doc 节「新建文档」分流吃它（rels/truncated 死 props 已随 ExplorerOps 低③ 清账停传）。 */}
       <ExplorerOps kind="u" req={opReq} onRequestDone={() => setOpReq(null)} onChanged={(dirs) => { if (dirs) onFsChanged?.(); invalidateDirs(dirs ?? []); }}
-        projectRoot={projectRoot} section={sectionId === 'src' || sectionId === 'doc' ? sectionId : undefined} onSourceRenamed={onSourceRenamed} />
+        projectRoot={projectRoot} section={sectionId === 'src' || sectionId === 'doc' ? sectionId : undefined} onSourceRenamed={onSourceRenamed} beforeSourceRename={beforeSourceRename} />
     </section>
   );
 }

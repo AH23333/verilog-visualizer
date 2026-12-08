@@ -11,7 +11,7 @@ pub(crate) struct JobGuard(windows_sys::Win32::Foundation::HANDLE);
 #[cfg(windows)]
 unsafe impl Send for JobGuard {}
 #[cfg(windows)]
-unsafe impl Sync for JobGuard {}   // 句柄只用来「关树」——读它为零、写它为 Drop 一次；Arc<TermSession> 要 Sync
+unsafe impl Sync for JobGuard {} // 句柄只用来「关树」——读它为零、写它为 Drop 一次；Arc<TermSession> 要 Sync
 #[cfg(windows)]
 impl Drop for JobGuard {
     fn drop(&mut self) {
@@ -31,7 +31,7 @@ impl JobGuard {
             if TerminateJobObject(self.0, 1) == 0 {
                 return false;
             }
-            WaitForSingleObject(self.0, timeout_ms) == 0   // WAIT_OBJECT_0
+            WaitForSingleObject(self.0, timeout_ms) == 0 // WAIT_OBJECT_0
         }
     }
 }
@@ -43,7 +43,7 @@ pub(crate) struct HandleGuard(pub windows_sys::Win32::Foundation::HANDLE);
 #[cfg(windows)]
 unsafe impl Send for HandleGuard {}
 #[cfg(windows)]
-unsafe impl Sync for HandleGuard {}   // 同上
+unsafe impl Sync for HandleGuard {} // 同上
 #[cfg(windows)]
 impl Drop for HandleGuard {
     fn drop(&mut self) {
@@ -61,11 +61,13 @@ pub(crate) fn assign_kill_on_close_job(child: &std::process::Child) -> Result<Jo
 
 /// 句柄形（term.rs 的 ConPTY 进程吃这颗——std Child 包不住 CreateProcessW 起的进程）。
 #[cfg(windows)]
-pub(crate) fn assign_handle_kill_on_close_job(proc: windows_sys::Win32::Foundation::HANDLE) -> Result<JobGuard, String> {
+pub(crate) fn assign_handle_kill_on_close_job(
+    proc: windows_sys::Win32::Foundation::HANDLE,
+) -> Result<JobGuard, String> {
     use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, SetInformationJobObject,
-        JobObjectExtendedLimitInformation, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
         JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     };
     unsafe {

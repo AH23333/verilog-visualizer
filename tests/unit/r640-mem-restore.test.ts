@@ -53,7 +53,7 @@ describe('restoreMemoryData R640 修复面', () => {
 describe('MemoryViewModal R640 修复面（源钉・尺按代码原文形，死路㊳）', () => {
   const src = readFileSync(resolve(__dirname, '../../src/components/MemoryViewModal.tsx'), 'utf8');
   it('等长/任意长 x 串放行（⛔ 单字符 "x" 独苗——显示形本就是全宽位串）', () => {
-    expect(src).toContain("/^x+$/i.test(s)");
+    expect(src).toContain("/^x+$/.test(s)");
     expect(src).not.toMatch(/s === 'x'\)/);
   });
 });

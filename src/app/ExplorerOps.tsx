@@ -193,9 +193,12 @@ interface ExplorerOpsProps {
    *  （⛔ 留死路径：格里的路径还指着旧名，存盘/编译都打旧枪）。只在**成功后**调；IdeShell 那头
    *  做前缀折行（文件夹改名＝其下所有已开格随迁）。R387 起统一树节也挂（改名联动不分节）。 */
   onSourceRenamed?: (from: string, to: string) => void;
+  /** UI-PENDING-61-2：改名**前**的守卫。已开的 .djs 文档格若脏，改名会让 DocPanel 按新路径
+   *  重读盘面、静默吞掉画布；IdeShell 在此先存旧路径（文件尚在）再放行改名。返回 false＝取消。 */
+  beforeSourceRename?: (from: string, to: string) => Promise<boolean>;
 }
 
-export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot, section, onDirChange, onSourceRenamed }: ExplorerOpsProps) {
+export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot, section, onDirChange, onSourceRenamed, beforeSourceRename }: ExplorerOpsProps) {
   /** 右键菜单（目标已定——坐标＋树行 id/null＋多选集快照）。R387 起 nodeId 可 null（统一树空白菜单）。 */
   const [menu, setMenu] = useState<{ x: number; y: number; nodeId: string | null; selection: string[] } | null>(null);
   // 节尾 transient 错误脸（R424 批次①：手搓 ×5 收编进 useTransientNote 唯一实现——
@@ -211,8 +214,14 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
 
   /** 发枪：成＝先落台账/联动再刷新（树自己变＝反馈，⛔ 成功横幅）；败＝宿主拒单原文进错误脸。
    *  R387：dirs＝失效目录提示（'u' 节的增量失效链；src/doc 缺席＝全量 reload）。 */
-  const run = (p: Promise<unknown>, onOk?: () => void, dirs?: string[]) => {
-    p.then(() => { onOk?.(); onChanged(dirs); }).catch((e) => flash(errorText(e)));
+  const run = (p: Promise<unknown>, onOk?: (res: unknown) => void, dirs?: string[]) => {
+    p.then((res) => { onOk?.(res); onChanged(dirs); }).catch((e) => flash(errorText(e)));
+  };
+  /** 新建文档是**人主动点**的动作：宿主 init 已按后台开格（focus:false）处理，这里补一次显式激活。
+   *  只认 newDoc 回包的 opened，不碰其他 init——否则又会把「后台换内容」误当开档。 */
+  const focusNewDoc = (res: unknown) => {
+    const opened = (res as { opened?: unknown } | null)?.opened;
+    if (typeof opened === 'string' && opened) requestIdeOpen({ kind: 'doc', path: opened, name: opened });
   };
   /** R387：多文件批量发枪（统一树粘贴用）——逐颗走、失败收集（⛔ 一颗失败全停）；返回失败清单
    *  （闪脸归调用方——字面量键在调用方，i18n 完备性闸扫字面量）＋失效目录汇总照递
@@ -481,19 +490,34 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
   /** 输入框提交（新建/重命名）。⚠ 重命名只做**同目录**改名（to＝原目录＋新名）；跨目录移动＝拖拽
    *  （UnifiedTree.onMove——renamePath 逐颗）与剪切粘贴。R452／低③：kind 窄化 'u' 后失效目录
    *  提示恒给（旧的 src/doc 全量 reload 死路已删——onChanged 只剩缓存失效链一条路）。 */
-  const commit = (d: DialogState, v: string) => {
+  const commit = async (d: DialogState, v: string) => {
     if (d.mode === 'new-file' || d.mode === 'new-folder') {
       const rel = d.dir ? `${d.dir}/${v}` : v;
       const dirs = [d.dir ?? ''];
-      run(d.mode === 'new-file' ? bridgeCreateFile(rel) : bridgeCreateFolder(rel), undefined, dirs);
+      // 2026-12-08 真机：资源管理器「新建文件」里敲 .djs 被 createFile 专拒（.djs 是画布文档域，
+      // 建画布归 newDoc）。这里按落点名分流：`.djs` 直接走桥的 newDoc（补扩展名/重名递增/当场开档），
+      // 不再让用户对着 BAD_REQUEST 去猜该切到「沙盒文档」节。其余扩展名仍走 createFile。
+      if (d.mode === 'new-file' && /\.djs$/i.test(rel)) {
+        run(bridgeNewDoc(rel), focusNewDoc, dirs);
+      } else {
+        run(d.mode === 'new-file' ? bridgeCreateFile(rel) : bridgeCreateFolder(rel), undefined, dirs);
+      }
     } else if (d.mode === 'new-doc') {
       // R666g（F2）：落点随 dir 走——name 带目录段（两壳同口径：sanitize 保段、unique_name 只动末段、
       // 父链自动建），旧形恒落工程根＝目录行上摆「新建文档」是句谎。open_doc 推送仍归宿主自家的事。
       // R532·U11 换代：失效链跟着真实落点目录（⛔ 恒根——子目录建档后根层刷新照旧漏新档）。
       const rel = d.dir ? `${d.dir}/${v}` : v;
-      run(bridgeNewDoc(rel), undefined, [d.dir ?? '']);
+      run(bridgeNewDoc(rel), focusNewDoc, [d.dir ?? '']);
     } else if (d.mode === 'rename') {
       const to = d.from.slice(0, d.from.length - d.name.length) + v;
+      // UI-PENDING-61-2：脏 .djs 文档格先存后改。文件此刻还在旧路径，保存是真落盘；存不成/
+      // 用户取消＝不发改名枪（改名后再存旧路径已经不存在，只能丢内容或写错档）。
+      if (beforeSourceRename) {
+        let proceed = false;
+        try { proceed = await beforeSourceRename(d.from, to); }
+        catch (e) { flash(errorText(e)); return; }
+        if (!proceed) return;
+      }
       // R370：成功后两路回调——台账（目录展开态随迁）＋改名联动（已开的源码格/画布格 retarget，
       // ⛔ 留死路径）。都在 run 的成功路径上（宿主拒单＝两路都⛔ 走）。失效新旧两父层＋联动已开格
       // （改名联动不分节）。

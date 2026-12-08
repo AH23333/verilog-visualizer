@@ -32,7 +32,7 @@ describe('批次⑤：SandboxCanvas toast 收编', () => {
     expect(sb).toContain('const showToast = useCallback((msg: string, opts?: NoticeOptions) => { showNotice(msg, { timeoutMs: 2800, ...opts }); }, []);');
   });
   it('④批次⑩ action 漏斗：三处失败臂挂钮（重试×2、打开部件×1），带钮臂一律 sticky（⛔ 2.8s 自退把钮带走）', () => {
-    expect(sb).toContain("{ sticky: true, action: { label: t('重试'), run: () => handleExportSvg() } }");
+    expect(sb).toContain("{ sticky: true, action: { label: t('重试'), run: () => { void handleExportSvg(); } } }");
     expect(sb).toContain("{ sticky: true, action: { label: t('重试'), run: () => handleExportNetlist() } }");
     expect(sb).toContain("action: { label: t('打开部件')");
   });
@@ -40,6 +40,10 @@ describe('批次⑤：SandboxCanvas toast 收编', () => {
     expect(sb).toContain('showNotice(');
     expect(sb).toContain('sticky: true,');
     expect(sb, 'action 只长在导出成功那颗上（R213 语义）').toContain('action: hostId() === \'vscode\' ? {');
+  });
+  it('③导出默认名只带基名（相对路径的斜杠交给原生另存框会被判「文件名无效」）', () => {
+    expect(sb).toContain("const base = activeFile ? (activeFile.name.split(/[\\\\/]/).pop() || activeFile.name) : '';");
+    expect(sb).toContain("const name = activeFile ? base.replace(/\\.djs$/i, '') : t('电路');");
   });
 });
 

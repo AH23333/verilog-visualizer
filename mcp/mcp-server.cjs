@@ -100,28 +100,58 @@ const FACADE_TOOLS = [
   {
     name: 'tools.describe',
     title: 'Describe tool',
-    description: 'Return one tool schema and gate preflight without executing it.',
+    description: 'Return one tool schema and gate preflight without executing it. Put the target arguments at the top level next to tool; legacy args:{...} is still accepted.',
     inputSchema: {
       type: 'object',
-      properties: { tool: { type: 'string' }, args: { type: 'object' } },
+      properties: { tool: { type: 'string' } },
       required: ['tool'],
-      additionalProperties: false,
+      additionalProperties: true,
     },
     annotations: { readOnlyHint: true },
   },
   {
     name: 'tools.call',
     title: 'Call tool',
-    description: 'Execute a listed tool by id. Permission, approval and audit checks still apply.',
+    description: 'Execute a listed tool by id. Put the target arguments at the top level next to tool (e.g. {tool:"fs.writeTextFile",uri:"a.v",content:"...",overwrite:true}); legacy args:{...} is still accepted. Permission, approval and audit checks still apply.',
     inputSchema: {
       type: 'object',
-      properties: { tool: { type: 'string' }, args: { type: 'object' } },
+      properties: { tool: { type: 'string' } },
       required: ['tool'],
-      additionalProperties: false,
+      additionalProperties: true,
     },
   },
 ];
-module.exports = { pipeNameFor, takeInbound, MAX_LINE, annotationsFor, DESTRUCTIVE_TOOLS };
+// OpenCode 在 MCP 工具名前加一层服务名（`verilog-visualizer_`），并把 id 里的点折成下划线：
+// 模型很自然会把**它看到的全名**（verilog-visualizer_fs_readText）填进 tools.describe/call 的 tool。
+// 桥下游只认裸 id（fs.readText）——不折这一层，模型每次问自己“这颗能打吗”都被判未登记，
+// 于是把“工具全被权限/契约挡住”写进回答（R64x 空白路径实锤）。
+// 只折**第一个**下划线：user.<name> 的名字自身可能带下划线，拆多了会把自定义工具名弄坏。
+const OPENCODE_SERVER_PREFIX = 'verilog-visualizer_';
+function normalizeTargetTool(raw) {
+  let tool = String(raw || '').trim();
+  if (tool.startsWith(OPENCODE_SERVER_PREFIX)) tool = tool.slice(OPENCODE_SERVER_PREFIX.length);
+  const cut = tool.indexOf('_');
+  return cut < 0 ? tool : `${tool.slice(0, cut)}.${tool.slice(cut + 1)}`;
+}
+
+/**
+ * 门面实参归一（R669）：新形＝目标实参平铺在根上（{tool, uri, content}），旧形＝args:{...}。
+ * 平铺不是审美：qwen 写长 Verilog content 时多次漏掉最外层右括号（`{"tool":...,"args":{...}`
+ * 只闭一层），OpenCode 的 JSON 解析在进桥前就拒了。少一层对象＝少一颗必须配平的括号。
+ * `args` 仍收：目标工具自身若有名为 tool 的实参（sys.describeTool），只能走旧形。
+ */
+function targetArgsFrom(args) {
+  if (args.args !== undefined) {
+    if (!args.args || typeof args.args !== 'object' || Array.isArray(args.args)) {
+      throw new Error('args 必须是对象');
+    }
+    return args.args;
+  }
+  const rest = { ...args };
+  delete rest.tool;
+  return rest;
+}
+module.exports = { pipeNameFor, takeInbound, MAX_LINE, annotationsFor, DESTRUCTIVE_TOOLS, normalizeTargetTool, targetArgsFrom };
 if (require.main !== module) return;   // 被 require＝只取算法，⛔ 起服务/吃 stdin
 const argv = process.argv.slice(2);
 let project = null;
@@ -396,24 +426,56 @@ process.stdin.on('data', async (chunk) => {
             title: t.title,
             blurb: String(t.description || '').replace(/\s+/g, ' ').trim().slice(0, 80),
           }));
-          reply(id, { total: tools.length, tools, hint: '名册是全量（total 为证）；要某颗的 schema/闸，用 tools.describe 逐颗现读。' });
+          // MCP tools/call 的 result 必须是 CallToolResult：正文只认 content[]。
+          // 旧形把 {total,tools,hint} 裸挂在 result 上＝合规解析器把 content 补成空数组，
+          // OpenCode 只读 content ⇒ 模型每次拿到的都是空输出（实测 96/96 枪零字节）。
+          // 名册正文仍走 toolReply 的 text content，与 tools.describe/tools.call 同形。
+          toolReply(id, { ok: true, result: { total: tools.length, tools, hint: '名册是全量（total 为证）；要某颗的 schema/闸，用 tools.describe 逐颗现读。' } });
           continue;
         }
         if (typeof args.tool !== 'string' || !args.tool.trim()) {
           replyErr(id, -32602, `${name} 要非空字符串实参 tool`);
           continue;
         }
-        const targetArgs = args.args === undefined ? {} : args.args;
-        if (!targetArgs || typeof targetArgs !== 'object' || Array.isArray(targetArgs)) {
-          replyErr(id, -32602, `${name} 的 args 必须是对象`);
+        const targetTool = normalizeTargetTool(args.tool);
+        let targetArgs;
+        try {
+          targetArgs = targetArgsFrom(args);
+        } catch (e) {
+          replyErr(id, -32602, `${name} 的 ${e && e.message ? e.message : 'args 形状不对'}`);
           continue;
         }
         if (name === 'tools.describe') {
-          const r = await callPipe('sys.describeTool', { tool: args.tool, args: targetArgs });
+          // 模型常把它刚看到的门面全名（verilog-visualizer_tools_list）填回来；门面工具
+          // 不在桌面注册表里，直接问 sys.describeTool 会被判“未登记”。这里先答门面自己的卡，
+          // 别让“工具不可用”的假阻塞写进模型回答。
+          const facadeCard = FACADE_TOOLS.find((t) => t.name === targetTool);
+          if (facadeCard) {
+            toolReply(id, {
+              ok: true,
+              result: {
+                tool: targetTool,
+                ref: targetTool,
+                asked: { askedSurface: 'mcp', subject: 'agent', surface: 'mcp', surfaceFallback: false },
+                caller: { subject: 'agent', surface: 'mcp', interactive: false },
+                card: { id: facadeCard.name, title: facadeCard.title, description: facadeCard.description, schema: facadeCard.inputSchema },
+                contract: null,
+                gates: {
+                  id: targetTool, surface: 'mcp', subject: 'agent',
+                  surfaceOpen: true, surfaceGlobalOpen: true, surfaceInTool: true,
+                  granted: true, needsApproval: false, requiresApproval: false,
+                  missingArgs: [], badTypes: [], blockers: [], verdict: 'ready',
+                },
+                recent: [], auditDate: '', auditExists: false,
+              },
+            });
+            continue;
+          }
+          const r = await callPipe('sys.describeTool', { tool: targetTool, args: targetArgs });
           toolReply(id, r);
           continue;
         }
-        await runToolCall(id, args.tool, targetArgs);
+        await runToolCall(id, targetTool, targetArgs);
       } else if (id !== undefined) {
         replyErr(id, -32601, `方法不支持：${method}`);
       }

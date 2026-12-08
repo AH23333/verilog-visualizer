@@ -27,8 +27,8 @@ import { errorText } from './errorText';
 
 /** 同窗换根的壳侧挂钩（IdeShell 挂载即注、卸载摘——⛔ 本文件直摸 dockview，布局主人留在壳侧）。 */
 export interface RootSwapHooks {
-  /** 换根前的脏守卫：脏格走 `closePanelsGuarded`（保存/丢弃＝关格，取消或保存不成＝中止）。
-   *  回 false＝用户没点头＝⛔ 换根（干净格原样留着、旧根照常可用——⛔ 半死状态）。 */
+  /** 换根前的脏守卫：脏格逐个问（保存/丢弃/取消），**只收集决定、不关格**；取消或保存不成＝false
+   *  ＝⛔ 换根。UI-138：真关格留给换根成功后的壳侧清关潮——宿主校验/起 watcher 失败时旧格原样还在。 */
   guardDirtyClose: () => Promise<boolean>;
 }
 let swapHooks: RootSwapHooks | null = null;

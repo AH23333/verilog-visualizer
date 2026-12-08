@@ -13,7 +13,7 @@ describe('R667pd：首页开窗在途闸', () => {
     expect(src).toContain('data-home-open-folder aria-disabled={openBusy || undefined}');
     expect(src).toContain('data-home-reopen-root aria-disabled={openBusy || undefined}');
     expect(src).toContain('data-home-recent-item aria-disabled={openBusy || undefined}');
-    expect(src).toContain('aria-busy={busy || initBusy || exampleBusy !== null || openBusy}');
+    expect(src).toContain('aria-busy={busy || initBusy || exampleBusy !== null || revealDirBusy || openBusy}');
     expect(src).toContain('{openBusy ? t(\'正在打开…\') : t(\'打开工程文件夹…\')}');
   });
 

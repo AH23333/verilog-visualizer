@@ -1,5 +1,6 @@
 ﻿import { Component, type ReactNode } from 'react';
 import { t } from '../i18n';   // R372：兜底脸也过 i18n（审查 P2-5——硬编码英文三句）
+import { preserveDirtyBuffersForCrash } from '../app/crashRecovery';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -18,6 +19,9 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    // UI-38：在 React 卸载整棵子树前同步冲账脏缓冲；否则 SourcePanel cleanup 会把
+    // 未保存正文连同日记一起清掉，“重试”后只剩磁盘旧版。
+    preserveDirtyBuffersForCrash();
     return { hasError: true, error };
   }
 
@@ -26,7 +30,9 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   }
 
   handleReset = () => {
-    this.setState({ hasError: false, error: null });
+    // UI-38：原地 setState 会重建整壳却没有恢复入口；改为受控重载，让 boot 恢复链消费
+    // 刚冲账的日记（磁盘旧版打底、未保存正文保持脏）。
+    window.location.reload();
   };
 
   render() {

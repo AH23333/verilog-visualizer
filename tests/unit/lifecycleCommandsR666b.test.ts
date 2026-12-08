@@ -107,6 +107,7 @@ describe('R666b2 开机面（D5 空根・D4 出处随换根走）', () => {
     expect(m, '落账按当前生效根（换根关窗落新根）').toContain('save_window_state(&dir, &window_state_key(root.as_deref()), window)');
     expect(m, 'setup 尾恢复缝（含 ⛔ visible 还原＝R453 纪律自带）').toContain('restore_window_geometry(&window, dir, &key);');
     expect(m, '离屏守卫（副屏拔掉窗永隐的实测族）').toContain('if on_screen {');
-    expect(m, 'R666b D3 连坐：净窗不迎面摆选框（双击开机照旧摆——既有裁量分档）').toContain('if source == RootSource::NoProjectChosen && !blank {');
+    expect(m, '未选择工程＝停在欢迎页（⛔ 开机自动迎面摆选框）').toContain('未选择工程时停在欢迎页');
+    expect(m, '自动摆框那支已退役（欢迎页「打开工程文件夹…」是唯一入口）').not.toContain('if source == RootSource::NoProjectChosen && !blank {');
   });
 });

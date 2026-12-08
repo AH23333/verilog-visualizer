@@ -120,7 +120,7 @@ async function installFakeHost(page, seed) {
         emit({ vvh: 'doc', op: 'docReadFailed', docName: s.docName, reason: 'readFailed', why: String(s.failRead) });
         return;
       }
-      emit({ vvh: 'doc', op, docName: s.docName, content: fs[s.docName] ?? '', siblings: siblings(fs, s.docName) });
+      emit({ vvh: 'doc', op, docName: s.docName, content: fs[s.docName] ?? '', siblings: siblings(fs, s.docName), revision: s.revision || 0 });
     };
     // 出向名册与真宿主对齐（R169 名册尺⑮：假⇔真两颗方向都判）。
     // ⚠ 假宿主每多一件能力＝闸门多一处量不到真宿主的缺；少一件＝画布那段反应从来没被演过。
@@ -375,12 +375,12 @@ async function installFakeHost(page, seed) {
           // R200／#140：真宿主自本批起在**动盘之前**问闸②前半（`surfacesGlobal.doc`），被拒不落盘、
           // 交回新的一颗 `editRefused`（⛔ 复用 `revert`——那是"写失败盖回磁盘真值"那一支的修法）。
           // 假宿主⛔ 跟着演＝屏幕上"这条线关着"那一档永远量不到，而出向名册尺⑮会判"真宿主会发而假宿主从不演"。
-          if (s.docClosed && (m.op === 'edit' || m.op === 'completeBindings')) {
+          if (s.docClosed && (m.op === 'edit' || m.op === 'save' || m.op === 'completeBindings')) {
             emit({ vvh: 'doc', op: 'editRefused', refused: m.op, reason: 'surfaceDenied', why: '.vv/api.json → surfacesGlobal.doc=false' });
             hist.edits.push('REFUSED:surfaceDenied');
             return;
           }
-          if (m.op === 'edit') {
+          if (m.op === 'edit' || m.op === 'save') {
             if (typeof m.content !== 'string') {
               // #134：坏信封（缺正文／类型不合）⛔ 折成空串落盘——两壳真宿主都在动盘之前拒掉，
               // 并交回磁盘真值＋一句 reason。假宿主⛔ 跟着拒＝闸门会量到一份真宿主没有的形状（名册尺⑮那一族）。
@@ -400,6 +400,9 @@ async function installFakeHost(page, seed) {
             snapshotWrite(fs, s.docName, m.content);      // R290／#191：覆盖前先留一版（⇔真宿主那颗写前快照网同形）
             writeFs(fs); window.__vvHost.files = fs;
             hist.edits.push(m.content);
+            // UI-PENDING-61-2：真宿主写后回 saved（revision＋bytes）；假宿主同演，否则
+            // 「画布摘 ● / 允许关闭」那条反应在闸门里永远没有证人。
+            emit({ vvh: 'doc', op: 'saved', docName: s.docName, revision: s.revision || 0, bytes: new TextEncoder().encode(m.content).length });
             return;
           }
           if (m.op === 'completeBindings') {

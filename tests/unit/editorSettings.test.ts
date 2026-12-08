@@ -55,6 +55,17 @@ describe('B77 ①：读写纯逻辑', () => {
     expect(setTopLevelJsonValue(src, 'editor.minimap', false))
       .toBe('{\n  "editor.minimap": false,\n  // 用户的注释\n  "editor.fontSize": 14,\n  "files.autoSave": "off"\n}');
     expect(setTopLevelJsonValue('{}', 'editor.fontSize', 16)).toBe('{\n  "editor.fontSize": 16\n}');
+    // 77-1：注释里的同名键⛔ 算命中——真键照改、注释一字不动（旧正则会把注释行改成值）
+    const commented = '{\n  // "editor.fontSize": 99,\n  /* "editor.fontSize": 88 */\n  "editor.fontSize": 14\n}';
+    expect(setTopLevelJsonValue(commented, 'editor.fontSize', 18))
+      .toBe('{\n  // "editor.fontSize": 99,\n  /* "editor.fontSize": 88 */\n  "editor.fontSize": 18\n}');
+    // 字符串值里的同名键同样⛔ 算；重复顶层键按 JSON 语义改最后生效那颗
+    const duplicated = '{\n  "note": "\\"editor.fontSize\\": 99",\n  "editor.fontSize": 14,\n  "editor.fontSize": 15\n}';
+    expect(setTopLevelJsonValue(duplicated, 'editor.fontSize', 18))
+      .toBe('{\n  "note": "\\"editor.fontSize\\": 99",\n  "editor.fontSize": 14,\n  "editor.fontSize": 18\n}');
+    // 嵌套同名键⛔ 当顶层命中（不在顶层＝插入新键）
+    expect(setTopLevelJsonValue('{"editor": {"fontSize": 14}}', 'editor.fontSize', 18))
+      .toBe('{\n  "editor.fontSize": 18,"editor": {"fontSize": 14}}');
     // 写读两头对得上（写进去的形状读回来还是那颗）
     expect(readEditorSettings(setTopLevelJsonValue('{}', 'editor.tabSize', 2)).tabSize).toBe(2);
     expect(readEditorSettings(setTopLevelJsonValue('{}', 'editor.wordWrap', 'on')).wordWrap).toBe('on');
@@ -134,7 +145,9 @@ describe('B77 ③：生效接线钉', () => {
   it('自动保存两档：afterDelay 防抖 1s＋onFocusChange 退下那拍＋窗口失焦也存＋存成收计时', () => {
     expect(shell).toContain('syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); scheduleAutoSave();');
     expect(shell).toContain("if (editorSettingsCurrent().autoSave !== 'afterDelay') return;");
-    expect(shell).toContain('setTimeout(() => { void saveDirtyNow(); }, 1000)');
+    expect(shell).toContain('autoSaveTimerRef.current = setTimeout(() => {');
+    expect(shell).toContain('}, 1000);');
+    expect(shell).toContain("if (editorSettingsCurrent().autoSave === 'afterDelay') void saveDirtyNow();");
     expect(shell).toContain("editorSettingsCurrent().autoSave === 'onFocusChange'");
     expect(shell).toContain('wasActiveRef.current && !active');
     // 窗口失焦那半（VS Code 的 focus change 含 workbench blur——出窗旧形漏存）

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as RKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { useLocale } from '../i18n/useLocale';   // R584：坞格内容挂在 dockview 自己的 React 树里＝吃不到入口根换档重渲染，谁翻新谁订阅
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel, type AddPanelPositionOptions } from 'dockview-react';
@@ -24,6 +24,7 @@ import {
 import { integrityDirHit, SCAN_DEPTH } from '../../shared/projectScan';   // 深度帽与完整性入口（判据正本＝projectScan）
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
+import { addHeadingIds, helpDocOf, tidyHelpHtml, type HelpDocId } from './helpDocs';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
 import { errorText } from './errorText';
 import IdeError from './IdeError';
@@ -33,6 +34,7 @@ import { openProjectWindow, openOutcomeText, registerRootSwapHooks, type OpenPro
 import { recentPickItems, plainPath } from './openRecent';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { closePanelsGuarded, confirmDirtyPanels, installCloseGuard, isCloseGuardDialogOpen, isDirtyPanel, saveAllDirty } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路；批次⑮：换根前置脏守卫共用同一颗；B37：全部保存同一颗保存臂）
+import { registerDocDirty, saveDocPanel } from './docDirty';   // UI-PENDING-61-2：壳内 .djs 文档格脏态/保存代理
 // R423／#202 后半：外部改动冲突检测——判据＋总线住 externalChange.ts（纯逻辑可单测），
 // 三选一摆框走 quickInput 服务的 showPick（showConfirm 两颗钮装不下三档）。
 import { showPick, showConfirm, getActiveRequest, type QuickPickItem } from './quickInput/quickInputService';
@@ -51,7 +53,7 @@ import { gotoLineInteractive } from './gotoLine';
 // 右键组/命令面板同一颗两级弹窗（实例清单→部件候选；⛔ 第二套绑定 UI）。
 import { openBindingPicker } from './bindingMenu';
 // B76：崩溃恢复——日记写/摘（脏格防抖）、恢复暂存（boot 摆上、装载即取）、alive 心跳（暴毙点名）。
-import { writeJournalEntry, clearJournalEntry, takeRestore, journalRootOf, setJournalRoot, markAlive, heartbeat, clearAlive, nonSelfAliveSnapshot, unchangedSince, readJournal, planRestore, clearJournal, stageRestore, HEARTBEAT_MS } from './crashRecovery';
+import { writeJournalEntry, clearJournalEntry, takeRestore, journalRootOf, setJournalRoot, markAlive, heartbeat, clearAlive, nonSelfAliveSnapshot, unchangedSince, readJournal, planRestore, clearJournal, stageRestore, requestRestoreIntoOpen, onRestoreIntoOpen, keepJournalOnUnmount, peekForcedRecovery, clearForcedRecovery, HEARTBEAT_MS, STALE_MS } from './crashRecovery';
 // B80：编辑器 viewState 持久记忆（光标/滚动/折叠——R423 那对 API 的持久版；纯逻辑住 viewStateMemory.ts）。
 import { readViewState, writeViewState } from './viewStateMemory';
 // R466（用户验收③）：帮助▸关于念的版本真值——根 package.json 唯一主人（versionSync 尺同源，⛔ 手抄一份再养一处漂移）。
@@ -82,7 +84,7 @@ import { navRecord, navBack, navForward, clearNav } from './navHistory';
 // UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放）——流程住 editorActions.ts；
 // 建格铺全局视觉档（字体缩放差＋缩略图档）也从那读（⛔ 壳里再写第二份档真源）。
 // B13：族扩两颗（缩进参考线/黏着滚动）——同颗主人的档与 toggle。
-import { toggleWordWrap, toggleMinimap, toggleIndentGuides, toggleStickyScroll, toggleBreadcrumbs, toggleRenderWhitespace, toggleColumnSelection, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref, readIndentGuidesPref, readStickyScrollPref, readBreadcrumbsPref, readRenderWhitespacePref, readColumnSelectionPref, wordWrapState, minimapState, indentGuidesState, stickyScrollState, renderWhitespaceState } from './editorActions';   // R666y（c22）：五 state 读数臂随行
+import { toggleWordWrap, toggleMinimap, toggleIndentGuides, toggleStickyScroll, toggleBreadcrumbs, toggleRenderWhitespace, toggleColumnSelection, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref, readIndentGuidesPref, readStickyScrollPref, readBreadcrumbsPref, readRenderWhitespacePref, readColumnSelectionPref, wordWrapState, minimapState, indentGuidesState, stickyScrollState, renderWhitespaceState, columnSelectionState } from './editorActions';   // R666y（c22）：五 state 读数臂随行
 // UI 拉齐批 B8a：F6 焦点环——环序与执行住 focusRing.ts（⛔ 壳里手写选择器第二遍）。
 import { focusNextPart } from './focusRing';
 // UI 拉齐批 B8c：齿轮「管理」菜单（VS Code 活动栏 Manage 形）——菜单皮复用 ContextMenu（四处先例）。
@@ -641,6 +643,9 @@ function SourcePanel(props: IDockviewPanelProps) {
   }, [journalSync]);
   // B77：files.autoSave 的计时账（ref 先立——臂在 saveDirtyNow 之后〔它要调那颗〕）。
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // UI-06/108：同一源码格的保存单飞。后到的保存不携带旧正文抢跑，而是在前一发落定后
+  // 重新读当前 buffer——避免旧写晚到覆盖新写、旧版本号洗白新正文。
+  const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true));
   // tab 基名（初开＝path；改名 retarget 后跟 params.path——脏前缀按它重算）。
   const baseTitleRef = useRef<string>(baseOf(path));   // B56：tab label＝基名（全路径住 tooltip——VS Code tab 脸）
   /** tab 标题随脏态同步：脏＝`● ` 前缀（VS Code 同形），干净＝回基名。改名 retarget 后也走这颗
@@ -654,6 +659,25 @@ function SourcePanel(props: IDockviewPanelProps) {
     const title = (dirty ? '● ' : '') + baseTitleRef.current;
     if (props.api.title !== title) props.api.setTitle(title);
   }, [props.api]);
+  // UI-128：恢复确认时该格已由布局回放存在——把暂存的日记版灌进现有 model，保持恒脏。
+  //  model 尚未建＝不取，留给初次读盘那条腿消费（避免两条路双灌）。
+  useEffect(() => onRestoreIntoOpen((restorePath) => {
+    if (restorePath !== pathRef.current) return;
+    const ed = editorRef.current;
+    const model = ed?.getModel();
+    if (!ed || !model) return;
+    const content = takeRestore(restorePath);
+    if (content === null) return;
+    const view = ed.saveViewState();
+    suppressDirtySyncRef.current = true;
+    try { model.setValue(content); } finally { suppressDirtySyncRef.current = false; }
+    restoreMarkRef.current = true;
+    savedVersionIdRef.current = null;
+    baselineFpRef.current = null;
+    syncDirtyTitle();
+    ed.restoreViewState(view);
+    showNotice(t('已把上次未保存的编辑恢复到「{name}」；磁盘文件没有被改动。', { name: baseOf(restorePath) }));
+  }), [syncDirtyTitle]);
   // R423：读盘主人（初读／保存前对账／watch 拍三条腿共用同一分流判据——⛔ 三处各写一遍）。
   // R388 读分流：编译域文件（.v/.sv/.vh＋.djs/.gate）走 readSource（域内真源，绑定锚语义在）；
   // 统一文件栏的**域外文本**（.json/Cargo.toml/md…）走 readAnyText（R388 任意文本读——写侧
@@ -683,17 +707,32 @@ function SourcePanel(props: IDockviewPanelProps) {
     const ed = editorRef.current;
     const model = ed?.getModel();
     if (!ed || !model) return;
+    const versionAtRead = model.getVersionId();
+    const pathAtRead = pathRef.current;
     try {
       const disk = await readDisk();
-      if (editorRef.current !== ed) return;   // 卸载竞态：⛔ 往已销毁的编辑器整写
+      // UI-107：读盘在途时用户可能继续输入/改名。只有“仍同一颗编辑器、仍是发起时版本、
+      // 仍同一路径”才允许整写；否则放弃本次重载，保留用户新输入（⛔ 旧盘内容洗白新正文）。
+      if (editorRef.current !== ed) return;
+      if (model.getVersionId() !== versionAtRead || pathRef.current !== pathAtRead) return;
       const view = ed.saveViewState();
       suppressDirtySyncRef.current = true;
-      ed.setValue(disk);
-      suppressDirtySyncRef.current = false;
+      try { ed.setValue(disk); } finally { suppressDirtySyncRef.current = false; }
+      // setValue 可能把盘上的 CRLF 归一成 model 的 EOL；基线要认**装载后的正文**，
+      // 否则拿原始 disk 比会永远判「正文不同」，重载后脏点摘不掉。
+      const loaded = model.getValue();
       savedVersionIdRef.current = model.getVersionId();
       baselineFpRef.current = fingerprint(disk);
       syncDirtyTitle();
       dirtyDecoRefreshRef.current?.();   // B68：重载落盘＝干净了，装饰整颗清空（臂里自己判）
+      // Monaco 的 setValue 版本号在个别宿主上到微任务才落定：此时若正文仍是刚装载的那份，
+      // 补拍最终版本并重刷标题；用户已在重载后输入（正文不同）则不动，保住真脏态。
+      queueMicrotask(() => {
+        if (editorRef.current !== ed || model.getValue() !== loaded) return;
+        savedVersionIdRef.current = model.getVersionId();
+        syncDirtyTitle();
+        dirtyDecoRefreshRef.current?.();
+      });
       ed.restoreViewState(view);
       flashNote(noteText);
     } catch (e) {
@@ -776,7 +815,20 @@ function SourcePanel(props: IDockviewPanelProps) {
         if (rst !== null) restoreMarkRef.current = true;
         setBody(rst ?? content);
       })
-      .catch((e) => { if (live) setErr(errorText(e)); });
+      .catch((e) => {
+        if (!live) return;
+        // UI-127：磁盘文件已删除/改名/不可读时，不能把已确认的恢复日记一起埋掉。
+        // 用日记正文建立脏缓冲（baseline=null），并明确告知磁盘未改动、可另存。
+        const rst = takeRestore(path);
+        if (rst !== null) {
+          restoreMarkRef.current = true;
+          baselineFpRef.current = null;
+          setBody(rst);
+          showNotice(t('磁盘文件读不到（{msg}），已载入上次未保存的恢复内容；请另存为新文件。', { msg: errorText(e) }), { severity: 'warn' });
+          return;
+        }
+        setErr(errorText(e));
+      });
     return () => { live = false; };
   }, [path, readDisk]);
   // R370：路径变化（唯一通道＝改名 retarget；初次开格编辑器未建，正文到手才走创建 effect）——
@@ -799,7 +851,7 @@ function SourcePanel(props: IDockviewPanelProps) {
   //  成功：基线落**存盘那一刻**的版本号（在途新敲＝仍脏，前缀不洗白）＋回包 snapshot 一句话带过；
   //  失败：宿主 why 原文上屏，基线与 tab 前缀都不动（没保住就是没保住——编辑器里那份还在）。
   //  返回＝「可以编了吗」（干净或存成——先存后编拿它当闸）。
-  const saveDirtyNow = useCallback(async (): Promise<boolean> => {
+  const saveDirtyNowBody = useCallback(async (): Promise<boolean> => {
     const ed = editorRef.current;
     const model = ed?.getModel();
     if (!ed || !model) return true;
@@ -827,16 +879,22 @@ function SourcePanel(props: IDockviewPanelProps) {
       }
     }
     try {
+      // 读盘/冲突框等待期间可能已改名或换 model：旧闭包不得把正文写到旧路径/旧编辑器。
+      if (pathRef.current !== path || editorRef.current?.getModel() !== model) return false;
       const receipt = await bridgeWriteTextFile(path, content, true);
+      const stillLatest = model.getVersionId() === versionAtSave;
       savedVersionIdRef.current = versionAtSave;
       baselineFpRef.current = fingerprint(content);   // R423：基线＝刚写的内容（watcher 自家回声拍＝同指纹＝none，⛔ 自家写盘误报）
       // B76：存成＝日记摘账（防抖计时一并收——「正常关闭不留残留」的存盘侧那半）。
-      if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; }
-      { const jr = journalRootOf(); if (jr) clearJournalEntry(jr, path); }
-      // B77：存成＝自动保存计时收（⛔ 存完又起一拍自动存＝空转写同文）。
-      if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; }
+      // 只在本发仍是最新版本时摘；保存期间又编辑＝新日记/新自动保存计时必须留着。
+      if (stillLatest) {
+        if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; }
+        { const jr = journalRootOf(); if (jr) clearJournalEntry(jr, path); }
+        if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; }
+      }
       syncDirtyTitle();
       dirtyDecoRefreshRef.current?.();   // B68：存成＝干净了，装饰整颗清空（臂里自己判）
+      if (diffOpen) setDiffBaseState(content);   // UI-110：自动保存后 diff 的“磁盘版”同步到刚落盘正文
       if (receipt.snapshot === null) flashNote(t('已保存。'));
       else flashNote(t('已保存（留档第 {n} 版）。', { n: receipt.snapshot }));
       return true;
@@ -845,7 +903,17 @@ function SourcePanel(props: IDockviewPanelProps) {
       setSaveErr(errorText(e));
       return false;
     }
-  }, [path, flashNote, syncDirtyTitle, readDisk, doReloadFromDisk, reportDiskGone]);
+  }, [path, flashNote, syncDirtyTitle, readDisk, doReloadFromDisk, reportDiskGone, diffOpen]);
+  /** 单飞包装：同格永远只有一发写盘；排队者落定后重新取当前正文/版本。 */
+  const saveDirtyNowBodyRef = useRef(saveDirtyNowBody);
+  saveDirtyNowBodyRef.current = saveDirtyNowBody;
+  const saveDirtyNow = useCallback((): Promise<boolean> => {
+    // UI-06/108：排队时若发生过改名/路径 retarget，不能调用排队那一刻的旧闭包去写旧路径；
+    // 落定后取**最新** body（当前 path/版本/冲突闸都按新渲染）。
+    const next = saveChainRef.current.then(() => saveDirtyNowBodyRef.current());
+    saveChainRef.current = next.catch(() => false);
+    return next;
+  }, []);
   // R666c（c3・另存为）：workbench.saveAs 的执行臂（菜单/键位单路从这里走，格内⛔ 再挂 keydown）。
   //  正文＝修剪后现值（与保存链同一颗微臂主人＝两张脸不成立）；落点＝宿主原生另存框
   //  （saveExportFile 那颗在册腿——两壳同形・写前快照网照罩・取消是正常下落）。
@@ -894,8 +962,17 @@ function SourcePanel(props: IDockviewPanelProps) {
   const scheduleAutoSave = useCallback(() => {
     if (editorSettingsCurrent().autoSave !== 'afterDelay') return;
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-    autoSaveTimerRef.current = setTimeout(() => { void saveDirtyNow(); }, 1000);
+    autoSaveTimerRef.current = setTimeout(() => {
+      autoSaveTimerRef.current = null;
+      // UI-109：排队后设置可能已改成 off；触发时再确认一次，绝不写用户已关掉的自动保存。
+      if (editorSettingsCurrent().autoSave === 'afterDelay') void saveDirtyNow();
+    }, 1000);
   }, [saveDirtyNow]);
+  // UI-109：关闭/切换自动保存模式时，撤掉本格已排队的 afterDelay 计时器。
+  useEffect(() => subscribeEditorSettings((shape) => {
+    if (shape.autoSave === undefined || shape.autoSave === 'afterDelay') return;
+    if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; }
+  }), []);
   // B77：files.autoSave＝onFocusChange——本格从活动退下那拍存（wasActive 账；脏不脏 saveDirtyNow 自己判）。
   const wasActiveRef = useRef(false);
   useEffect(() => subscribeFocus(() => {
@@ -1133,6 +1210,14 @@ function SourcePanel(props: IDockviewPanelProps) {
           if (!sel || !model || sel.isEmpty()) return null;
           return clipSelectionText(model.getValueInRange(sel), sel.startLineNumber, sel.endLineNumber);
         },
+        // 75-1：状态栏「选中 N」吃**原始长度**——⛔ 从 selection().text.length 量（那颗要么
+        //  2000 帽截断、要么整段正文复制一遍）；Monaco 的计数臂不建字符串。
+        selectionLength: () => {
+          const sel = ed?.getSelection() ?? null;
+          const model = ed?.getModel() ?? null;
+          if (!sel || !model) return null;
+          return sel.isEmpty() ? 0 : model.getValueLengthInRange(sel);
+        },
         cursor: () => { const p = ed?.getPosition() ?? null; return p ? { line: p.lineNumber, column: p.column } : null; },
         lineCount: () => ed?.getModel()?.getLineCount() ?? null,
         revealLine: (ln, col) => {
@@ -1194,6 +1279,12 @@ function SourcePanel(props: IDockviewPanelProps) {
         // B6a：大纲解析的两臂（全文＋版本号——现读⛔ 快照）。
         text: () => ed?.getModel()?.getValue() ?? null,
         version: () => ed?.getModel()?.getVersionId() ?? null,
+        // UI-38：错误边界整树卸载前的同步保命快照（只交脏缓冲；干净＝null）。
+        dirtySnapshot: () => {
+          const m = ed?.getModel();
+          if (!m || m.getVersionId() === savedVersionIdRef.current) return null;
+          return { path: pathRef.current, content: m.getValue() };
+        },
         // B7b：渲染选项两臂（命令族读切——wordWrap 扁平化成 on/off：本壳只设这两档，
         //   wordWrapColumn/bounded 读不出＝按 off 念，诚实不编第三档）。
         readOptions: () => {
@@ -1339,7 +1430,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         ed.setPosition({ lineNumber: g.line, column: g.column });
       }
     });
-    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); scrollSub?.dispose(); if (vsTimer) { clearTimeout(vsTimer); vsTimer = null; } if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); wheelOff?.(); pasteKeyOff?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); if (ed) { const rootF = journalRootOf(); const vsF = rootF ? ed.saveViewState() : null; if (rootF && vsF) writeViewState(rootF, pathRef.current, vsF); } ed?.dispose(); editorRef.current = null; if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; } if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; } const jr = journalRootOf(); if (jr && pathRef.current) clearJournalEntry(jr, pathRef.current); };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）；B76：格关＝日记摘账（缓冲已随格没了——暴毙不走这条路，日记留得住）；B80：格关＝viewState 最后一存（dispose 前——关 tab 重开回原地）
+    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); scrollSub?.dispose(); if (vsTimer) { clearTimeout(vsTimer); vsTimer = null; } if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); wheelOff?.(); pasteKeyOff?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); if (ed) { const rootF = journalRootOf(); const vsF = rootF ? ed.saveViewState() : null; if (rootF && vsF) writeViewState(rootF, pathRef.current, vsF); } ed?.dispose(); editorRef.current = null; if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; } if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; } const jr = journalRootOf(); if (jr && pathRef.current && !keepJournalOnUnmount()) clearJournalEntry(jr, pathRef.current); };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）；B76：格关＝日记摘账（缓冲已随格没了——暴毙不走这条路，日记留得住）；B80：格关＝viewState 最后一存（dispose 前——关 tab 重开回原地）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
   // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。
@@ -1631,20 +1722,43 @@ function CanvasPanel(props: IDockviewPanelProps) {
  *  StrictMode 双挂下重复调 bridgeOpenDoc 无害（宿主幂等）。 */
 function DocPanel(props: IDockviewPanelProps) {
   const [err, setErr] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
+  const saveRef = useRef<(() => Promise<boolean>) | null>(null);
   const path = (props.params as { path?: string } | undefined)?.path ?? '';
+  // host.openDoc 对同一路径重开时，updateParameters({path}) 与旧值相同，effect 不会重跑，
+  // DocApp 会停在上一份（可能是空/失败）文档上。nonce 强制每次显式开档都重新走一遍 init。
+  const openNonce = (props.params as { nonce?: number } | undefined)?.nonce;
+  // UI-PENDING-61-2：DocApp 的脏态投影到 tab 标题（`● ` 前缀＝closeGuard 的通用判据），
+  // 并把保存代理登记给 closeGuard（文档格没有 Monaco model，⛔ 走 Ctrl+S 合成）。
+  const onDirtyChange = useCallback((next: boolean) => {
+    dirtyRef.current = next;
+    setDirty(next);
+  }, []);
+  const onSaveReady = useCallback((save: (() => Promise<boolean>) | null) => {
+    saveRef.current = save;
+  }, []);
+  useEffect(() => {
+    const base = baseOf(path);
+    props.api.setTitle((dirty ? '● ' : '') + base);
+  }, [dirty, path, props.api]);
+  useEffect(() => registerDocDirty(props.api.id, {
+    dirty: () => dirtyRef.current,
+    save: () => saveRef.current?.() ?? Promise.resolve(!dirtyRef.current),
+  }), [props.api.id]);
   useEffect(() => {
     if (!path || !getVsCodeApiOrNull()) return;
     let live = true;
     setErr(null);
     bridgeOpenDoc(path).catch((e) => { if (live) setErr(errorText(e)); });
     return () => { live = false; };
-  }, [path]);
+  }, [path, openNonce]);
   return (
     <div className="ide-panel-host" data-workbench-panel-doc>
       {err && <IdeError error={err} context="editor" title={t('文档没能打开')} data-workbench-panel-doc-error="" />}
       {/* R466（用户验收⑥）：embedded＝壳内面板——DocApp 自带的设置浮钮（SettingsDock）是独立页的脸，
           进壳后设置走顶部菜单（文件▸设置）与活动栏齿轮，⛔ 浮钮回潮。 */}
-      <DocApp embedded />
+      <DocApp embedded paneActive={!!props.api.isActive} onDirtyChange={onDirtyChange} onSaveReady={onSaveReady} />
     </div>
   );
 }
@@ -1689,7 +1803,50 @@ function KeybindingsDock(props: IDockviewPanelProps) {
   return <KeybindingsView />;
 }
 
-const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasPanel, doc: DocPanel, ai: AIPanelDock, keybindings: KeybindingsDock };
+/** 帮助▸使用指南/README 的阅读格：正文来自 `helpDocs.ts` 的 `?raw` 内嵌档，Markdown 现场渲染。
+ *  ⛔ 走 SourcePanel：那一格的读/写/watch/脏标记整条链都以当前工程根为锚，空工程必然 NOT_FOUND。 */
+function DocsPanel(props: IDockviewPanelProps) {
+  const meta = helpDocOf((props.params as { doc?: unknown } | undefined)?.doc);
+  useDockTitle(props.api, t(meta.title));
+  const [html, setHtml] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setHtml(null);
+    // marked 只在第一次点帮助文档时载入（主包不背这颗渲染器）。
+    void import('marked').then(({ marked }) => {
+      if (!live) return;
+      setHtml(addHeadingIds(tidyHelpHtml(marked.parse(meta.body, { async: false }) as string)));
+    }).catch(() => {
+      if (live) setHtml(`<p>${t('帮助文档读不出来。')}</p>`);
+    });
+    return () => { live = false; };
+  }, [meta]);
+  const openExternalLink = (e: ReactMouseEvent<HTMLDivElement>): void => {
+    const anchor = (e.target as HTMLElement).closest('a');
+    const href = anchor?.getAttribute('href');
+    if (!href || href.startsWith('#')) return;
+    if (/^https?:/i.test(href)) {
+      e.preventDefault();
+      window.open(href, '_blank', 'noopener,noreferrer');
+    }
+  };
+  return (
+    <div className="vv-doc-pane">
+      <div className="vv-doc-head">
+        <span className="codicon codicon-book" aria-hidden="true" />
+        <span>{t(meta.title)}</span>
+        <span className="vv-doc-badge" title={meta.source}>{t('应用内置文档')}</span>
+      </div>
+      <div className="vv-doc-scroll">
+        {html === null
+          ? <div className="vv-doc-loading">{t('正在载入文档…')}</div>
+          : <article className="vv-doc-body" onClick={openExternalLink} dangerouslySetInnerHTML={{ __html: html }} />}
+      </div>
+    </div>
+  );
+}
+
+const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasPanel, doc: DocPanel, ai: AIPanelDock, keybindings: KeybindingsDock, docs: DocsPanel };
 /**
  * R667pq：dockview 的 tab 是 role="tab"，其内又渲染 role="button" 的关闭叉（tabindex=-1）——
  * axe `nested-interactive` 判 serious（Tab 内嵌交互控件，读屏会在 tab 里再遇一颗钮）。
@@ -1715,6 +1872,11 @@ const dispatchCanvasCmd = (cmd: CanvasCmd): void => {
 ensureCommandsRegistered();
 
 export default function IdeShell() {
+  // R1041：dockview 的 messages 必须是稳定引用。旧形每次 IdeShell 重渲染都新造一张表，
+  // DockviewReact 的 props diff 会因此每帧 updateOptions → 全量 _layoutFromShell——拖分隔条
+  // 与切主题的卡顿主因之一。语言变才换表（表内 t() 仍按调用期语言念）。
+  const locale = useLocale();
+  const dvMessages = useMemo(() => dockviewMessages(), [locale]);
   const [api, setApi] = useState<DockviewApi | null>(null);
   // 批次⑮：api 的渲染期镜像——root-swapped 事件腿（effect [] 挂一次）与换根挂钩都吃这颗，
   // ⛔ 把 api 焊进 [] 闭包（onReady 之前是 null、之后变了不重挂＝旧值漂移，ctxRef 同款手法）。
@@ -1766,7 +1928,6 @@ export default function IdeShell() {
     }).catch(() => { /* 假宿主/无窗口内管：按钮路径仍走 requestWindowClose */ });
     return () => { disposed = true; unlisten?.(); };
   }, [requestWindowClose]);
-
   // R368：侧栏存整包（total/truncated 保留——节头真 total 计数与节尾诚实注的数据源；⛔ 压成 string[]）。
   const [sources, setSources] = useState<SourcesList | null>(null);
   const [docs, setDocs] = useState<DocsList | null>(null);
@@ -2066,6 +2227,10 @@ export default function IdeShell() {
     if (!api) return;
     const ev = api.onDidRemovePanel((p) => {
       pushClosed({ id: p.id, params: p.params as Record<string, unknown> | undefined, title: p.title ?? undefined });
+      if (p.id === 'doc') {
+        const closedPath = (p.params as { path?: unknown } | undefined)?.path;
+        docClosedRef.current = typeof closedPath === 'string' ? { path: closedPath, at: Date.now() } : null;
+      }
       mruRemove(p.id);   // B10：死链⛔ 留 MRU 栈
       clearPreview(p.id);   // B32：预览格被关（中键/右键/换档）＝旗标随格走，⛔ 死旗留台账
       // R667s：鼠标关活动源码格后焦点落 body（关格链只记账不回焦）——下一拍把焦还给
@@ -2088,6 +2253,11 @@ export default function IdeShell() {
   // 卸载/换 api＝stop（取消挂起＋推清槽——旧上下文留宿主＝下一发 ctxSnapshot 过期假话）。
   // wbFireRef＝改名/换档那三点不发 dockview 事件的补拍口（updateParameters/setTitle 都⛅ 事件腿）。
   const wbFireRef = useRef<(() => void) | null>(null);
+  // 2026-12-08 真机：doc 格点 X 后，DocPanel 卸载前已发出的 bridgeOpenDoc 回包会再推一发
+  // `{vvh:'doc',op:'init'}`；旧链把它当新开档请求 → 格又被开回来（用户看到“要点好几次 X”）。
+  // 记最近一次被关的 doc 路径/时刻，host init 对**同一路径**在短窗内只吞不重开；
+  // ⛔ 按面板 id 一刀切（新路径/人主动再点仍照开）。
+  const docClosedRef = useRef<{ path: string; at: number } | null>(null);
   useEffect(() => {
     if (!api) return;
     const reporter = createWorkbenchReporter(api);
@@ -2308,18 +2478,39 @@ export default function IdeShell() {
   // 同一 effect 顺带置 body[data-ide-shell]='1' 壳标记（HomeLink／样式认壳），卸载清标记。
   // B74：按**解析档**挂（system 已折成 dark/light——dataset 是 token 管的档位真源〔themeTokens
   //  的 hcDark 块认 'hcDark'〕；vscode-dark/light 类 hcDark 随 dark）。
+  // R1041：切档两帧内挂 `ide-theme-switching`——把全站颜色过渡关掉再翻 dataset，避免上千个
+  // button/输入/列表行同时跑 120–150ms transition（切主题卡顿的体感主因）。主题落定即摘。
+  const themeSwitchRaf = useRef(0);
   useEffect(() => {
+    const html = document.documentElement;
+    html.classList.add('ide-theme-switching');
+    // 先把「过渡已关」这版样式算出来，再改主题属性——同一帧里过渡不会先启动。
+    void html.offsetWidth;
     const on = resolved === 'light' ? 'vscode-light' : 'vscode-dark';
     const off = resolved === 'light' ? 'vscode-dark' : 'vscode-light';
-    if (resolved === 'light') document.documentElement.dataset.ideTheme = 'light';
-    else if (resolved === 'hcDark') document.documentElement.dataset.ideTheme = 'hcDark';
-    else delete document.documentElement.dataset.ideTheme;
-    document.documentElement.classList.remove(off);
-    document.documentElement.classList.add(on);
+    if (resolved === 'light') html.dataset.ideTheme = 'light';
+    else if (resolved === 'hcDark') html.dataset.ideTheme = 'hcDark';
+    else delete html.dataset.ideTheme;
+    html.classList.remove(off);
+    html.classList.add(on);
     document.body.classList.remove(off);
     document.body.classList.add(on);
     document.body.dataset.ideShell = '1';
-    return () => { delete document.body.dataset.ideShell; };
+    if (themeSwitchRaf.current) cancelAnimationFrame(themeSwitchRaf.current);
+    themeSwitchRaf.current = requestAnimationFrame(() => {
+      themeSwitchRaf.current = requestAnimationFrame(() => {
+        themeSwitchRaf.current = 0;
+        html.classList.remove('ide-theme-switching');
+      });
+    });
+    return () => {
+      delete document.body.dataset.ideShell;
+      if (themeSwitchRaf.current) {
+        cancelAnimationFrame(themeSwitchRaf.current);
+        themeSwitchRaf.current = 0;
+      }
+      html.classList.remove('ide-theme-switching');
+    };
   }, [resolved]);
   // B76：崩溃恢复 boot 链——首次拿到工程根那拍：日记根挂档 → alive 快照（非本窗）→
   //  给一拍心跳窗（HEARTBEAT_MS+1s）让别窗自证，at 没涨的＝暴毙账 → 有未保存日记才摆确认
@@ -2331,15 +2522,32 @@ export default function IdeShell() {
     const root = status?.projectRoot ?? '';
     setJournalRoot(root);
     if (!root || crashBootRef.current) return;
+    // UI-37：先看日记，再看 alive。超过 15 秒重启时旧 alive id 可能已被 markAlive 当陈旧清扫；
+    // “没有其他存活窗”不等于“没有崩溃日记”，不能因此把可恢复的未保存正文一起咽掉。
+    const entries = planRestore(readJournal(root));
+    if (entries.length === 0) { clearForcedRecovery(root); return; }       // 暴毙但没未保存账＝没话
+    // UI-PENDING-64-1：本窗刚被错误边界冲账并 reload——这是本窗自己的保命账，不能被「另一窗仍
+    // 存活」的心跳证明拦掉；sessionStorage 标记只在本标签页可见，别的窗口读不到。
+    const forcedRecovery = peekForcedRecovery(root);
     const snap = nonSelfAliveSnapshot();
-    if (Object.keys(snap).length === 0) return;                            // 上次没别窗挂着＝正常关
+    // UI-37：快照里 at 已过 STALE_MS 的 id＝启动前就已暴毙。markAlive 会立刻把它们从 alive 集清掉，
+    // 因此必须在定时器里用「启动时是否陈旧」区分「暴毙账」与「正常关窗」——不能只看 unchangedSince。
+    const snapAt = Date.now();
+    const staleAtBoot = new Set(Object.entries(snap).filter(([, at]) => snapAt - at > STALE_MS).map(([id]) => id));
     const timer = setTimeout(() => {
+      // 有别的窗账时，给一拍心跳让活窗自证；没有别的窗账时直接进入恢复确认。
+      const unchanged = unchangedSince(snap);
+      const current = nonSelfAliveSnapshot();
+      const freshSnap = Object.keys(snap).filter((id) => !staleAtBoot.has(id));
+      if (!forcedRecovery) {
+        // 启动时新鲜的窗现在仍在册＝活窗（哪怕这一拍没涨心跳，也先不抢它的日记）。
+        if (freshSnap.some((id) => Object.prototype.hasOwnProperty.call(current, id))) return;
+        // 新鲜窗在复点窗内消失＝正常关窗（它自己会摘日记）；没有陈旧暴毙账时不恢复。
+        if (Object.keys(snap).length > 0 && staleAtBoot.size === 0 && Object.keys(unchanged).length === 0) return;
+      }
       // R497 P0-5（wb34）：占旗挪进回调——旗在同步段打＝StrictMode 双跑「首跑占旗＋cleanup 杀表」，
       // 二跑被旗挡死，崩溃恢复确认**永不弹**。旗＝表活着跑完这拍才算 boot。
       crashBootRef.current = true;
-      if (Object.keys(unchangedSince(snap)).length === 0) return;          // 别窗活着/正常关＝没话
-      const entries = planRestore(readJournal(root));
-      if (entries.length === 0) return;                                    // 暴毙但没未保存账＝没话
       void (async () => {
         const ok = await showConfirm({
           title: t('恢复未保存的编辑'),
@@ -2347,11 +2555,11 @@ export default function IdeShell() {
           confirmLabel: t('恢复'),
           cancelLabel: t('不恢复'),
         });
-        if (!ok) { clearJournal(root); return; }
+        if (!ok) { clearJournal(root); clearForcedRecovery(root); return; }
         stageRestore(entries);
         for (const e of entries) requestIdeOpen({ kind: 'src', path: e.path });
       })();
-    }, HEARTBEAT_MS + 1000);
+    }, forcedRecovery ? 0 : HEARTBEAT_MS + 1000);
     return () => clearTimeout(timer);
   }, [status?.projectRoot]);
   // B77：设置族装载（boot 读档 → 外部改动跟拍重读〔fsTick 无负载，重读一颗小档；幂等闸挡自家回声〕）。
@@ -2977,6 +3185,7 @@ export default function IdeShell() {
   const ctx: CommandContext = {
     projectRoot: status?.projectRoot ?? null,
     sideOpen, auxOpen, panelOpen,
+    terminalOpen: panelOpen && panelTab === 'terminal',   // 97-1：toggleTerminal 勾态（⛔ 问题/输出 tab 冒充）
     sideView,
     // ⑪（R466）：侧栏位置读数（view.sidePanelLocation 的勾态判据）＋换位主人。
     sideRight,
@@ -2994,6 +3203,7 @@ export default function IdeShell() {
     indentGuidesOn: indentGuidesState,
     stickyScrollOn: stickyScrollState,
     renderWhitespaceOn: renderWhitespaceState,
+    columnSelectionOn: columnSelectionState,   // 88-1：R666y 勾态族第六颗
     // R497 P0-7（wb34）：模态层占线读数——palette/设置页两颗宿主 state 投影；quickInput 队列
     //  由 onKey 现读 getActiveRequest（notify 只催 Layer 重渲染，壳的 ctx 不跟着重算，⛔ 读旧账）。
     modalOpen: palette.open || settingsOpen,
@@ -3050,10 +3260,9 @@ export default function IdeShell() {
     // （侧栏开到 explorer 档＋信封递 tree-u——树内 ExplorerOps openNamePrompt 同一颗主人）。
     explorerNewFile: () => openExplorerOp('new-file'),
     explorerNewFolder: () => openExplorerOp('new-folder'),
-    // R466（用户验收③）：帮助(H) 族——快速开根 README／docs/GETTING_STARTED.md（requestIdeOpen
-    // src 档同一颗 openSource 主人）＋关于（版本念 package.json 真值，一句话上屏——⛔ 弹窗另起炉灶）。
-    openGettingStarted: () => requestIdeOpen({ kind: 'src', path: 'docs/GETTING_STARTED.md' }),
-    openReadme: () => requestIdeOpen({ kind: 'src', path: 'README.md' }),
+    // R466（用户验收③）：帮助(H) 族——开应用内置文档格（⛔ 不再拼工程根相对路径：空工程里没有这些文件）。
+    openGettingStarted: () => requestIdeOpen({ kind: 'help', doc: 'getting-started' }),
+    openReadme: () => requestIdeOpen({ kind: 'help', doc: 'readme' }),
     showAbout: () => showNotice(t('Verilog Visualizer {v} —— Verilog 学习与电路可视化工作台（桌面壳）。', { v: APP_VERSION }), { severity: 'info' }),
     // 检查更新：GitHub Releases 通道版本对账——新料上屏＋浏览器开下载页；离线/不可达走 error 臂说真话
     //（⛔ 把「没接通」报成「已是最新」）。升级动作本体仍是下载新包覆盖装（安装器无静默自替换）。
@@ -3375,7 +3584,7 @@ export default function IdeShell() {
     if (api?.getPanel(AI_PANEL_ID)) return { position: { referencePanel: AI_PANEL_ID, direction: 'left' } };
     return null;
   };
-  const openCanvas = (src: string | null, name?: string) => {
+  const openCanvas = (src: string | null, name?: string, focus = true) => {
     if (!api) return;
     // R473（#202 用户报障④）：nonce 每次现造——retarget（同 src 再开）也强制 CanvasApp 重算闭包
     // （绑定表/源码现读现判）；key 仍＝src（不重挂、面板状态不丢），nonce 只拨重编译那一拍。
@@ -3384,25 +3593,73 @@ export default function IdeShell() {
     if (existing) {
       existing.api.updateParameters({ src, nonce });
       existing.api.setTitle(baseOf(name ?? t('电路画布')));   // B56：label＝基名
-      existing.focus();
+      // 2026-12-08 真机：AI compile.compileAndShow 每编一次都走这里，无条件 focus 会把用户
+      // 正打字的格反复拽回画布（「无法点击其他区域」）。focus=false＝只换内容，不抢焦点。
+      if (focus) existing.focus();
       wbFireRef.current?.();   // R441：retarget（updateParameters/setTitle）⛅ dockview 事件——上下文补拍
       return;
     }
     const pos = editorPanelPosition();
-    api.addPanel({ id: 'canvas', component: 'canvas', title: baseOf(name ?? t('电路画布')), params: { src, nonce }, ...(pos ?? {}) });
+    api.addPanel({
+      id: 'canvas', component: 'canvas', title: baseOf(name ?? t('电路画布')), params: { src, nonce },
+      // dockview `inactive`＝加格但不设活动格（8.8 原生字段；⛔ 自造 setActive 二次抢焦点）
+      ...(focus ? {} : { inactive: true }),
+      ...(pos ?? {}),
+    });
   };
-  const openDoc = (path: string, name?: string) => {
+  const openDoc = (path: string, name?: string, focus = true, fromHostInit = false) => {
     if (!api) return;
     const existing = api.getPanel('doc');
+    // 关格后迟到的那一发 init（DocPanel 卸载前已发的 bridgeOpenDoc 回包）⛔ 把格开回来。
+    // 只吞同路径短窗；不同路径（新建/换档）照旧开，人主动点（fromHostInit=false）也不受影响。
+    const closed = docClosedRef.current;
+    if (!existing && fromHostInit && closed && closed.path === path && Date.now() - closed.at < 1500) return;
     if (existing) {
-      existing.api.updateParameters({ path });
-      existing.api.setTitle(baseOf(name ?? path));   // B56：label＝基名
-      existing.focus();
-      wbFireRef.current?.();   // R441：retarget（updateParameters/setTitle）⛅ dockview 事件——上下文补拍
+      const currentPath = (existing.params as { path?: unknown } | undefined)?.path;
+      // 宿主 init 的幂等闸：同一份文档的正文已经由 DocApp 的 window listener 吃了，
+      // 这里再 updateParameters（新 nonce）只会让 DocPanel 重发 bridgeOpenDoc → 再收 init，
+      // 无限刷屏（真机：新建 .djs 后点 X 关不掉、焦点被反复拽回）。同路径 = 只补标题/焦点，不拨 nonce。
+      if (fromHostInit && currentPath === path) {
+        if (focus) existing.focus();
+        return;
+      }
+      const retarget = () => {
+        existing.api.updateParameters({ path, nonce: Date.now() });
+        existing.api.setTitle(baseOf(name ?? path));   // B56：label＝基名
+        if (focus) existing.focus();
+        wbFireRef.current?.();   // R441：retarget（updateParameters/setTitle）⛅ dockview 事件——上下文补拍
+      };
+      // UI-PENDING-61-2：换档会重建 DocApp，必须先走与关闭同一套脏格确认（保存/不保存/取消）；
+      // 取消＝不换档，保存失败＝不换档。⛔ 让另一份 .djs 静默盖掉未保存画布。
+      if (isDirtyPanel(existing)) {
+        void (async () => { if (await confirmDirtyPanels([existing])) retarget(); })();
+        return;
+      }
+      retarget();
       return;
     }
     const pos = editorPanelPosition();
-    api.addPanel({ id: 'doc', component: 'doc', title: baseOf(name ?? path), params: { path }, ...(pos ?? {}) });
+    api.addPanel({
+      id: 'doc', component: 'doc', title: baseOf(name ?? path), params: { path, nonce: Date.now() },
+      ...(focus ? {} : { inactive: true }),
+      ...(pos ?? {}),
+    });
+  };
+  /** 帮助▸使用指南/README：单实例 docs 格；正文由 DocsPanel 从内嵌档取，⛔ 走 openSource 的工程根读盘。 */
+  const openHelpDoc = (doc: HelpDocId) => {
+    if (!api) return;
+    const existing = api.getPanel('workbench:docs');
+    if (existing) {
+      const current = (existing.params as { doc?: unknown } | undefined)?.doc;
+      if (current === doc) { existing.focus(); return; }
+      existing.api.updateParameters({ doc });
+      existing.api.setTitle(t(helpDocOf(doc).title));
+      existing.focus();
+      wbFireRef.current?.();   // retarget（updateParameters/setTitle）⛅ dockview 事件——上下文补拍
+      return;
+    }
+    const pos = editorPanelPosition();
+    api.addPanel({ id: 'workbench:docs', component: 'docs', title: t(helpDocOf(doc).title), params: { doc }, ...(pos ?? {}) });
   };
   // R377／#202：源码格打开主人（ideBus 第四档 kind:'src' 的收端）——侧栏激活与 AI 面板 file_edit
   // 工具卡的「在源码格打开」共用这一颗（⛔ 两处各写一遍格 id/去重＝迟早漂成两种开格）。
@@ -3422,6 +3679,8 @@ export default function IdeShell() {
       // R384：带 line 的跳转（问题行点击）——retarget params 让格内 Monaco reveal 到那行
       if (line !== undefined) existing.api.updateParameters({ path, line });
       existing.focus();
+      // UI-128：恢复确认撞上布局已回放的同路径格——让格内把暂存日记灌进现有 model。
+      requestRestoreIntoOpen(path);
       // B32：正式打开（双击/快开/搜索/问题行）撞上预览格＝转正（VS Code「打开即 Keep」）。
       if (!opts?.preview) pinPreview(existing.id);
       return;
@@ -3498,12 +3757,37 @@ export default function IdeShell() {
     const line = copyOutcomeLine(outcome, t('工程根'));
     if (line) showNotice(line, { severity: outcome.failed.length > 0 ? 'warn' : 'info' });
   };
-  // R370／#202：改名联动（收 H 刀已知局限）——explorer 重命名成功后（ExplorerOps onSourceRenamed
+  //  R370／#202：改名联动（收 H 刀已知局限）——explorer 重命名成功后（ExplorerOps onSourceRenamed
   // 回调）已开的格随迁，⛔ 留死路径：
   //  源码格 params.path 命中（文件夹改名＝前缀折行，remapDirs 同一套段界纪律）→ updateParameters
   //  （tab 标题与 savedVersionId 由格内脏标记链重算——IdeShell 盲 setTitle 会把脏前缀洗白）；
-  //  画布格正编译该源（params.src 命中）→ updateParameters＋setTitle（画布无脏态，标题就是路径）。
-  //  doc 格（.djs 单 current）不在本刀射程；外部改写检测＝R371。
+  //  画布格正编译该源（params.src 命中）→ updateParameters＋setTitle（画布无脏态，标题就是路径）；
+  //  doc 格（.djs 单 current）同迁 params.path——DocPanel 的 effect 会按新路径重发 bridgeOpenDoc。
+  // UI-PENDING-61-2：改名前的脏文档守卫——已开 .djs 有未保存画布时，先把它保存到**旧路径**
+  //（文件此刻还在，写盘是真落盘），再允许 ExplorerOps 改名；保存失败/用户取消＝改名取消。
+  // 否则改名后 DocPanel 按新路径重读盘面，画布里的未保存编辑被静默吞掉。
+  const beforeSourceRename = async (from: string, _to: string): Promise<boolean> => {
+    if (!api) return true;
+    const panel = api.getPanel('doc');
+    if (!panel || !isDirtyPanel(panel)) return true;
+    const oldPath = (panel.params as { path?: string } | undefined)?.path ?? '';
+    const fp = from + '/';
+    const affected = oldPath === from || oldPath.startsWith(fp);
+    if (!affected) return true;
+    const ok = await showConfirm({
+      title: t('文档有未保存的修改'),
+      message: t('「{name}」还有未保存的画布修改。重命名会换掉文件路径；先保存到当前文件，再改名。', { name: baseOf(oldPath) }),
+      confirmLabel: t('保存并重命名'),
+      cancelLabel: t('取消重命名'),
+    });
+    if (!ok) return false;
+    const saved = await saveDocPanel(panel.id);
+    if (!saved) {
+      showNotice(t('文档保存失败，重命名已取消。'), { severity: 'error' });
+      return false;
+    }
+    return true;
+  };
   const onSourceRenamed = (from: string, to: string) => {
     if (!api) return;
     const fp = from + '/';
@@ -3516,6 +3800,9 @@ export default function IdeShell() {
       } else if (panel.id === 'canvas' && params?.src) {
         const next = retarget(params.src);
         if (next) { panel.api.updateParameters({ src: next }); panel.api.setTitle(baseOf(next)); }   // B56/B58：label＝基名（B56 漏收这口）
+      } else if (panel.id === 'doc' && params?.path) {
+        const next = retarget(params.path);
+        if (next) { panel.api.updateParameters({ path: next }); panel.api.setTitle(baseOf(next)); }
       }
     }
     syncTabBases();   // B58：改名拍补枪（updateParameters ⛔ 布局事件——消歧账不等人）
@@ -3547,6 +3834,10 @@ export default function IdeShell() {
     if (e.id.startsWith('src:')) { const p = (e.params as { path?: string } | undefined)?.path; if (p) openSource(p); }
     else if (e.id === 'canvas') openCanvas((e.params as { src?: string | null } | undefined)?.src ?? null, e.title);
     else if (e.id === 'doc') { const p = (e.params as { path?: string } | undefined)?.path; if (p) openDoc(p, e.title); }
+    else if (e.id === 'workbench:docs') {
+      const doc = (e.params as { doc?: unknown } | undefined)?.doc;
+      openHelpDoc(doc === 'readme' ? 'readme' : 'getting-started');
+    }
     else if (e.id === 'welcome') openWelcome();
   };
   // R367／#202：ideBus 订阅（effect [api]——api 未挂时订阅也没处开格；发端都住在壳内的格里，
@@ -3554,14 +3845,15 @@ export default function IdeShell() {
   useEffect(() => {
     if (!api) return;
     return onIdeOpen((d) => {
-      if (d.kind === 'canvas') openCanvas(d.src, d.name);
-      else if (d.kind === 'doc') openDoc(d.path, d.name);
+      if (d.kind === 'canvas') openCanvas(d.src, d.name, d.focus !== false);
+      else if (d.kind === 'doc') openDoc(d.path, d.name, d.focus !== false, d.fromHostInit === true);
       else if (d.kind === 'src') {
         // B66：带 column 的来件（peek 跳转）走 jumpToHit 主人（行跳＋列补枪同一颗）；⛔ 裸 openSource 丢列。
         // B67：preview 旗透传（问题面板单击＝预览、双击＝正式——openSource 预览格决策同一颗）。
         if (d.column !== undefined) jumpToHit(d.path, d.line ?? 1, d.column);
         else openSource(d.path, d.line, { preview: d.preview });
       }
+      else if (d.kind === 'help') openHelpDoc(d.doc);
       else openWelcome();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [api]：open* 是渲染期闭包，api 一变即重订
@@ -3602,17 +3894,16 @@ export default function IdeShell() {
     if (!api || !host) return;
     return installCloseGuard(api, host);
   }, [api]);
-  // 批次⑮／§6-B：同窗换根挂钩——openWindowDecision 的「本窗」臂换根前先走这颗（脏守卫共用 closeGuard
-  //   那颗 closePanelsGuarded，⛔ 另起炉灶）。只拦脏格：干净格留着等 applyRootSwap 清关——换根失败时
-  //   旧根与干净格原样（⛔ 半死）。脏格全没了才算过；还剩＝取消/保存不成＝中止换根。卸载摘挂钩。
+  // 批次⑮／§6-B：同窗换根挂钩——openWindowDecision 的「本窗」臂换根前先走这颗。
+  //  UI-138：这里只**问完**脏格（保存/丢弃/取消），⛔ 当场关格：宿主换根校验/起 watcher 失败时
+  //  旧根与全部格原样还在（尤其「丢弃」选择也不会先丢）。真关格留给成功后的 applyRootSwap 清关潮。
   useEffect(() => {
     if (!api) { registerRootSwapHooks(null); return; }
     registerRootSwapHooks({
       guardDirtyClose: async () => {
         const dirty = api.panels.filter(isDirtyPanel);
         if (dirty.length === 0) return true;
-        await closePanelsGuarded(dirty);
-        return dirty.every((p) => !api.getPanel(p.id));   // 还在场＝用户取消或保存不成＝⛔ 不换根
+        return await confirmDirtyPanels(dirty);
       },
     });
     return () => registerRootSwapHooks(null);
@@ -3740,7 +4031,7 @@ export default function IdeShell() {
                 fileFilter={isVerilogPath} sectionName={t('编译源码')} sectionId="src"
                 onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
                 onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
-                onSourceRenamed={onSourceRenamed} />
+                onSourceRenamed={onSourceRenamed} beforeSourceRename={beforeSourceRename} />
             ) : sideView === 'doc' ? (
               <UnifiedTree key="tree-doc" open={secOpen.doc} onToggleOpen={() => setSecOpen((v) => ({ ...v, doc: !v.doc }))} onCollapseAll={collapseTree}
                 treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
@@ -3748,7 +4039,7 @@ export default function IdeShell() {
                 fileFilter={(rel) => /\.djs$/i.test(rel)} sectionName={t('沙盒文档')} sectionId="doc"
                 onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
                 onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
-                onSourceRenamed={onSourceRenamed} />
+                onSourceRenamed={onSourceRenamed} beforeSourceRename={beforeSourceRename} />
             ) : sideView === 'outline' ? (
               // R455：大纲独立视图（一档一满幅；旧节头折叠随四节堆叠退役，区域锚保留）。
               <section className="ide-side-section" data-workbench-section="outline">
@@ -3771,7 +4062,7 @@ export default function IdeShell() {
                     externalOp={explorerOp} onExternalOpDone={() => setExplorerOp(null)}
                     onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
                     onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
-                    onSourceRenamed={onSourceRenamed} />
+                    onSourceRenamed={onSourceRenamed} beforeSourceRename={beforeSourceRename} />
                 </>
               )}
               </>
@@ -3781,7 +4072,7 @@ export default function IdeShell() {
               role="separator" aria-orientation="vertical" aria-label={t('调整侧栏宽度')}
               aria-valuemin={SIDE_MIN} aria-valuemax={SIDE_MAX} aria-valuenow={Math.round(sideFit.width)}
               tabIndex={0} onKeyDown={onSideResizeKeyDown}
-              onPointerDown={onResizeDown} onPointerMove={onResizeMove} onPointerUp={onResizeUp} />
+              onPointerDown={onResizeDown} onPointerMove={onResizeMove} onPointerUp={onResizeUp} onPointerCancel={onResizeUp} />
           </aside>
         )}
         {/* R382：编辑区变纵向 flex 列＝上半 dockview 编辑区＋下半底面板（panelOpen 收起时 main 独占；
@@ -3819,7 +4110,7 @@ export default function IdeShell() {
                 ⇒ 语言跟档走（⛔ 在表里缓存字串＝那才是第二份语言真源，useMemo 与否不影响这件事——
                 R583 交账时我写成「冻在首帧＝仍念中文」＝未证实的推断，R584 实测后改口）。
                 已挂载 tab 的 aria-label 由 `useDockTitle` 那一拍翻新（R584）。 */}
-            {statusKnown && <DockviewReact className="dockview-theme-vs" components={components} messages={dockviewMessages()} onReady={onReady} />}
+            {statusKnown && <DockviewReact className="dockview-theme-vs" components={components} messages={dvMessages} onReady={onReady} />}
             {/* B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫；四颗按钮全真接 ctx 主人，
                 ⛔ 装饰文字）。显隐真源＝api.panels.length===0（onDidLayoutChange→auxTick 强制重渲染
                 带它走——⛔ 第二颗 state）。R1040：AI 独占时它是正文，⛔ 再把快捷键提示盖到它脸上。 */}
@@ -3853,7 +4144,7 @@ export default function IdeShell() {
                 role="separator" aria-orientation="horizontal" aria-label={t('调整面板高度')}
                 aria-valuemin={PANEL_MIN} aria-valuemax={PANEL_MAX} aria-valuenow={Math.round(panelHeight)}
                 tabIndex={0} onKeyDown={onPanelResizeKeyDown}
-                onPointerDown={onPanelResizeDown} onPointerMove={onPanelResizeMove} onPointerUp={onPanelResizeUp} />
+                onPointerDown={onPanelResizeDown} onPointerMove={onPanelResizeMove} onPointerUp={onPanelResizeUp} onPointerCancel={onPanelResizeUp} />
             </section>
           )}
         </div>

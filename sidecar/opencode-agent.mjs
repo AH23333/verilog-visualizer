@@ -58,7 +58,11 @@ export function summarizeToolInput(tool, input) {
     default: {
       const inner = typeof i.tool === 'string' ? i.tool.trim() : '';
       if (inner && /(^|_)tools_call$/.test(String(tool))) {
-        const a = i.args && typeof i.args === 'object' ? i.args : {};
+        // R669：门面实参两种形都认——旧形 {tool,args:{...}}；新形把目标实参平铺在根上
+        // （{tool, uri, content}）。平铺是为了让模型只写一层 JSON，避免长 content 漏掉根右括号。
+        const a = i.args && typeof i.args === 'object'
+          ? i.args
+          : Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'tool'));
         // 关键实参＝先认「档/命令/网址」这一族身份键；没命中则取第一颗短标量（⛔ 为每颗工具另列
         // 一份键名册——那是 mcp-server 那份名册的第二份影子）。巨块（正文/补丁）⛔ 上摘要行。
         let key = a.command || a.path || a.uri || a.filePath || a.pattern || a.url || a.name || '';
@@ -134,6 +138,20 @@ export function makeTranslator(opts = {}) {
       return out;
     }
 
+    // R669：OpenCode 1.19.5 的文本流真名是 `message.part.delta`（partID/messageID/field/delta），
+    // 末了才补一颗全量 `message.part.updated`。旧译只听 updated ⇒ 整段回答在最后一次性到，
+    // 表格/正文都像“非流式”。delta 直接进累计账（末颗全量到达时 prev 已等于全文，不会重发）。
+    if (type === 'message.part.delta') {
+      if (String(p.field ?? '') !== 'text' || typeof p.delta !== 'string' || !p.delta) return out;
+      const role = roles.get(String(p.messageID ?? ''));
+      if (role === 'user') return out;
+      const partId = String(p.partID ?? p.partId ?? '');
+      const key = partId || `${String(p.messageID ?? '')}:text`;
+      lastTextByPart.set(key, (lastTextByPart.get(key) ?? '') + p.delta);
+      out.push({ type: 'text', text: p.delta });
+      return out;
+    }
+
     if (type === 'message.part.updated') {
       const part = p.part;
       if (!part || typeof part !== 'object') return out;
@@ -146,6 +164,10 @@ export function makeTranslator(opts = {}) {
         // （diff 不出＝吞，⛔ 重发整段；累计文按 partId 分键——见 lastTextByPart 注）。
         const key = String(part.id ?? `${String(part.messageID ?? '')}:text`);
         const prev = lastTextByPart.get(key) ?? '';
+        // delta 事件的 partID 与末颗 updated 的 part.id 若不同名（上游版本差异），按值再认一次：
+        // 已有某颗 part 的累计文恰等于这颗全量 ⇒ 同一颗的末帧，⛔ 重发整段。
+        if (prev === '' && typeof part.text === 'string'
+          && [...lastTextByPart.values()].some((v) => v === part.text)) return out;
         if (typeof p.delta === 'string' && p.delta) {
           lastTextByPart.set(key, prev + p.delta);
           out.push({ type: 'text', text: p.delta });
@@ -535,7 +557,23 @@ export function normalizeOpencodePermissionMode(value) {
  */
 const MCP_REQUEST_TIMEOUT_MS = 660000;
 
-const COMPACT_AGENT_PROMPT = 'You are Verilog Visualizer Agent. Use the connected editor tools to inspect Verilog projects, compile diagrams, edit sandboxes, simulate, and debug. When exact tool ids and argument contracts are already supplied, call them directly. Only when they are absent, discover ids with verilog-visualizer_tools_list and inspect schemas and gate preflight with verilog-visualizer_tools_describe; execute with verilog-visualizer_tools_call ({tool,args}). Never invent tool names. Use project-relative paths, inspect every result, preserve user work, and report failures without claiming success.';
+const COMPACT_AGENT_PROMPT = 'You are Verilog Visualizer Agent. Use the connected editor tools to inspect Verilog projects, compile diagrams, edit sandboxes, simulate, and debug. When exact tool ids and argument contracts are already supplied, call them directly. Only when they are absent, discover ids with verilog-visualizer_tools_list and inspect schemas and gate preflight with verilog-visualizer_tools_describe; execute with verilog-visualizer_tools_call by putting the target arguments at the top level next to tool, e.g. {"tool":"fs.writeTextFile","uri":"a.v","content":"...","overwrite":true}. Do not nest target arguments under args. Never invent tool names. Use project-relative paths, inspect every result, preserve user work, and report failures without claiming success.';
+
+/**
+ * opencode 的用户级配置根。⚠ 必须把它指到本应用自己的目录：opencode 会合并
+ * `$XDG_CONFIG_HOME/opencode/opencode.json(c)` 里的全局 MCP/agent/skill；用户的
+ * codebase-memory-mcp 曾因此混进 AI 面板工具面（模型还会优先调它）。隔离后只保留
+ * OPENCODE_CONFIG_CONTENT 注入档与工程自己的 opencode.json。
+ */
+export function opencodeConfigHome(baseEnv = process.env, platform = process.platform) {
+  const home = String(baseEnv.HOME || baseEnv.USERPROFILE || '').trim();
+  const root = platform === 'win32'
+    ? String(baseEnv.APPDATA || '').trim() || path.join(home, 'AppData', 'Roaming')
+    : platform === 'darwin'
+      ? path.join(home, 'Library', 'Application Support')
+      : String(baseEnv.XDG_CONFIG_HOME || '').trim() || path.join(home, '.config');
+  return path.join(root, 'com.verilogviz.app', 'agent', 'opencode-xdg');
+}
 
 /** spawn 用的 opencode 配置（注入 OPENCODE_CONFIG_CONTENT；形状纪律见计划 §1.5）。 */
 export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge, mcpPipe, allowShell, permissionMode = 'default', model = '', apiKey = '', baseUrl = '' }) {
@@ -698,7 +736,7 @@ async function* readSse(body) {
  *  都不算轮的进展（retry 长跑静默的「收得了」靠它抓——§12.2 修了「看得见」，这里修「收得了」）。 */
 export function isProgressEvent(type) {
   const t = String(type ?? '');
-  return t === 'message.part.updated' || t.startsWith('permission.') || t.startsWith('todo.')
+  return t === 'message.part.updated' || t === 'message.part.delta' || t.startsWith('permission.') || t.startsWith('todo.')
     || t === 'session.diff' || t === 'session.idle' || t === 'session.error' || t === 'session.compacted';
 }
 
@@ -974,6 +1012,8 @@ async function main() {
   const fail = (msg) => { emit(tagSession({ type: 'error', message: redact(msg) }, currentSessionId())); killTree(); process.exit(1); };
 
   const bin = resolveOpencodeBin({ repoRoot });
+  const isolatedConfigHome = opencodeConfigHome();
+  try { fs.mkdirSync(isolatedConfigHome, { recursive: true }); } catch { /* 建不了＝opencode 自己报，别在这里吞成假成功 */ }
   const config = buildOpencodeConfig({
     cwd, nodeBin: args.nodeBin, mcpBridge: args.mcpBridge, mcpPipe: args.mcpPipe, allowShell: args.allowShell,
     permissionMode: args.permissionMode,
@@ -987,7 +1027,7 @@ async function main() {
   try {
     server = spawn(bin, ['serve', '--hostname', '127.0.0.1', '--port', '0'], {
       cwd,
-      env: { ...process.env, OPENCODE_CONFIG_CONTENT: JSON.stringify(config) },
+      env: { ...process.env, XDG_CONFIG_HOME: isolatedConfigHome, OPENCODE_CONFIG_CONTENT: JSON.stringify(config) },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -1533,10 +1573,21 @@ async function main() {
           }
           if (cmd.ocSessionId && String(cmd.ocSessionId) !== run.ocSessionId) throw new Error('审批目标 ocSessionId 不匹配');
           const permissionId = String(cmd.permissionId ?? '');
-          await post(ocSessionUrl(run.ocSessionId, `/permissions/${encodeURIComponent(permissionId)}`), {
-            response: String(cmd.response ?? 'reject'),
-          });
-          run.pendingPermissions.delete(permissionId);   // 回执销账（T5）
+          try {
+            await post(ocSessionUrl(run.ocSessionId, `/permissions/${encodeURIComponent(permissionId)}`), {
+              response: String(cmd.response ?? 'reject'),
+            });
+            run.pendingPermissions.delete(permissionId);   // 回执销账（T5）
+            // 54-1：POST 成回执才算真送达——Rust 写完 stdin 就返回不代表 sidecar/server 已处理；
+            // 前端只认这行 approval-settled 收卡（⛔ 拿 stdin 写入成功冒充审批已答）。
+            emit(tagSession({ type: 'approval-settled', approvalId: permissionId }, run.sessionId));
+          } catch (e) {
+            emit(tagSession({
+              type: 'approval-reply-failed',
+              approvalId: permissionId,
+              message: redact(`审批应答没有送达 opencode：${e.message ?? e}`),
+            }, run.sessionId));
+          }
         } else if (cmd.cmd === 'abort') {
           const run = abortRun;
           const target = String(cmd.sessionId ?? '');

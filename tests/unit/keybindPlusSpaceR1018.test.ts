@@ -74,14 +74,14 @@ describe('R1018 ②：Plus/Space 解析、展示、匹配、ARIA 同一颗', () 
 
 describe('R1018 ③：写路径拒绝非法串；合法 Plus 覆盖可投影', () => {
   it('setKeybindingOverride 对 Mod+Shift++ 回执 false 且不落档；Plus 覆盖投影不炸', () => {
-    expect(setKeybindingOverride('x.bad', 'Mod+Shift++')).toBe(false);
+    expect(setKeybindingOverride('x.bad', 'Mod+Shift++')).toBe('invalid');
     expect(readUserKeymap()).toEqual({});
 
     resetCommandsForTest();
     registerCommands([
       { id: 'x.plus', title: () => '加号', category: () => 'c', run: () => { /* noop */ } },
     ]);
-    expect(setKeybindingOverride('x.plus', 'Mod+Shift+Plus')).toBe(true);
+    expect(setKeybindingOverride('x.plus', 'Mod+Shift+Plus')).toBe('ok');
     const rows = projectKeybindings('win32', readUserKeymap());
     expect(rows.find((r) => r.id === 'x.plus')).toMatchObject({ keys: 'Ctrl+Shift+Plus', overridden: true });
   });

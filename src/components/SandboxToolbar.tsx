@@ -8,6 +8,8 @@ import { imeComposing } from '../app/keyboardGuards';
 import type { SandboxFile } from '../store/sandboxStore';
 
 interface Props {
+  /** UI-33/34：本格是否活动；undefined＝独立页/闸壳，照旧生效。 */
+  active?: boolean;
   activeFile: SandboxFile | null;
   running: boolean;
   handlePlayPause: () => void;
@@ -40,6 +42,7 @@ interface Props {
 }
 
 function SandboxToolbar({
+  active = true,
   activeFile, running, handlePlayPause, handleStep, handleReset, settings, waveOpen, setWaveOpen,
   undo, canUndo, redo, canRedo, selCount, rotateSelection, handleSave, savingGate, gateName,
   setGateName, handleSaveGate, setSavingGate, setGateError, setExprGenOpen, handleExportSvg,
@@ -77,13 +80,17 @@ function SandboxToolbar({
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
       // R824：对话框/模态在上时 F7 归它——⛔ 在弹幕后偷偷推一拍仿真。
       if (el?.closest?.('[role="dialog"], [aria-modal="true"]')) return;
+      if (!active) return;   // UI-34：非活动格 ⛔ 抢全窗口 F7（多格并挂时只让聚焦格走）
       if (running) return;
+      // UI-34：本地监听独占这颗键（capture 阶段先于全局 canvas.simStep 键位），
+      // 否则全局命令会再广播一次＝按一次走两拍。
+      e.stopImmediatePropagation();
       e.preventDefault();
       handleStep();
     };
-    window.addEventListener('keydown', onF7);
-    return () => window.removeEventListener('keydown', onF7);
-  }, [running, handleStep]);
+    window.addEventListener('keydown', onF7, true);
+    return () => window.removeEventListener('keydown', onF7, true);
+  }, [active, running, handleStep]);
   // R596／#34：窄段（真窗 480+坞开＝宿主 100 档）里 topbar 曾 wrap 成 665 高、钮被挤到
   // min-content＝「自定义门」竖排一字一行——改与 CanvasToolbar 同款家法：单行＋横向滚动，
   // 钮保固有宽（⛔ 挤瘪⛔ 藏功能，够不到＝滚得到）。sm 一颗兜住所有文本钮（dis 展开自 sm）。

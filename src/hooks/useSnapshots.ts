@@ -48,6 +48,8 @@ export function useSnapshots(path: () => string | undefined, opts: SnapshotDockO
   const [busySeq, setBusySeq] = useState<number | null>(null);
   const cfg = useRef(opts);
   cfg.current = opts;
+  /** UI-116：退回忙态属于文档会话，不随对话框关闭/重开清零；同一文档只允许一发在途。 */
+  const restoreInFlight = useRef(false);
 
   const pull = useCallback((name: string) => {
     return getHost().then((h) => h.listSnapshots(name)).then(setData).catch((e) => setErr(errorText(e, 200)));
@@ -61,20 +63,29 @@ export function useSnapshots(path: () => string | undefined, opts: SnapshotDockO
   }, [path, pull]);
 
   const openDialog = useCallback(() => {
-    setOpen(true); setBusySeq(null);
+    setOpen(true);
+    if (!restoreInFlight.current) setBusySeq(null);   // 在途退回不因重开对话框而解锁
     reload();
   }, [reload]);
 
   const restore = useCallback((seq: number) => {
     const name = path();
-    if (!name) return;
-    cfg.current.beforeRestore?.();          // ⚠ 必须先于那一枪（R295 那颗竞态就卡在"发出去的那发旧正文"上）
+    if (!name || restoreInFlight.current) return;
+    restoreInFlight.current = true;
+    try {
+      cfg.current.beforeRestore?.();          // ⚠ 必须先于那一枪（R295 那颗竞态就卡在"发出去的那发旧正文"上）
+    } catch (e) {
+      // 退回前置失败＝这一枪没发；忙态必须释放，否则本会话永远退不回。
+      restoreInFlight.current = false;
+      setErr(errorText(e, 200));
+      return;
+    }
     setBusySeq(seq); setErr(null);
     getHost().then((h) => h.restoreSnapshot(name, seq))
       .then(() => cfg.current.onRestored())
       .then(() => pull(name))
       .catch((e) => setErr(errorText(e, 200)))
-      .finally(() => setBusySeq(null));
+      .finally(() => { restoreInFlight.current = false; setBusySeq(null); });
   }, [path, pull]);
 
   const close = useCallback(() => setOpen(false), []);

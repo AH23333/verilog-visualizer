@@ -140,6 +140,13 @@ describe('批次⑮：同窗换根接真（swap_project_root 臂与重置序列�
     const swapIdx = dec.indexOf("desktopInvoke<RootSwapOk>('swap_project_root'");
     expect(guardIdx).toBeGreaterThan(0);
     expect(swapIdx).toBeGreaterThan(guardIdx);
+    // UI-138：守卫只问不关——宿主换根失败时旧格/未保存正文必须原样还在；真关格留给成功后的 applyRootSwap。
+    const hook = read('src/app/IdeShell.tsx').slice(
+      read('src/app/IdeShell.tsx').indexOf('guardDirtyClose: async'),
+      read('src/app/IdeShell.tsx').indexOf('},\n    });', read('src/app/IdeShell.tsx').indexOf('guardDirtyClose: async')),
+    );
+    expect(hook).toContain('confirmDirtyPanels(dirty)');
+    expect(hook).not.toContain('closePanelsGuarded(dirty)');
     // 诚实回退腿保留（桥/命令不在场＝明示再走新窗，⛔ 崩、⛔ 假装成功）
     expect(dec).toContain('本窗口打开暂未支持');
     // 四颗拒单码的文案映射住 rootSwap.ts（⛔ 在这里糊）

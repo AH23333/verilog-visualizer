@@ -16,6 +16,8 @@
  * ⛔ 静默丢用户工作还装兜着）。takeRestore 取走即摘（恢复是消费不是引用）。
  */
 
+import { dirtySourceSnapshots } from './workbenchFocus';
+
 /** alive 集键与心跳参数。 */
 export const ALIVE_KEY = 'vvh.crash.alive';
 export const HEARTBEAT_MS = 5000;
@@ -118,18 +120,29 @@ export function readJournal(root: string): Journal {
   } catch { return {}; }
 }
 
+function reportStorageFailure(key: string, message: string): void {
+  try {
+    window.dispatchEvent(new CustomEvent('vv-storage-error', { detail: { key, message } }));
+  } catch { /* 无 window（node 单测）/派发失败＝只剩 console 旁证 */ }
+}
+
 function writeJournal(root: string, j: Journal): boolean {
   try {
     if (Object.keys(j).length === 0) localStorage.removeItem(journalKey(root));
     else localStorage.setItem(journalKey(root), JSON.stringify(j));
     return true;
-  } catch { return false; }   // 写不进（容量爆/隐私档）＝降级照实回 false
+  } catch (e) {
+    // UI-40：恢复兜底失效必须让用户看见，不能只写控制台。
+    reportStorageFailure(journalKey(root), String((e as { name?: string })?.name || e));
+    return false;
+  }
 }
 
 /** 写一条（脏格防抖写）。超帽＝false 并 console.warn 说破（⛔ 静默不记还装兜着）。 */
 export function writeJournalEntry(root: string, path: string, content: string, at: number): boolean {
   if (content.length * 2 > ENTRY_CAP) {
     console.warn(`[crashRecovery] ${path} 超单条帽（${ENTRY_CAP}B）——崩溃恢复对这颗降级`);
+    reportStorageFailure(path, `文件超过单条恢复上限 ${ENTRY_CAP}B，未写入崩溃恢复日记`);
     return false;
   }
   const j = readJournal(root);
@@ -138,6 +151,7 @@ export function writeJournalEntry(root: string, path: string, content: string, a
   for (const e of Object.values(j)) total += e.content.length * 2;
   if (total > TOTAL_CAP) {
     console.warn(`[crashRecovery] 日记整本超帽（${TOTAL_CAP}B）——${path} 这条没记上`);
+    reportStorageFailure(path, `崩溃恢复日记整本超过 ${TOTAL_CAP}B，本条未写入`);
     return false;
   }
   return writeJournal(root, j);
@@ -155,6 +169,50 @@ export function clearJournalEntry(root: string, path: string): void {
 export function clearJournal(root: string): void {
   try { localStorage.removeItem(journalKey(root)); } catch { /* 清不掉＝下次再提一次〔宁可多提〕 */ }
 }
+
+/* ── UI-38：错误边界整树卸载前的紧急保命 ───────────────────────────────────── */
+
+let preserveOnUnmount = false;
+
+/* ── UI-PENDING-64-1：本窗错误边界冲账后的强制恢复标记 ─────────────────────── */
+
+/** sessionStorage 是同标签页生命周期：错误边界 reload 后仍在，别的窗口看不见——只让
+ *  「刚冲账的这颗窗」绕过“其他窗口仍存活”的恢复门槛，不污染多窗判定。 */
+const FORCE_RECOVERY_PREFIX = 'vvh.crashRecovery.force@';
+const forceKey = (root: string): string => `${FORCE_RECOVERY_PREFIX}${root}`;
+
+export function markForcedRecovery(root: string): void {
+  try { sessionStorage.setItem(forceKey(root), String(Date.now())); } catch { /* 隐私模式＝退回普通门槛 */ }
+}
+export function peekForcedRecovery(root: string): boolean {
+  try { return sessionStorage.getItem(forceKey(root)) !== null; } catch { return false; }
+}
+export function clearForcedRecovery(root: string): void {
+  try { sessionStorage.removeItem(forceKey(root)); } catch { /* 清不掉＝最多多提一次 */ }
+}
+
+/** 错误边界捕获渲染异常时调用：把当前所有脏缓冲同步写进日记，并让随后的格 cleanup
+ *  **不要**把刚写的日记摘掉（整树卸载不是用户主动关格）。 */
+export function preserveDirtyBuffersForCrash(): number {
+  const root = journalRootOf();
+  if (!root) return 0;
+  let saved = 0;
+  for (const snap of dirtySourceSnapshots()) {
+    if (writeJournalEntry(root, snap.path, snap.content, Date.now())) saved += 1;
+  }
+  // 只有真写进日记才拦 cleanup；根未就绪/没有脏缓冲时留旗＝之后用户正常关格也清不掉日记。
+  if (saved > 0) {
+    preserveOnUnmount = true;
+    markForcedRecovery(root);
+  }
+  return saved;
+}
+
+/** SourcePanel 卸载时问：本次卸载是否属于错误边界保命（是＝保留日记）。 */
+export function keepJournalOnUnmount(): boolean { return preserveOnUnmount; }
+
+/** 进程重新正常启动后清旗（boot 首次消费日记后由 IdeShell 调；保留到页面卸载也无害）。 */
+export function resetJournalPreserve(): void { preserveOnUnmount = false; }
 
 /** 恢复清单（按 at 升序——早编辑的先恢复）。 */
 export function planRestore(j: Journal): Array<{ path: string; content: string; at: number }> {
@@ -185,3 +243,16 @@ export function takeRestore(path: string): string | null {
 }
 /** 读数面（闸/调试——⛔ 产品链消费）。 */
 export function pendingRestoreCount(): number { return pendingRestore.size; }
+
+/** UI-128：布局已回放同路径源码格时，恢复确认只会 openSource 到旧格（不重建、不再初读）。
+ *  发一拍「把暂存恢复内容灌进已存在编辑器」；收端只在 model 已就绪时 takeRestore，
+ *  未就绪则让初次读盘照常消费（两条路互斥，不会双灌）。 */
+export const RESTORE_INTO_OPEN_EVENT = 'vvh-restore-into-open';
+export function requestRestoreIntoOpen(path: string): void {
+  window.dispatchEvent(new CustomEvent<string>(RESTORE_INTO_OPEN_EVENT, { detail: path }));
+}
+export function onRestoreIntoOpen(handler: (path: string) => void): () => void {
+  const h = (e: Event): void => handler((e as CustomEvent<string>).detail);
+  window.addEventListener(RESTORE_INTO_OPEN_EVENT, h);
+  return () => window.removeEventListener(RESTORE_INTO_OPEN_EVENT, h);
+}

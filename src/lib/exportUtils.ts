@@ -26,8 +26,11 @@ export async function saveExport(
   defaultName: string,
   mime = 'application/octet-stream',
 ): Promise<ExportOutcome> {
+  // 原生另存框只认文件名：调用方可能把 `examples/foo.v` 这类相对路径带进来，分隔符会让
+  // Windows 直接判「文件名无效」。目录不参与导出落点（落点由用户在框里挑），这里统一剥成基名。
+  const fileName = defaultName.split(/[\\/]/).pop() || defaultName || 'export';
   try {
-    const r = await (await getHost()).saveExportFile(bytes, defaultName, mime);
+    const r = await (await getHost()).saveExportFile(bytes, fileName, mime);
     if (r.cancelled) return { notSaved: 'cancelled' };
     // R299／#192：旧形状 `string|false` 分不开的两件事，从此由两颗字段各自说话。这一支＝宿主说"没取消"
     // 却说不出落点＝程序自己的失职，⛔ 折成「导出已取消」（那会把用户的动作当遮羞布，正是这颗档头注释登记的旧病）。

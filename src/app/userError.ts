@@ -24,6 +24,13 @@ export interface UserError {
 
 const CODE_RE = /\[([A-Z][A-Z0-9_]{1,})\]/;
 
+/** 93-1：OS 错误判据两把语义（本体与 inline 出口共用，⛔ 两把尺）。 */
+const OS_MISSING_RE = /os error 2\b|no such file|cannot find the file/i;
+const OS_ACCESS_DENIED_RE = /os error 5\b|access is denied|permission denied|eacces|拒绝访问/i;
+function looksLikeOsError(text: string): boolean {
+  return OS_MISSING_RE.test(text) || OS_ACCESS_DENIED_RE.test(text);
+}
+
 function clean(raw: string): string {
   return String(raw ?? '').replace(/\s+/g, ' ').trim();
 }
@@ -169,7 +176,7 @@ export function userError(raw: string, context: ErrorContext = 'generic'): UserE
     };
   }
 
-  if (/os error 2\b|no such file|cannot find the file/i.test(text)) {
+  if (OS_MISSING_RE.test(text)) {
     return {
       ...base,
       title: t('文件或文件夹不在了'),
@@ -178,7 +185,7 @@ export function userError(raw: string, context: ErrorContext = 'generic'): UserE
     };
   }
 
-  if (/os error 5\b|access is denied|permission denied|eacces|拒绝访问/i.test(text)) {
+  if (OS_ACCESS_DENIED_RE.test(text)) {
     return {
       ...base,
       title: t('没有权限访问'),
@@ -216,6 +223,6 @@ export function userErrorLine(raw: string, context: ErrorContext = 'notice'): st
  */
 export function userErrorInline(raw: string, context: ErrorContext = 'problem'): string {
   const text = clean(raw);
-  if (!CODE_RE.test(text) && !/os error \d+\b|permission denied|access is denied/i.test(text)) return text;
+  if (!CODE_RE.test(text) && !looksLikeOsError(text)) return text;
   return userErrorLine(text, context);
 }

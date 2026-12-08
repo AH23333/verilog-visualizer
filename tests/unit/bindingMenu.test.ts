@@ -38,8 +38,12 @@ describe('绑定一级清单（对齐扩展壳 bindingPanel.ts 判据）', () =>
     }, ['parts/fast_adder.v']);
     expect(rows[0].recorded).toBe('parts/fast_adder.v');
     expect(rows[0].recordedScope).toBe('local');
+    expect(rows[0].local).toBe('parts/fast_adder.v');
+    expect(rows[0].global).toBe('old_adder.v');   // UI-132：清除本地覆盖后要回落到这颗
     expect(rows[1].recorded).toBe('mux.v');
     expect(rows[1].recordedScope).toBe('global');
+    expect(rows[1].local).toBeNull();
+    expect(rows[1].global).toBe('mux.v');
   });
 
   it('自动同名＝候选里 stem 同名且不是自己；没有＝null', () => {

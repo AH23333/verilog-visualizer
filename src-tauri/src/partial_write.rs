@@ -17,7 +17,12 @@ pub(crate) fn sentence(requested: usize, landed: &[String]) -> String {
         return String::new();
     }
     let requested = requested.max(landed.len());
-    let shown = landed.iter().take(NAME_CAP).cloned().collect::<Vec<String>>().join("、");
+    let shown = landed
+        .iter()
+        .take(NAME_CAP)
+        .cloned()
+        .collect::<Vec<String>>()
+        .join("、");
     let more = if landed.len() > NAME_CAP {
         format!("…（共 {} 颗）", landed.len())
     } else {
@@ -48,7 +53,11 @@ pub(crate) fn with_sentence(base: String, requested: usize, landed: &[String]) -
 /// 既⛔ 双前缀、也⛔ 把调用方要判的码洗成通用码。
 pub(crate) fn code_of(s: &str) -> &str {
     match s.strip_prefix("[API_") {
-        Some(rest) => rest.splitn(2, ']').next().filter(|c| !c.is_empty()).unwrap_or("HANDLER_ERROR"),
+        Some(rest) => rest
+            .splitn(2, ']')
+            .next()
+            .filter(|c| !c.is_empty())
+            .unwrap_or("HANDLER_ERROR"),
         None => "HANDLER_ERROR",
     }
 }
@@ -70,19 +79,29 @@ mod tests {
     use serde_json::Value;
 
     fn facts(f: &Value) -> (usize, Vec<String>) {
-        let landed = f["landed"].as_array().map(|a| {
-            a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect::<Vec<String>>()
-        }).unwrap_or_default();
+        let landed = f["landed"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                    .collect::<Vec<String>>()
+            })
+            .unwrap_or_default();
         (f["requested"].as_u64().unwrap_or(0) as usize, landed)
     }
 
     /// 成对判据：同一张 `shared/partialWriteFixtures.json`，桌面与 TS 必须交回**逐字相同**的串。
     #[test]
     fn partial_write_sentence_matches_shared_fixtures() {
-        let fx: Value = serde_json::from_str(include_str!("../../shared/partialWriteFixtures.json"))
-            .expect("shared/partialWriteFixtures.json 读不进（JSON 坏了？）");
+        let fx: Value =
+            serde_json::from_str(include_str!("../../shared/partialWriteFixtures.json"))
+                .expect("shared/partialWriteFixtures.json 读不进（JSON 坏了？）");
         let cases = fx["cases"].as_array().expect("cases 不是数组");
-        assert!(cases.len() >= 5, "成对夹具只 {} 案＝这颗尺瞎了（颗数掉了要能说出去哪了）", cases.len());
+        assert!(
+            cases.len() >= 5,
+            "成对夹具只 {} 案＝这颗尺瞎了（颗数掉了要能说出去哪了）",
+            cases.len()
+        );
         for c in cases {
             let (requested, landed) = facts(&c["facts"]);
             let got = match c["kind"].as_str().unwrap_or("render") {
@@ -94,7 +113,12 @@ mod tests {
                 _ => sentence(requested, &landed),
             };
             let want = c["note"].as_str().unwrap_or("?");
-            assert_eq!(got, want, "案[{}] 桌面渲染与夹具不同文", c["name"].as_str().unwrap_or("?"));
+            assert_eq!(
+                got,
+                want,
+                "案[{}] 桌面渲染与夹具不同文",
+                c["name"].as_str().unwrap_or("?")
+            );
         }
     }
 
@@ -106,7 +130,11 @@ mod tests {
         assert!(s.contains("已落成 7/9 颗"), "分母分子都说得出：{}", s);
         assert!(s.contains("p1.djs、p2.djs、p3.djs"), "点名前三颗：{}", s);
         assert!(!s.contains("p4.djs"), "第四颗⛔ 进句子（帽是裁量）：{}", s);
-        assert!(s.contains("…（共 7 颗）"), "少报的那几颗由那颗总数补上：{}", s);
+        assert!(
+            s.contains("…（共 7 颗）"),
+            "少报的那几颗由那颗总数补上：{}",
+            s
+        );
     }
 
     /// 一颗都没落＝⛔ 出现那句（与「已落成 0/N」是两种下落）；分母被打歪＝抬到实数。
@@ -128,10 +156,25 @@ mod tests {
     fn code_and_body_split_only_the_real_prefix() {
         assert_eq!(code_of("[API_TOO_LARGE] 正文超帽"), "TOO_LARGE");
         assert_eq!(body_of("[API_TOO_LARGE] 正文超帽"), "正文超帽");
-        assert_eq!(code_of("写入沙盒失败: os error 28"), "HANDLER_ERROR", "没带码＝通用码");
-        assert_eq!(body_of("写入沙盒失败: os error 28"), "写入沙盒失败: os error 28", "非前缀串原样交回");
+        assert_eq!(
+            code_of("写入沙盒失败: os error 28"),
+            "HANDLER_ERROR",
+            "没带码＝通用码"
+        );
+        assert_eq!(
+            body_of("写入沙盒失败: os error 28"),
+            "写入沙盒失败: os error 28",
+            "非前缀串原样交回"
+        );
         // 正文里出现 `] ` ⛔ 被当成前缀（只有 `[API_` 开头才剥）
-        assert_eq!(body_of("列表 [a, b] 里的下一颗坏了"), "列表 [a, b] 里的下一颗坏了");
-        assert_eq!(code_of("[API_] 怪形状"), "HANDLER_ERROR", "空码⛔ 进账，一律落通用码");
+        assert_eq!(
+            body_of("列表 [a, b] 里的下一颗坏了"),
+            "列表 [a, b] 里的下一颗坏了"
+        );
+        assert_eq!(
+            code_of("[API_] 怪形状"),
+            "HANDLER_ERROR",
+            "空码⛔ 进账，一律落通用码"
+        );
     }
 }

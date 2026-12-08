@@ -38,7 +38,7 @@ describe('B29 ③：分家钉', () => {
     // toggle 段内⛔ PANEL_HEIGHT_KEY（写它的只有 onPanelResizeUp——最大化/还原不碰拖高档）
     const toggleSeg = shell.slice(shell.indexOf('const togglePanelMaximize'), shell.indexOf('const togglePanelMaximize') + 700);
     expect(toggleSeg).not.toContain('PANEL_HEIGHT_KEY');
-    expect(shell, '拖拽 up 写高档（既有链原样）').toContain('localStorage.setItem(PANEL_HEIGHT_KEY, String(Math.round(h)));');
+    expect(shell, '拖拽 up 写高档（松手提交真值）').toContain('localStorage.setItem(PANEL_HEIGHT_KEY, String(Math.round(finalH)));');
   });
 });
 

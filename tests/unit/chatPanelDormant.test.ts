@@ -53,10 +53,10 @@ describe('R513：共用翻译件 agentEventLines（F22——两脸一份真源�
     expect(approvalPointerLine({ tool: 'bash' }), 'title 缺席落 tool（AIPanel ?? 链同形）').toContain('等待审批：');
   });
 
-  it('③ doneFailureLine：错误轮（exitCode!=0＋message）才有字；成功轮/零文案＝null（⛔ 编一句冒充）', () => {
+  it('③ doneFailureLine：错误轮恒有失败字；成功轮＝null（56-1：零文案也⛔ 装正常结束）', () => {
     expect(doneFailureLine({ exitCode: 1, message: '额度尽' }), '错误轮带原话＝失败脸（R1：result 帧文案照述）').toBe('⚠ 额度尽\n');
     expect(doneFailureLine({ exitCode: 0, message: 'x' }), '成功轮＝null（⛔ exitCode 闸摘了就把成功轮染成失败脸）').toBeNull();
-    expect(doneFailureLine({ exitCode: 1 }), '零文案＝null（⛔ 编「未知错误」冒充后端原话）').toBeNull();
+    expect(doneFailureLine({ exitCode: 1 }), '零文案＝通用失败句（保留退出码，⛔ 显示成正常结束）').toBe('⚠ 这轮执行失败（退出码 {code}），没有错误详情。\n');
   });
 });
 
@@ -176,7 +176,7 @@ describe('R513：ChatPanel 接线（F21 停止/卸载＋F22 对表补盲）—�
     expect(chatCode, 'done 分支吃共用件（失败脸判据主人＝agentEventLines）').toContain('const line = doneFailureLine(e)');
     expect(chatCode, 'error 分支吃共用件（兜底句主人＝agentEventLines——旧形 ⚠ undefined）').toContain('text: errorLine(e)');
     expect(chatCode, '⛔ 内联抄句回潮（两脸各自抄＝下一处分叉）').not.toContain('等待审批：{title}');
-    expect(chatCode, '顺刀：流内增量落账（旧形工具边界 buf=\'\' 直接丢字）').toContain('if (buf) { setLog((l) => [...l, { role: \'agent\', text: buf }]); buf = \'\'; }');
+    expect(chatCode, '顺刀：流内增量落账（旧形工具边界 buf=\'\' 直接丢字）').toContain('if (buf) { setLog((l) => [...l, { role: \'agent\', text: buf, speaker: runSpeaker }]); setStream(\'\'); }');
   });
 
   it('⑧b F9 审批事件记录 id/标题；订阅结算并走纯函数原位更新', () => {

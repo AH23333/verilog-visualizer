@@ -15,7 +15,7 @@
 import { Fragment, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { IDockviewPanelProps } from 'dockview-react';
 import { t } from '../i18n';
-import { currentPlatform, effectiveAccelerator } from './commands/keybindings';
+import { currentPlatform, effectiveAccelerators } from './commands/keybindings';
 import { imeComposing } from './keyboardGuards';
 import { filterKeybindings, projectKeybindings } from './keybindingsPage';
 // B63：用户覆盖层台账与编辑流纯件（⛔ 组件里再写捕获/冲突判据）。
@@ -67,10 +67,14 @@ export default function KeybindingsView(props: KeybindingsViewProps = {}) {
     return (id: string) => m.get(id) ?? id;
   }, []);
   // 有效集（冲突检测入料——覆盖赢默认的**生效**键位〔mac 覆盖也按本平台折〕；⛔ 拿默认表撞已摘的键）。
-  const effectiveEntries = useMemo<readonly KeymapEntry[]>(() => allCommands().map((d) => ({
-    id: d.id,
-    acc: overrides[d.id] ?? (d.keybinding ? effectiveAccelerator(d.keybinding, platform) : ''),
-  })).filter((e) => e.acc !== ''), [overrides, platform]);
+  // 49-2：一颗命令可能同时挂主键与 also 次键（如命令面板 Mod+Shift+P / F1）——冲突账必须逐颗展开，
+  // 只取 effectiveAccelerator（主键）会让 F1 这类次键漏检，页面接受一个运行时必撞的绑定。
+  const effectiveEntries = useMemo<readonly KeymapEntry[]>(() => allCommands().flatMap((d) => {
+    const accs = overrides[d.id] !== undefined
+      ? [overrides[d.id]]
+      : (d.keybinding ? effectiveAccelerators(d.keybinding, platform) : []);
+    return accs.filter((acc) => acc !== '').map((acc) => ({ id: d.id, acc }));
+  }), [overrides, platform]);
   const anyOverride = Object.keys(overrides).length > 0;
 
   // 捕获态键盘流（capture 相——抢先全局处理器〔它正要被改的键也会被拦〕；Esc 取消、纯修饰等下一颗）。
@@ -93,8 +97,13 @@ export default function KeybindingsView(props: KeybindingsViewProps = {}) {
         return;
       }
       const stored = setKeybindingOverride(captureFor, acc);
-      if (!stored) {
+      if (stored === 'invalid') {
         setCaptureErr(t('这个键位没法用作快捷键'));
+        return;
+      }
+      if (stored === 'unpersisted') {
+        // 49-1：写盘失败⛔ 退捕获装成功；留原地并给可重试失败脸（缓存也未提交）。
+        setCaptureErr(t('快捷键没有保存：本地存储写入失败，请检查存储权限后重试。'));
         return;
       }
       setCaptureFor(null);
@@ -157,7 +166,17 @@ export default function KeybindingsView(props: KeybindingsViewProps = {}) {
           {anyOverride && (
             <button type="button" className="ide-kb-reset-all" data-workbench-keybindings-reset-all
               title={t('全部恢复默认')}
-              onClick={() => { clearAllKeybindingOverrides(); setCaptureFor(null); bump(); searchRef.current?.focus(); }}>
+              onClick={() => {
+                // 49-1：全部恢复默认写不进＝不 bump、不装成功；给错误脸留在原页。
+                // ⚠ 结果串非空（'unpersisted' 也是真值）——⛔ 用 !result 判断。
+                if (clearAllKeybindingOverrides() === 'unpersisted') {
+                  showNotice(t('快捷键没有保存：本地存储写入失败，请检查存储权限后重试。'), { severity: 'error' });
+                  return;
+                }
+                setCaptureFor(null);
+                bump();
+                searchRef.current?.focus();
+              }}>
               {t('全部恢复默认')}
             </button>
           )}
@@ -228,7 +247,12 @@ export default function KeybindingsView(props: KeybindingsViewProps = {}) {
                       aria-label={t('恢复默认键位：{title}', { title: r.title })}
                       onClick={(e) => {
                         const editBtn = e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[data-workbench-keybindings-edit]');
-                        clearKeybindingOverride(r.id);
+                        // 49-1：单行恢复默认写不进＝保留覆盖行与捕获态，给错误脸；⛔ 假装已恢复。
+                        if (clearKeybindingOverride(r.id) === 'unpersisted') {
+                          showNotice(t('快捷键没有保存：本地存储写入失败，请检查存储权限后重试。'), { severity: 'error' });
+                          editBtn?.focus();
+                          return;
+                        }
                         if (captureFor === r.id) setCaptureFor(null);
                         bump();
                         editBtn?.focus();

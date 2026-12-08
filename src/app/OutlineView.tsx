@@ -12,14 +12,17 @@ import { useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKey
 import { t } from '../i18n';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import {
-  currentFocusDocument, currentFocusCursor, revealInFocus, subscribeFocus, focusActiveEditor,
+  currentFocusDocumentSince, currentFocusCursor, revealInFocus, subscribeFocus, focusActiveEditor, type FocusDocument,
 } from './workbenchFocus';
 import { outlineRowsMemo, activeSymbolIndex, outlineStep, sortOutlineRows, readOutlineSort, writeOutlineSort, readOutlineFollow, writeOutlineFollow, type OutlineSort } from './outline';
 
 export default function OutlineView() {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   useEffect(() => subscribeFocus(bump), []);
-  const doc = currentFocusDocument();
+  // 85-1：光标挪也走 focus 广播——版本没变就直接复用上回全文账，⛔ 每次渲染 getValue 拷全文。
+  const docRef = useRef<FocusDocument | null>(null);
+  const doc = currentFocusDocumentSince(docRef.current);
+  docRef.current = doc;
   // 2026-11-07 真机旅程实锤（React 栈点名 OutlineView：2 hooks → +useState）：三颗诚实脸早退
   // 原来长在 follow/sortMode/listRef 四颗 hooks **前面**——空态（2 hooks）→ 开 .v 出模块（6 hooks）
   // 当场「Rendered more hooks than during the previous render」整窗崩。规矩：hooks 全提到早退前，

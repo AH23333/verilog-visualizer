@@ -15,11 +15,11 @@ import { t } from '../i18n';
 import { showPick, showConfirm, type QuickPickItem } from './quickInput/quickInputService';
 import { showNotice } from './noticeService';
 import {
-  currentFocus, currentFocusLanguage, setFocusLanguage,
+  currentFocus, currentFocusPanelId, currentFocusLanguage, setFocusLanguage,
   currentFocusTabSize, setFocusTabSize,
   currentFocusEol, setFocusEol,
   currentFocusInsertSpaces, setFocusInsertSpaces,
-  currentFocusEncoding, setFocusEncoding,
+  currentFocusEncoding, setFocusEncoding, sourceEditorById,
 } from './workbenchFocus';
 // B73：编码域（档型/念法/探测判据——⛔ 本文件再写一份）。
 import { encodingLabel, type FileEncoding } from './fileEncoding';
@@ -71,6 +71,7 @@ export async function pickLanguageInteractive(): Promise<void> {
     showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
     return;
   }
+  const targetId = currentFocusPanelId();   // UI-144：弹窗期间活动格可能换走，确认后只改这一颗
   const cur = currentFocusLanguage();
   const items: QuickPickItem[] = LANGUAGE_CHOICES.map((id) => ({
     id,
@@ -80,11 +81,12 @@ export async function pickLanguageInteractive(): Promise<void> {
   const sel = await showPick({ title: t('选择语言模式'), placeHolder: t('语言模式'), items, activeId: cur ?? undefined });
   if (!sel) return;   // Esc＝取消（⛔ 说话）
   if (sel.id === cur) return;   // 选回原档＝no-op（⛔ 白写一份覆盖）
-  if (!setFocusLanguage(sel.id)) {
-    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });   // 等框期间格被关了：照实说
+  if (!setFocusLanguage(sel.id, targetId)) {
+    showNotice(t('目标源码格已关闭或切换，本次修改已取消。'), { severity: 'warn' });
     return;
   }
-  writeLangOverride(focus.path, sel.id);
+  const targetPath = sourceEditorById(targetId)?.path() ?? focus.path;
+  writeLangOverride(targetPath, sel.id);
 }
 
 // ── 缩进宽度 ────────────────────────────────────────────────────────────────
@@ -113,6 +115,7 @@ export async function pickTabSizeInteractive(): Promise<void> {
     showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
     return;
   }
+  const targetId = currentFocusPanelId();
   const cur = currentFocusTabSize();
   const spaces = currentFocusInsertSpaces();
   const tabbed = spaces === false;
@@ -132,8 +135,8 @@ export async function pickTabSizeInteractive(): Promise<void> {
   if (sel.id === 'spaces' || sel.id === 'tabs') {
     const on = sel.id === 'spaces';
     if (on === spaces) return;
-    if (!setFocusInsertSpaces(on)) {
-      showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+    if (!setFocusInsertSpaces(on, targetId)) {
+      showNotice(t('目标源码格已关闭或切换，本次修改已取消。'), { severity: 'warn' });
       return;
     }
     writeInsertSpacesPref(on);
@@ -141,8 +144,8 @@ export async function pickTabSizeInteractive(): Promise<void> {
   }
   const n = Number(sel.id);
   if (!Number.isFinite(n) || n === cur) return;
-  if (!setFocusTabSize(n)) {
-    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+  if (!setFocusTabSize(n, targetId)) {
+    showNotice(t('目标源码格已关闭或切换，本次修改已取消。'), { severity: 'warn' });
     return;
   }
   writeTabSizePref(n);
@@ -159,6 +162,7 @@ export async function pickEolInteractive(): Promise<void> {
     showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
     return;
   }
+  const targetId = currentFocusPanelId();
   const cur = currentFocusEol();
   const choices = ['LF', 'CRLF'] as const;
   const items: QuickPickItem[] = choices.map((id) => ({
@@ -175,8 +179,8 @@ export async function pickEolInteractive(): Promise<void> {
     confirmLabel: t('切换'),
   });
   if (!ok) return;
-  if (!setFocusEol(sel.id as 'LF' | 'CRLF')) {
-    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+  if (!setFocusEol(sel.id as 'LF' | 'CRLF', targetId)) {
+    showNotice(t('目标源码格已关闭或切换，本次修改已取消。'), { severity: 'warn' });
   }
 }
 
@@ -190,6 +194,7 @@ export async function pickEncodingInteractive(): Promise<void> {
     showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
     return;
   }
+  const targetId = currentFocusPanelId();
   const cur = currentFocusEncoding();
   const choices: FileEncoding[] = ['utf-8', 'utf-8-bom'];
   const items: QuickPickItem[] = choices.map((id) => ({
@@ -207,8 +212,8 @@ export async function pickEncodingInteractive(): Promise<void> {
     danger: true,
   });
   if (!ok) return;
-  if (!setFocusEncoding(sel.id as FileEncoding)) {
-    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+  if (!setFocusEncoding(sel.id as FileEncoding, targetId)) {
+    showNotice(t('目标源码格已关闭或切换，本次修改已取消。'), { severity: 'warn' });
   }
 }
 
@@ -239,6 +244,7 @@ export async function pickIndentKindInteractive(): Promise<void> {
     showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
     return;
   }
+  const targetId = currentFocusPanelId();
   const cur = currentFocusInsertSpaces();
   const items: QuickPickItem[] = [
     { id: 'spaces', label: t('空格缩进'), description: cur === true ? t('（当前）') : undefined },
@@ -253,8 +259,8 @@ export async function pickIndentKindInteractive(): Promise<void> {
   if (!sel) return;
   const on = sel.id === 'spaces';
   if (on === cur) return;
-  if (!setFocusInsertSpaces(on)) {
-    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+  if (!setFocusInsertSpaces(on, targetId)) {
+    showNotice(t('目标源码格已关闭或切换，本次修改已取消。'), { severity: 'warn' });
     return;
   }
   writeInsertSpacesPref(on);

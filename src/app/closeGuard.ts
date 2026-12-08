@@ -25,6 +25,7 @@ import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';
 // 同时出＝用户被夹住（焦点互抢、底下那张看不见还得答）。守卫侧两条腿：开自己前先等 quickInput 空闲；
 // 合成 Ctrl+S 的等待轮询在用户正对着冲突框做决定时⛔ 计超时（误报「没能保存」）。
 import { getActiveRequest, subscribeQuickInput } from './quickInput/quickInputService';
+import { docPanelDirty, saveDocPanel } from './docDirty';
 
 /** 脏真源在标题上的投影前缀（SourcePanel syncDirtyTitle 写、本守卫读）。 */
 const DIRTY_MARK = '● ';
@@ -35,9 +36,10 @@ export type CloseChoice = 'save' | 'discard' | 'cancel';
 /** 收口执行器：调用方给（TabMenu 用 api.getPanel 重查防 dialog 等待期间格已变形），缺省＝dockview 直关。 */
 export type CloseExecutor = (panel: IDockviewPanel) => void;
 
-/** 该格是否有未保存改动（读标题 `● ` 投影——真源见文件头）。 */
+/** 该格是否有未保存改动（读标题 `● ` 投影——真源见文件头；UI-PENDING-61-2：
+ *  壳内 `.djs` 文档格没有 Monaco model，脏态由 DocPanel 在 docDirty 登记）。 */
 export function isDirtyPanel(panel: IDockviewPanel): boolean {
-  return (panel.api.title ?? '').startsWith(DIRTY_MARK);
+  return (panel.api.title ?? '').startsWith(DIRTY_MARK) || docPanelDirty(panel.id);
 }
 
 function panelName(panel: IDockviewPanel): string {
@@ -179,6 +181,10 @@ function openDialog(name: string): Promise<CloseChoice> {
  *  正常人对着冲突框做决定到不了这颗帽。B37 起 export：「全部保存」命令的批量算子复用这同一颗。 */
 export const QUICK_INPUT_WEDGE_CAP_MS = 120_000;
 export async function savePanelViaCtrlS(panel: IDockviewPanel): Promise<boolean> {
+  // UI-PENDING-61-2：壳内 .djs 文档格没有 Monaco，Ctrl+S 合成链没人接；走 DocApp 自己的
+  // 「把最新正文交给宿主并等 saved 回执」保存代理。⛔ 让文档格假存成后关闭。
+  const docSave = saveDocPanel(panel.id);
+  if (docSave) return docSave;
   panel.focus();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
   let deadline = Date.now() + 5000;

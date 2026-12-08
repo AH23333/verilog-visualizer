@@ -28,8 +28,11 @@ const PRODUCERS = [
 ];
 // JSON Schema 的 type 词（schema 构造里的合法键值——⛔ 当事件型吃）
 const JSON_SCHEMA_TYPES = new Set(['object', 'string', 'number', 'boolean', 'array', 'integer', 'null']);
-// 侧车内部帧（产出但被 agent_oc.rs 的 should_forward 滤掉⇒不进前端流）：登记在案，⛔ 当事件词表外逃
-const INTERNAL_ONLY = new Set(['ready', 'session-ready', 'abort-ack', 'abort-failed', 'permission-settled']);
+// 侧车/宿主控制帧（产出但不进 AgentEvent 流）：ready 握手、停止回执、审批销账，以及
+// approvalClient 直接消费的审批回执两帧（approval-settled / approval-reply-failed）。
+// 后两帧由 Rust should_forward 原样上屏，但消费者是 approvalClient 的 window message
+// 监听，不是 agentHost 的 AgentEvent 词表——登记在案，⛔ 当事件词表外逃。
+const INTERNAL_ONLY = new Set(['ready', 'session-ready', 'abort-ack', 'abort-failed', 'permission-settled', 'approval-settled', 'approval-reply-failed']);
 // 注：sidecar 另有 kebab-case 内部信号（如 R13 的 permission-settled——结算销账信号）——主循环
 // 拦下销账后 continue，⛔ 进 emit；本扫描也会扫连字符，内部信号仍须登记在 INTERNAL_ONLY。
 

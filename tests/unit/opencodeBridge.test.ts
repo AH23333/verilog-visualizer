@@ -15,6 +15,7 @@ import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
+  opencodeConfigHome,
   parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession, activeOcMessages, countUserMessages,
   parseProviderRoster, rosterFetchErrorText, isModelErrorName, isModelErrorShape, formatContextBlock, CONTEXT_BLOCK_CAP, isProgressEvent,
   rejectPendingPermissions, redactSecrets, shouldForward, abortTargetsActiveRun, ABORT_TERMINAL_TIMEOUT_MS,
@@ -78,6 +79,39 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(tr.translate(textPart('A', 'A'))).toEqual([{ type: 'text', text: 'A' }]);
     expect(tr.translate(textPart('AB', 'B'))).toEqual([{ type: 'text', text: 'B' }]);
     expect(tr.translate(textPart('ABC', 'C'))).toEqual([{ type: 'text', text: 'C' }]);
+  });
+
+  /**
+   * R669（真机实锤）：OpenCode 1.19.5 的流式文本真名是 `message.part.delta`
+   * （properties:{sessionID,messageID,partID,field:'text',delta}），末了才补全量 updated。
+   * 旧译只听 updated ⇒ 整段只在最后到，表格看起来完全不流式。三钉：delta 直发、
+   * 末颗全量不重发、user 的 delta 吞。
+   */
+  it('text：message.part.delta 逐拍出字，末颗全量不重发（R669）', () => {
+    const tr = makeTranslator();
+    const delta = (t: string, partID = 'prt_1', messageID = 'm1') => ({
+      type: 'message.part.delta',
+      properties: { sessionID: 's1', messageID, partID, field: 'text', delta: t },
+    });
+    expect(tr.translate(delta('| 模块 | 作用 |\n'))).toEqual([{ type: 'text', text: '| 模块 | 作用 |\n' }]);
+    expect(tr.translate(delta('| --- | --- |\n'))).toEqual([{ type: 'text', text: '| --- | --- |\n' }]);
+    expect(tr.translate(delta('| ALU | 运算 |\n'))).toEqual([{ type: 'text', text: '| ALU | 运算 |\n' }]);
+    // 末颗全量 updated（同 partID）：累计账已等于全文 ⇒ 不重发（⛔ 重字）
+    expect(tr.translate({
+      type: 'message.part.updated',
+      properties: { part: { id: 'prt_1', messageID: 'm1', type: 'text', text: '| 模块 | 作用 |\n| --- | --- |\n| ALU | 运算 |\n' } },
+    })).toEqual([]);
+    // user 的 delta 不回放（用户话已在线程里）
+    tr.translate({ type: 'message.updated', properties: { info: { id: 'u1', role: 'user' } } });
+    expect(tr.translate(delta('我的问题', 'prt_u', 'u1'))).toEqual([]);
+    // 非 text 字段（如 input）⛔ 冒充回答
+    expect(tr.translate({ type: 'message.part.delta', properties: { messageID: 'm1', partID: 'p2', field: 'input', delta: 'x' } })).toEqual([]);
+    // 上游 partID 与 part.id 不同名：末颗全量按值认账，⛔ 重发整段
+    expect(tr.translate(delta('另一颗', 'prt_delta_only', 'm2'))).toEqual([{ type: 'text', text: '另一颗' }]);
+    expect(tr.translate({
+      type: 'message.part.updated',
+      properties: { part: { id: 'prt_updated_diff_name', messageID: 'm2', type: 'text', text: '另一颗' } },
+    })).toEqual([]);
   });
 
   it('tool pending 吞／running 首发（pending 的 input 未流全——冒烟实证：此时发卡参数是空串，前端按 command 配对 completed 会失败）', () => {
@@ -320,6 +354,11 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(summarizeToolInput('verilog-visualizer_tools_call', { tool: 'fs.writeTextFile', args: { content: 'y'.repeat(900) } }),
       '正文是巨块——⛔ 漏进一行摘要（全文随 result 走）')
       .toBe('fs.writeTextFile');
+    // R669：新形平铺实参也要能念出目标档（⛔ 只看 args 第二层）
+    expect(summarizeToolInput('verilog-visualizer_tools_call', {
+      tool: 'fs.writeTextFile', uri: 'microcomputer/microcpu.v', content: 'x'.repeat(900), overwrite: true,
+    }), '平铺形：uri 在根上，摘要照念目标档')
+      .toBe('fs.writeTextFile → microcomputer/microcpu.v');
   });
 
   it('门面摘要只认 tools_call 那颗；内层残缺回退旧形（⛔ 空摘要、⛔ 编一颗名）', () => {
@@ -469,6 +508,17 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     }
     expect(gate).toMatch(/for \(const dbg of \['VV_OC_DEBUG', 'VV_OPENCODE_MODEL'\]\)/);
     expect(gate).not.toMatch(/for \(const dbg of \[[^\]]*OPENCODE_TEST_HOME/);
+  });
+
+  it('产品 sidecar 同样隔离用户级配置：外部 MCP（codebase-memory 等）不得混进 AI 面板工具面', () => {
+    const win = opencodeConfigHome({ APPDATA: 'C:\\Users\\x\\AppData\\Roaming', HOME: 'C:\\Users\\x' }, 'win32');
+    expect(win).toBe(path.join('C:\\Users\\x\\AppData\\Roaming', 'com.verilogviz.app', 'agent', 'opencode-xdg'));
+    const mac = opencodeConfigHome({ HOME: '/Users/x' }, 'darwin');
+    expect(mac).toBe(path.join('/Users/x', 'Library', 'Application Support', 'com.verilogviz.app', 'agent', 'opencode-xdg'));
+    const linux = opencodeConfigHome({ HOME: '/home/x' }, 'linux');
+    expect(linux).toBe(path.join('/home/x', '.config', 'com.verilogviz.app', 'agent', 'opencode-xdg'));
+    const src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'sidecar', 'opencode-agent.mjs'), 'utf8');
+    expect(src).toMatch(/XDG_CONFIG_HOME:\s*isolatedConfigHome/);
   });
 
   it('buildOpencodeConfig：完全访问只放开工程内 edit/write，shell 与外部权限不连带放宽', () => {

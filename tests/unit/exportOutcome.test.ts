@@ -50,6 +50,15 @@ describe('saveExport：宿主交回的形状折成"哪一种下落"', () => {
     expect(await p).toEqual({ savedAs: 'top_circuit.svg', snapshot: null });
   });
 
+  it('默认名带目录＝只交基名给宿主（Windows 另存框见分隔符会判「文件名无效」）', async () => {
+    const { saveExport } = await loadExportUtils();
+    const p = saveExport(new TextEncoder().encode('<svg/>'), 'examples\\top_circuit.svg', 'image/svg+xml');
+    await waitSent();
+    expect(sent[0].args.defaultName, '目录被带进原生另存框＝真机「文件名无效」').toBe('top_circuit.svg');
+    answer({ savedAs: 'top_circuit.svg', cancelled: false, snapshot: null });
+    expect(await p).toEqual({ savedAs: 'top_circuit.svg', snapshot: null });
+  });
+
   it('宿主回 cancelled＝用户在对话框里按了取消（不能报成"画布上没有电路"，也⛔ 与"没落点"混成一谈）', async () => {
     const { saveExport } = await loadExportUtils();
     const p = saveExport(new TextEncoder().encode('{}'), 'top_circuit.json', 'application/json');

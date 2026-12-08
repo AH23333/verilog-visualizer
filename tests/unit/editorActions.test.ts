@@ -182,7 +182,7 @@ describe('B47 ⑦：toggleRenderWhitespace（显示空白字符——toggleMinim
   it('接线钉：键/档缺省 false／Monaco 两档串映射（⛔ 布尔直塞）／建格铺档／命令在册⛔ 键位', () => {
     const actions = readFile('src/app/editorActions.ts');
     expect(actions).toContain("const WHITESPACE_KEY = 'vvh.wb.renderWhitespace';");
-    expect(actions).toContain('?? false);');
+    expect(actions, '列选择缺省 false（88-1 读数臂）').toContain('return currentFocusOptions()?.columnSelection ?? readColumnSelectionPref() ?? false;');
     const shell = readFile('src/app/IdeShell.tsx');
     expect(shell, '建格铺档（缺省 selection；B77 设置优先同族对表）').toContain("renderWhitespace: ((editorSettingsCurrent().renderWhitespace ?? readRenderWhitespacePref() ?? false) ? 'all' : 'selection'),");
     expect(shell, '读臂折布尔').toContain("renderWhitespace: ed.getOption(monaco.editor.EditorOption.renderWhitespace) === 'all',");

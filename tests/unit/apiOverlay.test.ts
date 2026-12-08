@@ -131,18 +131,18 @@ describe('⑧ 读取时机＝两壳同一口径（R242／#174 接线锚）', () 
   /** 生产域那颗 Rust 档＝`shared/rustProd.ts`（逐颗抹掉 `#[cfg(test)]` 门控条目，⛔ 让测试模块里的调用点混进颗数） */
   const rustProd = (p: string) => rustProdDomain(read(p));
 
-  it('扩展壳：两颗决策漏斗头上都刷了生效账，且刷在**问闸之前**（现读颗数＝1＋2）', () => {
+  it('扩展壳：三颗决策漏斗头上都刷了生效账，且刷在**问闸之前**（现读颗数＝1＋3）', () => {
     const countRefresh = (s: string) => s.split('await refreshApiContract(').length - 1;
     const reg = read('extension/src/toolRegistry.ts');
     expect(countRefresh(reg), '`executeTool` 头上要恰一颗现读（ui/rpc/mcp 三条线与预演都靠它）').toBe(1);
     expect(reg.indexOf('await refreshApiContract('), '⛔ 刷在闸链之后＝这一发闸①②读的还是开机那份').toBeLessThan(reg.indexOf('canSurface('));
     expect(reg.indexOf('await refreshApiContract('), '刷的点要在读生效契约之前').toBeLessThan(reg.indexOf('const contract = loadApiContract();'));
     const editors = read('extension/src/customEditors.ts');
-    expect(countRefresh(editors), '文档通道两颗写面（edit・completeBindings）各刷一发，颗数漂了＝漏了一头').toBe(2);
+    expect(countRefresh(editors), '文档通道三颗写面（edit・completeBindings・doc:save）各刷一发，颗数漂了＝漏了一头').toBe(3);
     // 逐颗配对：每一发 `channelOpen('doc')` 之前都要有一颗**属于它自己**的刷新（只数两边总颗数＝一头刷两发、另一发⛔ 刷也照绿）
     const gates: number[] = [];
     for (let at = 0; ;) { const g = editors.indexOf("channelOpen('doc')", at); if (g < 0) break; gates.push(g); at = g + 1; }
-    expect(gates.length, '这颗尺要站在两颗写面上（一颗⛔ 等于没跑，名册 411）').toBe(2);
+    expect(gates.length, '这颗尺要站在三颗写面上（一颗⛔ 等于没跑，名册 411）').toBe(3);
     gates.forEach((g, i) => {
       const from = i === 0 ? 0 : gates[i - 1];
       const refresh = editors.lastIndexOf('await refreshApiContract(', g);

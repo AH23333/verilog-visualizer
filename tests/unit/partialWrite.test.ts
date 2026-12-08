@@ -135,11 +135,11 @@ describe('R291 C·真打扩展壳那两条臂（假盘的钉子＝failWrites）'
 });
 
 describe('R291 D·接线与"第三真源"', () => {
-  it('⑩两壳的批次写面都真的过那颗主人（各四处＝两颗落盘＋两颗写表；⛔ 定义了没人接）', () => {
+  it('⑩两壳的批次写面都真的过那颗主人（扩展四处；桌面五处＝两处落盘＋三处写表〔UI-92 补子部件键〕；⛔ 定义了没人接）', () => {
     const ts = code(readFileSync('extension/src/dispatch.ts', 'utf8'));
     const rust = code(readFileSync('src-tauri/src/protocol.rs', 'utf8'));
     expect((ts.match(/rewrapWithLanded\(e, /g) || []).length, '扩展壳接了几处').toBe(4);
-    expect((rust.match(/partial_write::with_sentence\(/g) || []).length, '桌面接了几处').toBe(4);
+    expect((rust.match(/partial_write::with_sentence\(/g) || []).length, '桌面接了几处').toBe(5);
   });
 
   it('⑪桌面那颗模块挂在 main.rs 上（写了档忘了 `mod`＝cargo 那边⛔ 编译过这一维）', () => {

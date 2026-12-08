@@ -29,12 +29,12 @@ interface Props {
   host: IOHost;
   open: boolean;
   onClose: () => void;
-  /** 面板标题锚点（默认 Inputs，编译模式沿用旧文案，测试靠它定位） */
-  inputsTitle?: string;
-  outputsTitle?: string;
 }
 
-export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', outputsTitle = 'Outputs' }: Props) {
+/** 105-1：节标题走 t()（⛔ props 传裸英文绕完备闸——中文界面曾恒显示 INPUTS / OUTPUTS）。 */
+export default function IOPanel({ host, open, onClose }: Props) {
+  const inputsTitle = t('输入');
+  const outputsTitle = t('输出');
   const [ins, setIns] = useState<IOItem[]>([]);
   const [outs, setOuts] = useState<IOItem[]>([]);
 

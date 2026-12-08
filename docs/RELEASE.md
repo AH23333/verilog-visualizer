@@ -9,7 +9,7 @@
 
 | 发布物 | 命令 | 产物 | 实测体积 | 版本号源 |
 |---|---|---|---|---|
-| 桌面壳安装包（Windows） | `pnpm app:build` | MSI＋NSIS 双包（`src-tauri/target/release/bundle/`） | MSI 9.84 MiB／NSIS 8.77 MiB（R375 实测） | 根 `package.json`＝`Cargo.toml [package]`＝`Cargo.lock 本包条`＝`tauri.conf.json` 四处同值（现读 0.2.0） |
+| 桌面壳安装包（Windows） | `pnpm app:build` | MSI＋NSIS 双包（`src-tauri/target/release/bundle/`） | MSI 9.84 MiB／NSIS 8.77 MiB（R375 实测） | 根 `package.json`＝`Cargo.toml [package]`＝`Cargo.lock 本包条`＝`tauri.conf.json` 四处同值（现读 0.2.1） |
 | 扩展壳安装包 | `pnpm ext:package` | `extension/verilog-visualizer-vscode-<ver>.vsix` | 7.03 MB（0.0.1 实测） | `extension/package.json`（独立版本线，现读 0.0.2） |
 
 两条命令自带测试腿（R232／#165），红就⛔ 出货；要临时跳测试直接跑内层官方命令
@@ -25,14 +25,14 @@ Agent/MCP 三颗脚本（mock-agent.mjs／mcp-server.cjs／opencode-agent.mjs）
 ## 2. 桌面壳发版流程
 
 ```text
-① pnpm version:bump 0.2.0            # 三处版本号一处改（⛔ 手改单处＝versionSync 尺红）
+① pnpm version:bump 0.2.1            # 三处版本号一处改（⛔ 手改单处＝versionSync 尺红）
 ② docs/CHANGELOG.md                  # 把「未发布 Unreleased」段归并到新版本段（该档以 R 批次为主键，
                                      #   归并时保留批次号；扩展壳的要点同步进 extension/CHANGELOG.md）
 ③ pnpm app:build                     # 本地全链（测试腿＋tauri build），产出 MSI/NSIS
 ④ 真机验收：装 MSI 或 NSIS → 首启 → 打开工程 → 编译一张图 → 关窗重装一遍（覆盖安装语义）。
    脚本化 harness 在 `scripts/release-lifecycle/`（install-verify.ps1／witness.cjs／uninstall-audit.ps1，
    读数口径见 §7 最近一次实测记录）；
-⑤ git tag v0.2.0 && git push --tags  # tag 版本号与 tauri.conf.json 对不上＝release.yml 当场红
+⑤ git tag v0.2.1 && git push --tags  # tag 版本号与 tauri.conf.json 对不上＝release.yml 当场红
 ⑥ CI（.github/workflows/release.yml）构建并上架 GitHub Release（MSI＋NSIS）
 ⑦ 同步 release 站 `releases.json`（桌面 v* / 扩展 ext-v* 各一条）——应用内检查更新优先读这本静态册，
    GitHub API 只作限流/读不到时的兜底；漏更会让检查更新停在旧版本号。

@@ -94,4 +94,24 @@ describe('R14.1：网表导出扇入保真', () => {
     const v = generateVerilog(mkPaper(cells, links), 'not_gate');
     expect(v).toMatch(/not g\d+\(y, n1\)/);
   });
+
+  it('UI-PENDING-80-1：两条拓扑独立的线同名时导出消歧，不静默并网', () => {
+    const cells = [
+      cell('a', 'Input', { net: 'a' }),
+      cell('b', 'Input', { net: 'b' }),
+      cell('g', 'And', { inputs: 2 }),
+      cell('o', 'Output', { net: 'y' }),
+    ];
+    const links = [
+      link({ id: 'a', port: 'out' }, { id: 'g', port: 'in1' }, 'w1'),
+      link({ id: 'b', port: 'out' }, { id: 'g', port: 'in2' }, 'w1'),
+      link({ id: 'g', port: 'out' }, { id: 'o', port: 'in' }, 'y'),
+    ];
+    const v = generateVerilog(mkPaper(cells, links), 'same_netname');
+    // 两个 input 端口必须仍是两路；同名的一组保留 w1，另一组加 _2，门输入不得都落到 w1。
+    expect(v).toContain('input  w1');
+    expect(v).toContain('input  w1_2');
+    expect(v).toMatch(/and g\d+\(y, w1, w1_2\)/);
+    expect(v).not.toMatch(/and g\d+\(y, w1, w1\)/);
+  });
 });

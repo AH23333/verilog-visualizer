@@ -173,7 +173,11 @@ describe('低④：doc 节「新建」分流「新建文档」（bridgeNewDoc—
     expect(ops).toContain("t('新建文档')");
     // R666g（F2）：「恒落工程根」旧局限退役——dir 折进 name（两壳 sanitize 保段），落点随菜单现场。
     expect(ops, 'new-doc 落点随 dir（带目录 name 直通宿主）').toContain('const rel = d.dir ? `${d.dir}/${v}` : v;');
-    expect(ops, '枪吃带段名').toContain("run(bridgeNewDoc(rel), undefined, [d.dir ?? '']);");
+    expect(ops, '枪吃带段名').toContain("run(bridgeNewDoc(rel), focusNewDoc, [d.dir ?? '']);");
+  });
+  it('资源管理器「新建文件」里敲 .djs 分流 newDoc（createFile 专拒 .djs 的正面入口）', () => {
+    expect(ops, 'new-file 的 .djs 分流守卫').toContain("if (d.mode === 'new-file' && /\\.djs$/i.test(rel))");
+    expect(ops, '.djs 走 newDoc 桥（补扩展名/重名递增/当场开档）').toContain('run(bridgeNewDoc(rel), focusNewDoc, dirs);');
   });
 });
 

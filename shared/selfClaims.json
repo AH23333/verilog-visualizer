@@ -103,10 +103,10 @@
     },
     {
       "file": "README.md",
-      "anchor": "名册现读 100 格",
+      "anchor": "全量验收闸门名册现读 100 格",
       "number": 100,
       "owner": "gateRoster",
-      "why": "2026-11-24 README 重写后门面重新钉这句；完整版归档里那颗历史指针另留。"
+      "why": "README 质量纪律里的门面读数；完整版归档另留历史指针。"
     }
   ],
   "exempts": [
@@ -369,6 +369,21 @@
       "file": "tests/unit/checkpointFold.test.ts",
       "anchor": "钮排实测 y=716/848/981/1113（行距 132px）",
       "reason": "R589 ①/D 真窗现场读数（`.tmpbuild/r589-base.log` 的 `cp-rows` 步：坞体内滚盒 `maxHeight:360`＋行距 132px ⇒ 只装得下 2.7 行，第 3 颗起在框外且零提示）——像素坐标没有可直算的主人（随主题字号与坞宽浮动），故走豁免而⛔ 走 claims；当场证据已改由本档 10 案钉住（`rowsBelowFold`/`foldHintCount` 的边界），复验读数＝盒高 440／scrollH 4489／提示「还有 32 颗」＝35−3。改这句注释要连着改名册（那颗死条目守卫会咬）。"
+    },
+    {
+      "file": "src/app/checkpointFit.ts",
+      "anchor": "320 档 20 颗实测：host 663、册顶 275.8、坞底 698",
+      "reason": "R589 真窗 320 档的修前基线读数（历史证据），⛔ 自指现值；现值由 `tests/unit/checkpointFold.test.ts` 的边界断言管。"
+    },
+    {
+      "file": "tests/unit/fileBindingNarrowR862.test.ts",
+      "anchor": "400 档实测 x=-60 w520 r460，右侧出屏 60px",
+      "reason": "R862 修前真窗现场读数（历史证据），⛔ 现值；现值由本档断言的窄档布局守卫管。"
+    },
+    {
+      "file": "tests/unit/snapshotNarrowR861.test.ts",
+      "anchor": "400 档实测盒宽 528、x=-64 r464；280 档 x=-124",
+      "reason": "R861 修前真窗现场读数（历史证据），⛔ 现值；现值由本档断言的窄档布局守卫管。"
     }
   ]
 }

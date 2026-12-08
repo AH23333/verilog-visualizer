@@ -17,8 +17,8 @@
  * （生产＝AIPanel 递 bridgeChildrenOf，单测＝假树），node vitest 直跑。
  */
 import { isExcludedDirName, SCAN_DEPTH } from '../../shared/projectScan';
-import credentialFiles from '../../shared/credentialFiles.json';
 import { currentFocus, type FocusInfo, type FocusSelection } from './workbenchFocus';
+import { isCredentialPath } from './credentialPaths';
 
 /* ── 预算帽（§11.2 全表的前端半）── */
 
@@ -68,16 +68,9 @@ export interface AgentContextPayload {
 /** 显式引用帽：每轮 prompt 最多带 20 颗（⛔ 把整棵工程伪装成用户引用）。 */
 export const AGENT_CONTEXT_REF_CAP = 20;
 
-const CREDENTIAL_EXACT = new Set(credentialFiles.exact);
-const CREDENTIAL_PREFIXES = credentialFiles.prefixes;
-const CREDENTIAL_SUFFIXES = credentialFiles.suffixes;
-
-/** 末段凭据档判（与 shared/credentialFiles.json 同表；大小写不敏）。 */
+/** 末段凭据档判（与显式附件/工程树共用 credentialPaths 同一颗尺）。 */
 function isCredentialRefPath(path: string): boolean {
-  const base = (path.split('/').pop() ?? '').toLowerCase();
-  return CREDENTIAL_EXACT.has(base)
-    || CREDENTIAL_PREFIXES.some((prefix) => base.startsWith(prefix))
-    || CREDENTIAL_SUFFIXES.some((suffix) => base.endsWith(suffix));
+  return isCredentialPath(path);
 }
 
 /**
@@ -170,6 +163,8 @@ export async function walkContextTree(
       visited++;
       for (const f of results[i].files) {
         if (files.length >= CONTEXT_TREE_FILE_CAP) { stoppedBy = 'files'; break; }
+        // UI-81：凭据/密钥文件连名字都不进自动上下文（与显式附件共用同一颗判据）。
+        if (isCredentialPath(f.rel)) continue;
         files.push(f.rel);
       }
       if (stoppedBy) break;
@@ -197,9 +192,11 @@ export async function collectAgentContext(
   listChildren: (path: string) => Promise<ContextChildren>,
 ): Promise<AgentContextPayload> {
   const focus: FocusInfo | null = currentFocus();
+  // UI-81：焦点落在凭据文件上时整段缺席，选区正文更不能进 prompt（与附件过滤同一颗尺）。
+  const safeFocus = focus && !isCredentialPath(focus.path) ? focus : null;
   let tree: ContextTree | null = null;
   try {
-    tree = await walkContextTree(listChildren, focus?.path ?? null);   // F16：focus 链预载——树帽的裁切序跟焦点走
+    tree = await walkContextTree(listChildren, safeFocus?.path ?? null);   // F16：focus 链预载——树帽的裁切序跟焦点走
   } catch { /* 走树炸＝段缺席（sidecar 排版只渲染在场的段），⛔ 拦发话 */ }
-  return { focus: focus ? { path: focus.path, selection: focus.selection } : null, tree };
+  return { focus: safeFocus ? { path: safeFocus.path, selection: safeFocus.selection } : null, tree };
 }

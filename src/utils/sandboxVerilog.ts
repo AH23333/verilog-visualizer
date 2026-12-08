@@ -34,6 +34,17 @@ export function generateVerilog(paper: any, moduleName = 'sandbox_circuit'): str
       driveNet.set(key, { name: lk.netname || `net_${driveNet.size + 1}`, bits: Math.max(lk.bits, declared) });
     }
   }
+  // UI-PENDING-80-1：netname 只是显示标签，拓扑不同的两组可能同名；Verilog 同名即同网，
+  // 直接导出会把画布上独立的两路静默合并。跨组撞名时首组保留原名，后续加 _2/_3 消歧。
+  const usedNetNames = new Set<string>();
+  for (const net of driveNet.values()) {
+    const base = net.name;
+    let name = base;
+    let n = 2;
+    while (usedNetNames.has(name)) name = `${base}_${n++}`;
+    net.name = name;
+    usedNetNames.add(name);
+  }
   // 端口 → net 名（驱动端口直接取；负载端口沿其连线找到源 net）
   const netOfPort = (id: string, port: string): { name: string; bits: number } | null => {
     const k = `${id}:${port}`;

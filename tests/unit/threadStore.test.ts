@@ -33,6 +33,11 @@ const textItem = (id: string, text: string): ExportedMessageRepositoryItem => ({
   message: { id, role: 'user', content: [{ type: 'text', text }], createdAt: new Date(0) } as unknown as ExportedMessageRepositoryItem['message'],
   parentId: null,
 });
+/** UI-68：线程键按工程根分命名空间（默认线程无尾缀，其余 `:id`）。 */
+const threadAt = (id = 'default', root = 'D:/proj'): string =>
+  `vv-ai-thread@${encodeURIComponent(root)}${id === 'default' ? '' : `:${id}`}`;
+const indexAt = (root = 'D:/proj'): string => `vv-ai-threads@${encodeURIComponent(root)}`;
+const threadPrefixAt = (root = 'D:/proj'): string => `${threadAt('default', root)}:`;
 
 beforeEach(() => {
   store.clear();
@@ -63,6 +68,39 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     expect(repo.headId).toBe('a1');
     await s.delete!([item('a1', 'assistant', 'u1')]);
     expect((await s.load()).headId).toBe('u1'); // head 被摘＝回拨到尾
+  });
+
+  it('UI-68：命名空间档坏掉＝当没有，⛔ 回落旧全局档复活过期历史', async () => {
+    const s = makeThreadStorage();
+    await s.append(item('u1', 'user', null));
+    const scoped = store.get(threadAt())!;
+    store.set('vv-ai-thread', scoped);                 // 旧全局档有一份可读历史
+    store.set(threadAt(), '{坏 JSON');                 // 当前根命名空间档坏掉
+    const reopened = makeThreadStorage();
+    expect((await reopened.load()).messages).toEqual([]);
+  });
+
+  it('UI-68：删除已迁移线程时一并摘旧全局键，⛔ 下次迁移把它复活', async () => {
+    const s = makeThreadStorage();
+    await s.append(item('d1', 'user', null));
+    const other = await s.createThread();
+    await s.append(textItem('o1', '另一颗'));
+    expect(other).toBeTruthy();
+    // 造旧版现场：全局键 + 全局名单；命名空间键全缺席。
+    const legacyDefault = store.get(threadAt())!;
+    const legacyOther = store.get(threadAt(other!))!;
+    const legacyIndex = store.get(indexAt())!;
+    store.clear();
+    store.set('vv-ai-thread', legacyDefault);
+    store.set(`vv-ai-thread:${other}`, legacyOther);
+    store.set('vv-ai-threads', legacyIndex);
+    const reopened = makeThreadStorage();
+    await reopened.listThreads();                       // 触发迁移
+    expect(store.has('vv-ai-thread')).toBe(true);
+    await reopened.activateThread('default');
+    const binding = await reopened.getSessionBinding('default');
+    expect(await reopened.deleteThread('default', binding!)).toMatchObject({ ok: true });
+    expect(store.has('vv-ai-thread')).toBe(false);
   });
 
   it('根守卫：存档根≠当前根＝诚实清空（⛔ 拿别的工程的线程冒充）', async () => {
@@ -118,7 +156,7 @@ describe('threadStore（批②第三块：线程持久化）', () => {
 
   // ── R498-A（微型机探针实证）：同窗换根＝线程清场（load 根守卫只管重开那半，同窗换根
   //    旧实况＝cachedRoot 不失效 → 旧根线程冒充新根；修法＝resetForRootSwap 失效重解析＋根真变才抹档广播） ──
-  it('R498-A：根真变＝抹档＋广播＋load 诚实空（反向自证＝旧实况「旧根线程冒充新根」当场红）', async () => {
+  it('R498-A：根真变＝广播＋新根 load 诚实空，旧根历史留在原命名空间（⛔ 旧根线程冒充新根）', async () => {
     let fired = 0;
     const off = subscribeAiThreadReset(() => { fired++; });
     const s = makeThreadStorage();
@@ -127,7 +165,8 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     const changed = await s.resetForRootSwap();
     expect(changed).toBe(true);
     expect(fired).toBe(1);                               // 广播发了（内存清场靠它——AIPanel 订阅）
-    expect(store.has('vv-ai-thread')).toBe(false);       // 档抹了
+    expect(store.has(threadAt('default', 'D:/proj')), 'UI-68：旧根档保留可切回').toBe(true);
+    expect(store.has(threadAt('default', 'D:/witness'))).toBe(false);
     const re = await s.load();
     expect(re.messages).toEqual([]);                     // load 诚实空（⛔ 旧根线程冒充）
     off();
@@ -176,7 +215,7 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     vi.mocked(bridgeStatus).mockImplementationOnce(async () => { throw new Error('断2'); });
     const s = makeThreadStorage();
     await s.append(item('u1', 'user', null));            // 两试都断→这笔不落＋广播（上屏一句）
-    expect(store.has('vv-ai-thread')).toBe(false);       // 这笔确实没落（诚实——根没解析到 ⛔ 造没归属的档）
+    expect(store.has(threadAt())).toBe(false);       // 这笔确实没落（诚实——根没解析到 ⛔ 造没归属的档）
     expect(warned.length, '上屏那句发了（订阅方 flashNote；⛔ 静默丢历史）').toBe(1);
     await s.append(item('a1', 'assistant', null));       // 下一笔：缓存没被钉死→重试→照落
     expect((await s.load()).messages.map((m) => m.message.id)).toEqual(['a1']);
@@ -215,11 +254,11 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     expect((await s.load()).messages.map((m) => m.message.id)).toEqual(['l1']);
     // 写端永远落当前版（三个写站各钉：upsert/delete/saveNow）
     await s.append(item('u1', 'user', null));
-    expect((JSON.parse(store.get('vv-ai-thread')!) as { version?: number }).version, 'upsert 写端落 version:1').toBe(1);
+    expect((JSON.parse(store.get(threadAt())!) as { version?: number }).version, 'upsert 写端落 version:1').toBe(1);
     await s.delete!([item('u1', 'user', null)]);
-    expect((JSON.parse(store.get('vv-ai-thread')!) as { version?: number }).version, 'delete 写端落 version:1').toBe(1);
+    expect((JSON.parse(store.get(threadAt())!) as { version?: number }).version, 'delete 写端落 version:1').toBe(1);
     await s.saveNow({ headId: 'u1', messages: [item('u1', 'user', null)] });
-    expect((JSON.parse(store.get('vv-ai-thread')!) as { version?: number }).version, 'saveNow 写端落 version:1').toBe(1);
+    expect((JSON.parse(store.get(threadAt())!) as { version?: number }).version, 'saveNow 写端落 version:1').toBe(1);
   });
 
   it('F16：localStorage 写入被拒＝上屏广播明确原因（⛔ 只进 console 静默丢历史）', async () => {
@@ -230,7 +269,7 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     try {
       const s = makeThreadStorage();
       await s.append(item('u1', 'user', null));
-      expect(store.has('vv-ai-thread')).toBe(false);
+      expect(store.has(threadAt())).toBe(false);
       expect(warned, '用户看得见的持久化失败原因').toEqual([
         '⚠ 线程历史写不进本地存储（满了或被拒）——当前历史只在内存里，关闭后可能丢失。',
       ]);
@@ -254,10 +293,10 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     fakeRoot = 'D:/witness';
     const swap = s.resetForRootSwap();                   // 世代递增＋cachedRoot 钉到新根（before=null → 不抹不广播——R498-A 案⑤形状）
     await swap;
-    expect(store.has('vv-ai-thread')).toBe(false);
+    expect(store.has(threadAt())).toBe(false);
     release();                                           // 旧解析醒来——世代对不上＝作废（⛔ cachedRoot 被旧根盖掉）
     await p;
-    expect(store.has('vv-ai-thread'), '旧根写被世代闸拦下（旧形：{root:D:/proj,u1} 落键＝新根缓存被旧根盖）').toBe(false);
+    expect(store.has(threadAt()), '旧根写被世代闸拦下（旧形：{root:D:/proj,u1} 落键＝新根缓存被旧根盖）').toBe(false);
     fakeRoot = 'D:/proj';                                // 换回原根
     const s2 = makeThreadStorage();                      // 新颗（cachedRoot 干净）
     expect((await s2.load()).messages, '跨根污染 ⛔ 回魂').toEqual([]);
@@ -273,12 +312,12 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     const p = s.append(item('u1', 'user', null));        // rootOf 命中缓存（resolved）——续体在微任务
     const swap = s.resetForRootSwap();                   // 同步段先跑：cachedRoot=null＋世代递增；bridgeStatus 挂起
     await p;                                             // append 续体已跑完（换根 bridgeStatus 还挂着＝抹键未到）
-    const mid = store.get('vv-ai-thread');
+    const mid = store.get(threadAt());
     expect(mid && JSON.parse(mid).repo.messages.some((m: { message: { id: string } }) => m.message.id === 'u1'),
       '换根在途的写⛔ 落（写前再验 root：cachedRoot 已被摘——旧形这里 u1 已混进旧根档）').toBe(false);
     releaseSwap();
-    await swap;                                          // 换根收口：根真变＝抹键＋广播
-    expect(store.has('vv-ai-thread')).toBe(false);
+    await swap;                                          // 换根收口：根真变＝广播（旧根历史不抹）
+    expect(store.has(threadAt()), 'UI-68：旧根档保留，切回仍可读').toBe(true);
   });
 
   it('F15 写序闸（delete/saveNow 同款）：换根动手后的微任务窗内 delete 摘 seed ⛔ 落、saveNow 盖档 ⛔ 落（旧形：一摘一盖各自越窗）', async () => {
@@ -293,12 +332,12 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     const swap = s.resetForRootSwap();                   // 同步段先跑：cachedRoot=null＋世代递增
     await pDel;
     await pSave;
-    const mid = JSON.parse(store.get('vv-ai-thread')!) as { repo: { messages: Array<{ message: { id: string } }> } };
+    const mid = JSON.parse(store.get(threadAt())!) as { repo: { messages: Array<{ message: { id: string } }> } };
     expect(mid.repo.messages.some((m) => m.message.id === 'seed'),
       '换根在途：seed 档原样（delete ⛔ 摘、saveNow ⛔ 盖——写前再验 root 各自拦下）').toBe(true);
     releaseSwap();
-    await swap;                                          // 换根收口：根真变＝抹键＋广播
-    expect(store.has('vv-ai-thread')).toBe(false);
+    await swap;                                          // 换根收口：根真变＝广播（旧根历史不抹）
+    expect(store.has(threadAt()), 'UI-68：旧根档保留，切回仍可读').toBe(true);
   });
 
   it('F15 顺刀：upsert 存档根对账——他窗/旧根档（s.root≠当前根）⛔ merge 进新根存档（旧形：load 有根守卫、upsert 没有＝跨窗污染冒充）', async () => {
@@ -356,21 +395,26 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     expect((await reopened.load()).messages.map((m) => m.message.id)).toEqual(['n1']);
   });
 
-  it('会话④：换根清掉默认档、全部会话档与名单；旧根会话⛔ 回魂', async () => {
+  it('会话④：换根后旧根全部档与名单保留可切回；新根诚实空（UI-68 ⛔ 旧根会话回魂）', async () => {
     const s = makeThreadStorage();
     await s.append(textItem('d1', '默认会话'));
     const id = await s.createThread();
     await s.append(textItem('n1', '新会话'));
-    expect(store.has('vv-ai-thread')).toBe(true);
-    expect(store.has(`vv-ai-thread:${id}`)).toBe(true);
-    expect(store.has('vv-ai-threads')).toBe(true);
+    expect(store.has(threadAt())).toBe(true);
+    expect(store.has(threadAt(id!))).toBe(true);
+    expect(store.has(indexAt())).toBe(true);
     fakeRoot = 'D:/next';
     expect(await s.resetForRootSwap()).toBe(true);
-    expect([...store.keys()].filter((key) => key === 'vv-ai-thread' || key === 'vv-ai-threads' || key.startsWith('vv-ai-thread:'))).toEqual([]);
+    expect(store.has(threadAt('default', 'D:/proj')), '旧根默认档保留').toBe(true);
+    expect(store.has(threadAt(id!, 'D:/proj')), '旧根会话档保留').toBe(true);
+    expect(store.has(indexAt('D:/proj')), '旧根名单保留').toBe(true);
     expect((await s.load()).messages).toEqual([]);
     expect((await s.listThreads()).threads.map((meta) => meta.id)).toEqual(['default']);
     fakeRoot = 'D:/proj';
-    expect((await s.load()).messages).toEqual([]);
+    const reopened = makeThreadStorage();
+    const oldList = await reopened.listThreads();
+    expect(oldList.activeId, '切回旧根恢复它自己的活动会话').toBe(id);
+    expect((await reopened.load()).messages.map((m) => m.message.id)).toEqual(['n1']);
   });
 
   it('会话⑤：旧档 latest、新会话 new；绑定后 resume 且穿过 update/saveNow/重开', async () => {
@@ -431,7 +475,7 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     await s.activateThread(other);
     release();
     await late;
-    const stored = JSON.parse(store.get(`vv-ai-thread:${other}`)!) as { repo: { messages: unknown[] } };
+    const stored = JSON.parse(store.get(threadAt(other))!) as { repo: { messages: unknown[] } };
     expect(stored.repo.messages).toEqual([]);
   });
 
@@ -459,7 +503,7 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     await s.append(textItem('fresh', '会话里的新消息'));
     release();
     await stale;
-    const stored = JSON.parse(store.get('vv-ai-thread')!) as { repo: { messages: Array<{ message: { id: string } }> } };
+    const stored = JSON.parse(store.get(threadAt())!) as { repo: { messages: Array<{ message: { id: string } }> } };
     expect(stored.repo.messages.map((message) => message.message.id)).toEqual(['seed', 'fresh']);
   });
 
@@ -518,10 +562,10 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     expect(forked.localThreadId).not.toBe('default');
     expect(forked.repo).toEqual(sourceRepo);
     expect(forked.repo.messages.map((entry) => entry.message.id)).toEqual(['u1', 'a1', 'u2']);
-    expect(JSON.parse(store.get(`vv-ai-thread:${forked.localThreadId}`)!)).toMatchObject({
+    expect(JSON.parse(store.get(threadAt(forked.localThreadId))!)).toMatchObject({
       root: fakeRoot, ocSessionId: 'ses-fork', sessionMode: 'resume', repo: sourceRepo,
     });
-    expect(JSON.parse(store.get('vv-ai-thread')!)).toMatchObject({ ocSessionId: 'ses-source', repo: sourceRepo });
+    expect(JSON.parse(store.get(threadAt())!)).toMatchObject({ ocSessionId: 'ses-source', repo: sourceRepo });
     const reopened = makeThreadStorage();
     expect((await reopened.listThreads()).activeId).toBe(forked.localThreadId);
     expect(await reopened.load()).toEqual(sourceRepo);
@@ -538,7 +582,7 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     expect(await s.forkThread('default', unbound!, 'ses-late')).toEqual({ ok: false, reason: 'unbound' });
     expect(await s.bindOcSession('default', unbound!, 'ses-source')).toBe(true);
     expect(await s.forkThread('default', unbound!, 'ses-fork')).toEqual({ ok: false, reason: 'stale' });
-    expect([...store.keys()].filter((key) => key.startsWith('vv-ai-thread:'))).toEqual([]);
+    expect([...store.keys()].filter((key) => key.startsWith(threadPrefixAt()))).toEqual([]);
   });
 
   it('绑定会话删除先由调用层完成后端，本地删除切换下一颗且 default 不复活', async () => {
@@ -554,7 +598,7 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     const otherRepo = await s.load();
     await s.activateThread('default');
     expect(await s.deleteThread('default', boundDefault!)).toEqual({ ok: true, nextActiveId: other });
-    expect(store.has('vv-ai-thread')).toBe(false);
+    expect(store.has(threadAt())).toBe(false);
     expect(s.scopeId).toBe(other);
     const reopened = makeThreadStorage();
     const list = await reopened.listThreads();
@@ -568,7 +612,7 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     await s.append(textItem('only', '唯一会话'));
     const binding = await s.getSessionBinding('default');
     expect(await s.deleteThread('default', binding!)).toEqual({ ok: false, reason: 'last' });
-    expect(store.has('vv-ai-thread')).toBe(true);
+    expect(store.has(threadAt())).toBe(true);
     const other = await s.createThread();
     await s.activateThread('default');
     expect(await s.deleteThread('default', { localThreadId: 'default', sessionMode: 'new' })).toEqual({ ok: false, reason: 'stale' });
@@ -576,7 +620,7 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       expect(await s.deleteThread('default', binding!)).toEqual({ ok: false, reason: 'persist' });
-      expect(store.has('vv-ai-thread')).toBe(true);
+      expect(store.has(threadAt())).toBe(true);
       expect((await s.listThreads()).threads.some((meta) => meta.id === 'default')).toBe(true);
       expect(s.scopeId).toBe('default');
     } finally {

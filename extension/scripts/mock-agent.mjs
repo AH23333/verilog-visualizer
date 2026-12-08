@@ -21,5 +21,5 @@ const emit = (obj) => process.stdout.write(JSON.stringify(obj) + '\n');
   await sleep(200);
   emit({ type: 'text', text: '已生成并仿真 counter.v，波形可在画布波形面板查看。\n' });
   await sleep(150);
-  emit({ type: 'done' });
+  emit({ type: 'done', exitCode: 0 });
 })();

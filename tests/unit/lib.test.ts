@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { parseVerilogModules, parseVerilogInstances, parseInstantiations, stripBom, validateModuleInterfaces } from '../../src/lib/verilogParse';
 import { findNetConflicts, stripExtraDrivers, normalizeStdDffCells } from '../../src/lib/verilogConflicts';
 import { normalizeIoLabels, renameAutoCells, assignAutoNetNames } from '../../src/lib/verilogCircuit';
+import { buildViewJson } from '../../src/lib/verilog';
 
 describe('verilogParse', () => {
   it('parseVerilogModules：多模块按序提取，注释/空白不干扰', () => {
@@ -201,6 +202,19 @@ describe('verilogCircuit 电路后处理', () => {
     // 计数连续：N1（顶层第二根）→ N2/N3（子模块两根）
     expect(subNames[0]).toBe('N2');
     expect(subNames[1]).toBe('N3');
+  });
+
+  it('UI-104：二级及后续钻取继承根级平铺 subcircuits（⛔ 读模块体内的空表）', () => {
+    const root: any = {
+      devices: {}, connectors: [],
+      subcircuits: {
+        alu: { devices: { gateA: { type: 'And' } }, connectors: [] },
+        adder: { devices: { gateB: { type: 'Or' } }, connectors: [] },
+      },
+    };
+    const level2: any = buildViewJson(root, ['alu', 'adder']);
+    expect(level2).not.toBeNull();
+    expect(Object.keys(level2.devices)).toContain('gateB');
   });
 });
 

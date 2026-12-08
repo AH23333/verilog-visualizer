@@ -178,6 +178,9 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
         </>
       )}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+        {failed && record.opts.buttons.map((button) => (
+          <ApprovalAction key={button.value} button={button} disabled={false} onClick={() => replyInlineApproval(record.opts.id, button.value)} />
+        ))}
         {failed ? (
           <ApprovalAction button={{ value: 'dismiss', label: t('知道了') }} disabled={false} onClick={() => dismissInlineApproval(record.opts.id)} />
         ) : record.opts.buttons.map((button) => (

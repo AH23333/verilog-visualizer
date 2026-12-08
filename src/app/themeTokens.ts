@@ -198,6 +198,8 @@ export const VSCODE_ALIASES: Readonly<Record<string, TokenName>> = {
   '--vscode-menu-background': '--vv-bg-menu',
   '--vscode-menu-selectionBackground': '--vv-bg-menu-selected',
   '--vscode-dropdown-background': '--vv-bg-input',
+  '--vscode-dropdown-foreground': '--vv-fg-editor',
+  '--vscode-dropdown-border': '--vv-border',
   '--vscode-input-background': '--vv-bg-input',
   '--vscode-input-border': '--vv-border',
   '--vscode-statusBar-background': '--vv-bg-chrome',

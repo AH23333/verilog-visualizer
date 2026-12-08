@@ -47,10 +47,19 @@ function loadKeymap(): UserKeymap {
   } catch { return {}; }
 }
 
-/** 写档（写不出＝算了——临时态存不上不是错）。写路径同步换缓存（读侧下次读即新档）。 */
-function writeKeymap(map: UserKeymap): void {
+/** 写档回执（49-1）：写不进 localStorage＝本次覆盖不提交（⛔ 只改缓存让本会话与重载后两幅面孔）。 */
+export type KeymapWriteResult = 'ok' | 'invalid' | 'unpersisted';
+export type KeymapClearResult = 'ok' | 'none' | 'unpersisted';
+
+/** 写档：先落 localStorage 再换缓存；setItem 抛出＝false，缓存保持旧值（49-1：⛔ 吞掉写盘失败）。 */
+function writeKeymap(map: UserKeymap): boolean {
+  try {
+    localStorage.setItem(USER_KEYMAP_KEY, JSON.stringify(map));
+  } catch {
+    return false;
+  }
   cache = map;
-  try { localStorage.setItem(USER_KEYMAP_KEY, JSON.stringify(map)); } catch { /* 算了 */ }
+  return true;
 }
 
 /** 测试面：缓存复位（⛔ 生产路径——测试直种 localStorage 后要走真解析那条路）。 */
@@ -61,25 +70,24 @@ export function resetUserKeymapCacheForTest(): void { cache = null; }
  *  R1018：写路径也过 parseAccelerator 闸——读档闸只挡重载后的坏串；同会话捕获若产出
  *  `Mod+Shift++`（`+` 当分隔符）会先落档、再在 rows 投影 formatAccelerator 处炸掉整页。
  *  非法串回执 false 且不落档，调用方原地报错，⛔ 让坏串进缓存。 */
-export function setKeybindingOverride(id: string, acc: string): boolean {
-  try { parseAccelerator(acc, 'win32'); } catch { return false; }
-  writeKeymap({ ...readUserKeymap(), [id]: acc });
-  return true;
+export function setKeybindingOverride(id: string, acc: string): KeymapWriteResult {
+  try { parseAccelerator(acc, 'win32'); } catch { return 'invalid'; }
+  return writeKeymap({ ...readUserKeymap(), [id]: acc }) ? 'ok' : 'unpersisted';
 }
 
-/** 恢复一颗默认（摘覆盖）；原本没覆盖＝false（照实回执）。R1007：同样换新表（⛔ 原地 delete）。 */
-export function clearKeybindingOverride(id: string): boolean {
+/** 恢复一颗默认（摘覆盖）；原本没覆盖＝'none'（照实回执）。R1007：同样换新表（⛔ 原地 delete）。 */
+export function clearKeybindingOverride(id: string): KeymapClearResult {
   const m = readUserKeymap();
-  if (!(id in m)) return false;
+  if (!(id in m)) return 'none';
   const next = { ...m };
   delete next[id];
-  writeKeymap(next);
-  return true;
+  return writeKeymap(next) ? 'ok' : 'unpersisted';
 }
 
-/** 全部恢复默认（整层摘——默认表从未被碰）。 */
-export function clearAllKeybindingOverrides(): void {
-  writeKeymap({});
+/** 全部恢复默认（整层摘——默认表从未被碰）。49-1：写盘失败＝'unpersisted'，⛔ false 冒充成功。 */
+export function clearAllKeybindingOverrides(): KeymapClearResult {
+  if (Object.keys(readUserKeymap()).length === 0) return 'none';
+  return writeKeymap({}) ? 'ok' : 'unpersisted';
 }
 
 /** 捕获事件 → 覆盖加速器串（'Mod+Shift+X' 形；Ctrl 与 Meta 都归 Mod〔平台折在解析侧——

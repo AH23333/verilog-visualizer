@@ -1,4 +1,4 @@
-﻿<p align="center">
+<p align="center">
   <img src="./src-tauri/icons/128x128.png" width="96" height="96" alt="Verilog Visualizer 图标">
 </p>
 
@@ -9,7 +9,7 @@
 <p align="center">面向数字逻辑学习、电路调试与教学演示的本地优先桌面工作台。</p>
 
 <p align="center">
-  <a href="https://github.com/AH23333/verilog-visualizer/releases/tag/v0.2.0"><img src="https://img.shields.io/github/v/release/AH23333/verilog-visualizer?style=flat-square" alt="Release"></a>
+  <a href="https://github.com/AH23333/verilog-visualizer/releases/tag/v0.2.1"><img src="https://img.shields.io/github/v/release/AH23333/verilog-visualizer?style=flat-square" alt="Release"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-2f6f4e?style=flat-square" alt="Platform">
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/AH23333/verilog-visualizer?style=flat-square" alt="License"></a>
   <img src="https://img.shields.io/badge/status-active%20development-2f6f4e?style=flat-square" alt="Status">
@@ -27,7 +27,7 @@
 
 ---
 
-> **项目状态**：活跃开发中，当前版本 **v0.2.0**。Windows 是主要验收平台，macOS 提供 universal 预览包；工程协议与界面仍可能随版本调整。
+> **项目状态**：活跃开发中，当前版本 **v0.2.1**。Windows 是主要验收平台，macOS 提供 universal 预览包；工程协议与界面仍可能随版本调整。
 
 ## 目录
 
@@ -81,16 +81,16 @@ Verilog Visualizer 是一个本地优先的数字逻辑工作台，面向数字�
 
 ## 下载与安装
 
-当前版本：**v0.2.0**。全部安装包、校验信息和发布说明以 [GitHub Releases](https://github.com/AH23333/verilog-visualizer/releases/tag/v0.2.0) 为准。
+当前版本：**v0.2.1**。全部安装包、校验信息和发布说明以 [GitHub Releases](https://github.com/AH23333/verilog-visualizer/releases/tag/v0.2.1) 为准。
 
 | 平台 | 安装包 | 说明 |
 |------|--------|------|
-| Windows 10/11 x64 | [MSI](https://github.com/AH23333/verilog-visualizer/releases/download/v0.2.0/Verilog.Visualizer_0.2.0_x64_en-US.msi?v=202612081435) · [EXE](https://github.com/AH23333/verilog-visualizer/releases/download/v0.2.0/Verilog.Visualizer_0.2.0_x64-setup.exe?v=202612081435) | 主开发与验收平台，功能完整；当前包内置 opencode 运行时 |
-| macOS 11+（Intel / Apple Silicon） | [DMG](https://github.com/AH23333/verilog-visualizer/releases/download/v0.2.0/Verilog.Visualizer_0.2.0_universal_adhoc.dmg) · [APP.ZIP](https://github.com/AH23333/verilog-visualizer/releases/download/v0.2.0/Verilog.Visualizer_0.2.0_universal_adhoc.app.zip) | universal 预览包；ad-hoc 签名、未公证；部分桌面能力仍以 Windows 为先 |
+| Windows 10/11 x64 | [MSI](https://github.com/AH23333/verilog-visualizer/releases/download/v0.2.1/Verilog.Visualizer_0.2.1_x64_en-US.msi?v=202612082030) · [EXE](https://github.com/AH23333/verilog-visualizer/releases/download/v0.2.1/Verilog.Visualizer_0.2.1_x64-setup.exe?v=202612082030) | 主开发与验收平台，功能完整；当前包内置 opencode 运行时 |
+| macOS 11+（Intel / Apple Silicon） | [DMG](https://github.com/AH23333/verilog-visualizer/releases/download/v0.2.0/Verilog.Visualizer_0.2.0_universal_adhoc.dmg) · [APP.ZIP](https://github.com/AH23333/verilog-visualizer/releases/download/v0.2.0/Verilog.Visualizer_0.2.0_universal_adhoc.app.zip) | universal 预览包（仍为 v0.2.0）；ad-hoc 签名、未公证；部分桌面能力仍以 Windows 为先 |
 | 任意 VS Code | 源码打包 `.vsix` | 运行 `pnpm ext:package` 生成；开发启动脚本当前为 Windows 路径 |
 | Linux | 源码构建 | 未提供官方安装包；桌面桥接能力按平台适配中 |
 
-> **Windows 包体积**：当前 Windows 构建（2026-12-08 重打包）内置 opencode 运行时，MSI 约 **91.0 MiB**，EXE 约 **69.6 MiB**；版本号仍为 v0.2.0。
+> **Windows 包体积**：当前 Windows 构建（v0.2.1，2026-12-08）内置 opencode 运行时，MSI 约 **91.0 MiB**，EXE 约 **69.6 MiB**。
 >
 > **macOS 首次打开**：安装包没有经过 Apple 公证。若被 Gatekeeper 拦截，请在 Finder 中右键应用选择「打开」，或到「系统设置 → 隐私与安全性」里允许。AI 凭据目前存在 Windows Credential Manager；macOS Keychain、MCP 命名管道桥、终端和剪贴板能力尚未接通。
 
@@ -107,7 +107,7 @@ Verilog Visualizer 是一个本地优先的数字逻辑工作台，面向数字�
 
 ### 使用安装包
 
-1. 从 [Releases](https://github.com/AH23333/verilog-visualizer/releases/tag/v0.2.0) 下载对应平台的安装包并安装。
+1. 从 [Releases](https://github.com/AH23333/verilog-visualizer/releases/tag/v0.2.1) 下载对应平台的安装包并安装。
 2. 打开应用，选择「文件 → 打开工程文件夹」，指向一个包含 `.v`、`.sv` 或 `.djs` 的目录。
 3. 打开一份 Verilog 源码，点编辑器标题栏的「编译并查看电路」。
 4. 在画布上点击输入、悬停连线，或打开仿真面板运行、暂停和单步。

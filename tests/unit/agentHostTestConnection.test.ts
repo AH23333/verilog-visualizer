@@ -45,24 +45,24 @@ describe('AgentHost.testConnection 桌面桥', () => {
     }
   });
 
-  it('缺 bridge、undefined 与非法回包都失败，不返回假成功', async () => {
+  it('缺 bridge、undefined 与非法回包三因分流，不返回假成功', async () => {
     const host = await getAgentHost();
     desktopWindow.__TAURI__ = { core: {} };
-    await expect(host.testConnection('claude', { apiKey: 'k', model: 'm' })).rejects.toThrow('桌面连接测试桥不可用或返回无效结果');
+    await expect(host.testConnection('claude', { apiKey: 'k', model: 'm' })).rejects.toThrow('桌面连接测试桥不可用');
 
     desktopWindow.__TAURI__ = { core: { invoke } };
     invoke.mockResolvedValue(undefined);
-    await expect(host.testConnection('claude', { apiKey: 'k', model: 'm' })).rejects.toThrow('桌面连接测试桥不可用或返回无效结果');
+    await expect(host.testConnection('claude', { apiKey: 'k', model: 'm' })).rejects.toThrow('桌面连接测试桥不可用');
 
     invoke.mockResolvedValue({ ok: true, status: '200', apiKey: 'secret' });
-    await expect(host.testConnection('claude', { apiKey: 'k', model: 'm' })).rejects.toThrow('桌面连接测试桥不可用或返回无效结果');
+    await expect(host.testConnection('claude', { apiKey: 'k', model: 'm' })).rejects.toThrow('桌面连接测试返回了无效结果');
   });
 
-  it('invoke 异常不把远端/桥错误原文回传', async () => {
-    invoke.mockRejectedValue(new Error('secret gateway failure'));
+  it('invoke 异常透传宿主拒单真因（102-1：⛔ 与桥不在混成一句）', async () => {
+    invoke.mockRejectedValue(new Error('  [API_BAD_ARGS] 请设置 VV_CLAUDE_BIN 指向 claude 可执行文件  '));
     const host = await getAgentHost();
     await expect(host.testConnection('opencode', { apiKey: 'secret', baseUrl: 'https://gateway.example' }))
-      .rejects.toThrow('桌面连接测试桥不可用或返回无效结果');
+      .rejects.toThrow('桌面连接测试调用失败：[API_BAD_ARGS] 请设置 VV_CLAUDE_BIN 指向 claude 可执行文件');
   });
 
   it('VS Code 扩展与 browser 明确不支持', async () => {

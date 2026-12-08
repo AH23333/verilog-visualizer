@@ -86,6 +86,8 @@ function postCanvasAck(reply: CanvasAck): void {
 
 interface Props {
   theme: 'dark' | 'light';
+  /** UI-33/34：本格是否活动（undefined＝独立页/闸壳，照旧生效）。 */
+  paneActive?: boolean;
   /** 左栏当前视图（由 App 活动栏的 文件 / 模块 / 层次结构 三个按钮驱动） */
   leftPanel?: 'files' | 'modules' | 'hierarchy';
   sidebarCollapsed?: boolean;
@@ -141,7 +143,7 @@ interface Props {
 const SB_IN_TYPES = ['Input', 'Button', 'Clock', 'NumEntry', 'NumInput', 'Constant'];
 const SB_OUT_TYPES = ['Lamp', 'Display7', 'NumDisplay', 'Output', 'Led', 'SevenSegment'];
 
-function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, onToggleSidebar, onExitSandbox, doc, gatesEpoch }: Props) {
+function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, onToggleSidebar, onExitSandbox, doc, gatesEpoch, paneActive }: Props) {
   const circuitRef = useRef<any>(null);
   // R403／I1 真根治：app.html 不带 digitaljs，本组件 build-paper effect 裸读 window.digitaljs 必崩
   //（R401 只修了 Canvas.tsx——DocApp 开格走的是本组件，取证版诊断实锤漏网）。同款门闸：就绪才建纸，注入完自动重跑。
@@ -150,7 +152,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   // 与 Canvas.tsx 的「文档只读」脸同族：必须把失败和重试摆在用户眼前。
   const [engineError, setEngineError] = useState<string | null>(null);
   const aliveRef = useRef(true);
-  useEffect(() => () => { aliveRef.current = false; }, []);
+  // React StrictMode 开发期会「挂载→卸载→再挂载」同一颗 ref：只在 cleanup 里置 false，
+  // 第二次挂载就永远读不到 true，ensureDigitalJS 已 resolve 的回调被吞，engineReady
+  // 永远等不到——画布只剩网格。挂载时显式复位，生产单次挂载行为不变。
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; };
+  }, []);
   const loadEngine = useCallback((): void => {
     ensureDigitalJS().then(
       () => { if (aliveRef.current) { setEngineReady(true); setEngineError(null); } },
@@ -290,6 +298,12 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   //  沙盒根」作代理：落在本格＝true，点去别格/树/编辑器＝false。初值 true＝扩展壳 webview 单文档
   //  （窗内只有画布＝旧行为照旧，等价 isCanvasFindKey 的 undefined 档）。大 effect 里挂探针。
   const paneHereRef = useRef(true);
+  // UI-33：paneActive 的现读镜像（大 effect ⛔ 因 prop 翻面重建整张画布）。
+  const paneActiveRef = useRef(paneActive);
+  paneActiveRef.current = paneActive;
+  // 最后落点是 dockview tab：点本格 tab 时 paneRootRef 不包含它（paneHere=false），但本格已是活动格，
+  // 快捷键应生效；点别格 tab 时 paneActive=false 会先被拦。两者合起来才不会把「点 tab」误判成后台。
+  const paneTabRef = useRef(false);
   /** ⑫ 探针的落点判定根＝本组件渲染根（沙盒侧栏+工具条+画布整块），挂最外层 div。 */
   const paneRootRef = useRef<HTMLDivElement | null>(null);
   // 注释编辑态（用户裁决 2026-10-10）：双击空白创建并立即输入；双击已有注释二次编辑。
@@ -1475,6 +1489,43 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     for (const k of Object.keys(merged)) if (merged[k] === undefined) delete merged[k];
     // Memory 的数据位宽不在 CTOR_PARAM_KEYS 里（`ctorParams` 只认存档那种形状），单独带一份
     if (type === 'Memory' && merged.bits === undefined && old.get('bits') != null) merged.bits = old.get('bits');
+    // UI-77：重建前把运行中的 RAM/ROM 内容迁到新几何；迁不过去＝取消本次重配置，
+    // 不能静默造一颗空白存储器再 commit 覆盖原档。
+    if (type === 'Memory' && merged.memdata === undefined) {
+      const liveMem = (old as any).memdata;
+      if (liveMem) {
+        try {
+          const srcBits = Number(liveMem.bits);
+          const srcWords = Number(liveMem.words);
+          const dstBits = Number(merged.bits ?? srcBits);
+          const abits = Number(merged.abits ?? old.get('abits') ?? 3);
+          const explicitWords = Number(merged.words);
+          const dstWords = Number.isSafeInteger(explicitWords) && explicitWords > 0
+            ? explicitWords
+            : (Number.isSafeInteger(abits) && abits >= 1 && abits <= 16 ? 1 << abits : 0);
+          if (!Number.isSafeInteger(srcBits) || srcBits < 1 || !Number.isSafeInteger(srcWords) || srcWords < 0
+            || !Number.isSafeInteger(dstBits) || dstBits < 1 || dstWords < 1) throw new Error('invalid memory geometry');
+          if (srcBits === dstBits && srcWords === dstWords) {
+            merged.memdata = liveMem.toJSON();
+          } else {
+            const MemCtor = liveMem.constructor as any;
+            const next = new MemCtor(dstBits, dstWords);
+            const keep = Math.min(srcWords, dstWords);
+            for (let i = 0; i < keep; i++) {
+              const v = liveMem.get(i);
+              const VecCtor = v.constructor as any;
+              next.set(i, VecCtor.fromBin(v.toBin(), dstBits));
+            }
+            merged.memdata = next.toJSON();
+          }
+        } catch {
+          showNotice(t('存储器内容无法迁移到新配置，已取消重配置；请先导出或清空内容再试。'), { severity: 'warn' });
+          return null;
+        }
+      } else if (old.get('memdata')) {
+        merged.memdata = old.get('memdata');
+      }
+    }
     // 记录两侧连线：本器件作为 source / target 的端点信息
     const linkSpecs: any[] = [];
     for (const link of paper.model.getConnectedLinks(old)) {
@@ -1675,6 +1726,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       scope: scopeRef.current,
       onLoss: (losses: LoadLoss[]) => { console.warn('[sandboxLoad] 示例插入未还原', losses); },
     });
+    // 示例插入是「已有 paper 上再加一整组器件+连线」：loadCells 建线时读端口锚点，
+    // 刚 addCell 的端口 DOM 可能还没完成布局，插入后整组线会偏；立即重算一次视图。
+    try { paper.updateViews(); } catch { /* best effort */ }
     seedGateOutputs(digitaljs, paper); // 反馈环（T 触发器）自举，避免 x 锁定
     // 内存快照回写（数字钟示例的段码 ROM 走这里）——commit 不触发 rebuild，须显式调用
     try { restoreMemoryData(() => paperRef.current); } catch { /* best effort */ }
@@ -1891,6 +1945,18 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     root.appendChild(host);
     const paper = circuit.displayOn(host);
     paperRef.current = paper;
+    // 先给出真实画布尺寸，再 loadCells：此前 resize() 在本 effect 末尾才调用，
+    // 开档时连线早就在 0×0（或默认尺寸）的 paper 里建完，defaultAnchor 读端口
+    // getBoundingClientRect 只能拿到未布局坐标 ⇒ 整组连线偏到端口外，点一下/缩放
+    // 触发 JointJS 重算才回正。尺寸先落、装载后再 updateViews，两头都堵。
+    const syncPaperSize = () => {
+      const parent = root.parentElement;
+      if (!parent) return;
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
+      if (w > 0 && h > 0) paper.setDimensions(w, h);
+    };
+    syncPaperSize();
     (window as any).__sandboxPaper = paper;
     (window as any).__sandboxCircuit = circuit;
     // 后续共享协议只消费此调用面；生命周期与当前 paper/circuit 严格同源。
@@ -1957,6 +2023,28 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           const c = el.querySelector && el.querySelector('circle.port, circle');
           if (c) el = c;
         }
+        // 优先用 SVG 自身的 bbox + screen CTM 求端口中心：这条链不依赖 DOM 是否已经
+        // 完成布局，也不会把 paper 的缩放/平移读成屏幕坐标。原来的
+        // getBoundingClientRect 在 paper 尺寸未落、端口尚未布局时会拿到过期/全 0
+        // 的矩形，连线就整体偏。getScreenCTM 给的是视口坐标，必须再经
+        // clientToLocalPoint 反算回 paper 本地坐标（getCTM 会停在 SVG 视口，
+        // 直接返回会把 paper 的缩放/平移重复算一次，连线飞出画布）。
+        if (el && typeof el.getBBox === 'function' && typeof el.getScreenCTM === 'function') {
+          const b = el.getBBox();
+          if (b && (b.width || b.height)) {
+            const ctm = el.getScreenCTM();
+            const svg = paper.svg;
+            if (ctm && svg && typeof svg.createSVGPoint === 'function') {
+              const p = svg.createSVGPoint();
+              p.x = b.x + b.width / 2;
+              p.y = b.y + b.height / 2;
+              const q = p.matrixTransform(ctm);
+              if (Number.isFinite(q.x) && Number.isFinite(q.y)) {
+                return paper.clientToLocalPoint(q.x, q.y);
+              }
+            }
+          }
+        }
         if (el && typeof el.getBoundingClientRect === 'function') {
           const r = el.getBoundingClientRect();
           if (r.width || r.height) {
@@ -1969,9 +2057,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
 
     // 现读那颗 store（⛔ 用 React 那份 `settings` 闭包）：建树这一次必须吃"此刻已落店的档"，
     // 否则宿主配置在 render 之后才到，这里就按默认档把仿真起了（X25，见下面 simDecisionSeqRef）。
-    if (settingsStore.getSandboxSettings().autoStartSim && runningRef.current) {
-      startSimClamped(circuit);
-    } else {
+    // UI-63：只在这里定“该不该起”，真正 start 挪到 loadCells 之后——此前 paper 还是空图，
+    // simDevCount()=0，大电路步长钳制读到假尺寸。
+    const shouldAutoStart = settingsStore.getSandboxSettings().autoStartSim && runningRef.current;
+    if (!shouldAutoStart) {
       // 如实反映引擎状态：autoStartSim 关闭（或用户曾暂停）时电路并没有启动。
       // 若不纠正，runningRef 会一直是 true —— 界面显示「暂停」、ensureSimRunning
       // 误判为已在运行，用户面对一个冻结的电路，看起来就像所有逻辑门都坏了。
@@ -2167,6 +2256,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       // F9（loomy-found 卷三·P2）：开档主路径——吞错面收口后聚合一句上屏
       // （「看着对其实丢」不再是静默病——真源字段 celltype/net 丢失＝表解/审计断链），
       // 明细进控制台；toast 在本 effect 内直调有先例（位宽转换器 :1987 同款）。
+      syncPaperSize();
       try {
         loadCells(paper, digitaljs, sourceJson, spawnCell, wireCountRef, {
           scope: scopeRef.current,
@@ -2176,6 +2266,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           },
         });
       } catch { /* corrupted */ }
+      // 装载后强制重算所有 link 视图：端口 DOM/paper 尺寸在这一刻才最终稳定，
+      // 让 defaultAnchor 重新读过端口坐标（同一帧内纠正首轮锚点）。
+      try { paper.updateViews(); } catch { /* best effort */ }
     }
     // 环检测（用户报障 2026-10-11：套娃/互嵌必须看得见）：从当前画布的部件引用出发
     // 找第一条循环路径；渲染侧已有断环空壳兜底（cellsToCircuitJson __cycle），这里管提示。
@@ -2197,6 +2290,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     // memdataInit 还未恢复到 cell。带重试机制，engine prepare 晚于本点也能写上。
     try { restoreMemoryData(() => paperRef.current); } catch { /* best effort */ }
     try { flushStaleQueue(() => circuitRef.current); } catch { /* best effort */ }
+    // UI-63：图已装载（器件数可现读）才自动起仿——步长按真实规模钳，不再拿空图的 0。
+    if (shouldAutoStart) {
+      try { startSimClamped(circuit); } catch { /* 引擎内部状态不允许时保持现状 */ }
+    }
     historyRef.current = { stack: [JSON.stringify(serializePaper(paper))], idx: 0 };
     if (docRef.current && paper.model.getCells().length > 0) setDocEmptyGuideHiddenFor(docRef.current.name);
     scheduleDrc();
@@ -2600,6 +2697,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
       // R667wm：模态/对话框里的按钮焦点也⛔ 吃画布全局键（Ctrl+S/Z/A…）；可编辑区同样让路。
       if (target && target.closest?.('[contenteditable="true"], [role="dialog"], [aria-modal="true"]')) return;
+      // UI-33：非活动沙盒格 ⛔ 吃全窗口画布快捷键（Ctrl+S/Z/A、Delete、方向键等）。
+      // paneActive 是宿主给的权威活动位（undefined＝独立页/旧宿主，退回 pane 探针）；活动格内还要
+      // 区分“最后点的是本格 tab”与“焦点已去 AI/编辑器/全局树”——后者 paneHere=false，不能吃键。
+      const paneAllowed = paneActiveRef.current === false
+        ? false
+        : paneHereRef.current || (paneActiveRef.current === true && paneTabRef.current);
+      if (!paneAllowed) return;
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       if (mod && k === 'a') { e.preventDefault(); selectAll(); return; }
@@ -2613,7 +2717,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       // ⛔ 接枪：弹窗是 fixed 盖脸层，「在 .v 里按 Ctrl+F 却弹出沙盒部件搜索」＝这颗监听没有
       // pane 门控（审查① #9 在册正主）。判定件不真吃键就不 preventDefault（Monaco/浏览器照旧）。
       if (mod && k === 'f') {
-        if (!isCanvasFindKey({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: target?.tagName ?? null }, paneHereRef.current)) return;
+        if (!isCanvasFindKey({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: target?.tagName ?? null }, paneAllowed)) return;
         e.preventDefault(); setPartSearchOpen(true); return;
       }
       // R830：右键菜单写着「适应窗口 Shift+F」，沙盒此前没有这颗键。
@@ -2625,7 +2729,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       // R667vd：Esc 只归本格——旧形在 AI 面板/设置/其他分栏按 Esc 也会清掉沙盒选中、
       // 关掉沙盒菜单（document 监听无 pane 门控）。探针判定不真吃键就不碰。
       if (e.key === 'Escape') {
-        if (!paneHereRef.current) return;
+        if (!paneAllowed) return;
         // R667wl：对话框/模态开着时 Esc 归它（useEscapeClose 的 window 监听晚于本 document 监听），
         // 旧形会先把画布选中/内层格清掉再让模态关——Esc 只该退最上一层。
         if ((e.target as HTMLElement | null)?.closest?.('[role="dialog"], [aria-modal="true"]')) return;
@@ -2665,6 +2769,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       const t = e.target as Node | null;
       if (!t || !paneRootRef.current) return;
       paneHereRef.current = paneRootRef.current.contains(t);
+      const el = t instanceof Element ? t : (t.parentElement as Element | null);
+      paneTabRef.current = !!el?.closest?.('.dv-tab');
     };
     document.addEventListener('pointerdown', onPaneProbe, true);
     document.addEventListener('focusin', onPaneProbe, true);
@@ -2738,8 +2844,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     root.addEventListener('contextmenu', onContextMenu);
 
     const resize = () => {
-      const parent = root.parentElement!;
-      paper.setDimensions(parent.clientWidth, parent.clientHeight);
+      syncPaperSize();
     };
     resize();
     requestAnimationFrame(resize);
@@ -2866,46 +2971,51 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     simManualToggleRef.current = true;      // X25：从这一刻起这张画布的运行态归用户，晚到的配置⛔ 再插手
     runningRef.current = next;
     setRunning(next);
-    try { if (next) c.start(); else c.stop(); } catch { /* best-effort：失败不阻断主流程 */ }
+    // UI-64：运行也必须走钳制臂（旧形 c.start() 绕过器件数下限，大图一开跑就饿死渲染）。
+    try { if (next) startSimClamped(c); else c.stop(); } catch { /* best-effort：失败不阻断主流程 */ }
   };
 
   const clearSelectionForExport = useCallback(() => setSelectionRef.current([]), []);
 
-  const handleExportSvg = () => {
-    if (!paperRef.current) return;
+  const handleExportSvg = async (): Promise<boolean> => {
+    if (!paperRef.current) return false;
     clearSelectionForExport();
-    const name = activeFile ? activeFile.name.replace(/\.djs$/i, '') : t('电路');
-    // ⛔ `.catch` 当出口：saveExport 现在把宿主失败折成 notSaved:'failed' 交回来（抛＝漏一种下落），
-    // 而上一版三种下落共用一句「导出失败」——用户按了取消也被告知失败。
-    void exportSvg(paperRef.current, `${name}.svg`).then((r) => {
-      if ('savedAs' in r) {
-        // R213·§4#2 收尾补口：导出成功的 toast 加「打开所在目录」（CanvasApp 告示条同款，§8BK 开放小口收口）。
-        // sticky＝用户来得及点；桥上⛔ 传路径（revealLastExport 无实参），落点只在宿主手里；
-        // 浏览器档没有系统文件管理器＝不长钮。网表那臂走 <a download>（没有宿主落点）⛔ 挂这颗钮。
-        showNotice(
-          t('SVG 已导出：{path}', { path: r.savedAs })
-            // R299／#192：覆盖掉的那一份被网留下了就说出来（与编译画布那句同一串文案＝同一个 i18n 键，
-            // ⛔ 两处各造一句）；`snapshot` 为 null＝这一档没盖过谁（或浏览器下载那一档宿主⛔ 那张网）。
-            + (r.snapshot !== null ? t('（覆盖了那份档，旧文留在第 {n} 版）', { n: r.snapshot }) : ''),
-          {
-            sticky: true,
-            // 批次⑤：钮的「点了先关」归渲染层（run 后 dismiss）；退场后回调由服务层守卫成 no-op。
-            action: hostId() === 'vscode' ? {
-              label: t('打开所在目录'),
-              run: () => {
-                getHost().then((h) => h.revealLastExport()).catch((e) =>
-                  showToast(t('打开所在目录失败：{msg}', { msg: errorText(e, 140) })));
-              },
-            } : undefined,
-          },
-        );
-      }
-      else if (r.notSaved === 'cancelled') showToast(t('导出已取消（没有写文件）。'));
-      else if (r.notSaved === 'noCircuit') showToast(t('画布尚未就绪，没有可导出的图形。'));
-      // 批次⑩ action 漏斗：失败当场给一颗「重试」（带钮＝sticky，⛔ 2.8s 自退把钮带走）。
-      else showToast(t('SVG 导出失败：{msg}', { msg: errorText(r.why, 60) }),
-        { sticky: true, action: { label: t('重试'), run: () => handleExportSvg() } });
-    });
+    // 导出保存框只认基名：activeFile.name 可能是 `examples/foo.v` 或 `examples\foo.v` 这样的相对路径，
+    // 带分隔符交给原生另存框会被判「文件名无效」。目录只用于画布定位，落点由用户在框里选。
+    const base = activeFile ? (activeFile.name.split(/[\\/]/).pop() || activeFile.name) : '';
+    const name = activeFile ? base.replace(/\.djs$/i, '') : t('电路');
+    // UI-72：命令回执必须等真实落盘结果。取消/失败 ⛔ 回 ok:true——MCP/自动化会把
+    // “对话框取消了”当成“文件已生成”继续跑。
+    const r = await exportSvg(paperRef.current, `${name}.svg`);
+    if ('savedAs' in r) {
+      // R213·§4#2 收尾补口：导出成功的 toast 加「打开所在目录」（CanvasApp 告示条同款，§8BK 开放小口收口）。
+      // sticky＝用户来得及点；桥上⛔ 传路径（revealLastExport 无实参），落点只在宿主手里；
+      // 浏览器档没有系统文件管理器＝不长钮。网表那臂走 <a download>（没有宿主落点）⛔ 挂这颗钮。
+      showNotice(
+        t('SVG 已导出：{path}', { path: r.savedAs })
+          // R299／#192：覆盖掉的那一份被网留下了就说出来（与编译画布那句同一串文案＝同一个 i18n 键，
+          // ⛔ 两处各造一句）；`snapshot` 为 null＝这一档没盖过谁（或浏览器下载那一档宿主⛔ 那张网）。
+          + (r.snapshot !== null ? t('（覆盖了那份档，旧文留在第 {n} 版）', { n: r.snapshot }) : ''),
+        {
+          sticky: true,
+          // 批次⑤：钮的「点了先关」归渲染层（run 后 dismiss）；退场后回调由服务层守卫成 no-op。
+          action: hostId() === 'vscode' ? {
+            label: t('打开所在目录'),
+            run: () => {
+              getHost().then((h) => h.revealLastExport()).catch((e) =>
+                showToast(t('打开所在目录失败：{msg}', { msg: errorText(e, 140) })));
+            },
+          } : undefined,
+        },
+      );
+      return true;
+    }
+    if (r.notSaved === 'cancelled') showToast(t('导出已取消（没有写文件）。'));
+    else if (r.notSaved === 'noCircuit') showToast(t('画布尚未就绪，没有可导出的图形。'));
+    // 批次⑩ action 漏斗：失败当场给一颗「重试」（带钮＝sticky，⛔ 2.8s 自退把钮带走）。
+    else showToast(t('SVG 导出失败：{msg}', { msg: errorText(r.why, 60) }),
+      { sticky: true, action: { label: t('重试'), run: () => { void handleExportSvg(); } } });
+    return false;
   };
 
   // 综合网表（用户裁决：沙盒的 Verilog 导出改名为「综合网表」——它就是网表：
@@ -2937,14 +3047,18 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
    * 的 Input/Output 生成端口表，改 celltype/graph 都不会重算端口 —— 就地改会让
    * 已接的线指到不存在的端口上。这里按端口 id 把原连线接回，接不上的丢弃并计数。
    */
-  const rebindSubcircuitCell = useCallback((cellId: string, newName: string) => {
+  const rebindSubcircuitCell = useCallback((cellId: string, newName: string): boolean => {
     const paper = paperRef.current;
     const digitaljs = (window as any).digitaljs;
-    if (!paper || !digitaljs) { showToast(t('画布尚未就绪')); return; }
+    if (!paper || !digitaljs) { showToast(t('画布尚未就绪')); return false; }
     const old = paper.model.getCell(cellId);
-    if (!old || old.get('type') !== 'Subcircuit') return;
+    if (!old || old.get('type') !== 'Subcircuit') {
+      // 68-1：对话框开着时实例被宿主/另一窗口删掉——⛔ 静默假成功；原地给失败脸，外层不关窗。
+      showToast(t('实例已不存在或已不是子电路，换绑取消'));
+      return false;
+    }
     const cellsSnap = resolveDefCells(newName, scopeRef.current);
-    if (!cellsSnap?.cells?.length) { showToast(t('部件「{name}」没有可用定义，换绑取消', { name: newName })); return; }
+    if (!cellsSnap?.cells?.length) { showToast(t('部件「{name}」没有可用定义，换绑取消', { name: newName })); return false; }
     const linkSpecs: any[] = [];
     for (const link of paper.model.getConnectedLinks(old)) {
       const s = link.get('source'), t = link.get('target');
@@ -2988,6 +3102,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     scheduleDrcRef.current();
     commitRef.current();
     showToast(t('已换绑到「{name}」{extra}', { name: newName, extra: dropped ? t('，{count} 条连线因新定义没有对应端口被断开', { count: dropped }) : '' }));
+    return true;
   }, [showToast]);
 
   /** 在指定屏幕坐标处放置自定义门（右键菜单二级导航用）；placeCustomGate 走视口中心。
@@ -3272,7 +3387,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   // 这些 handler 每次渲染重建（闭包吃 running / activeFile 等），故用 ref 持有"本次渲染"
   // 的最新闭包；监听只注册一次（cleanup 移除），⛔ 重复注册、⛔ 捕获过期状态。
   // 观察三颗只消费 simObservation（同一颗 paper/circuit/波形桥），⛔ 另存输入或波形状态。
-  const canvasPushRef = useRef<(p: ParsedCanvasPush) => boolean | { ok: boolean; payload: Record<string, unknown> }>(() => false);
+  type CanvasPushResult = boolean | { ok: boolean; payload: Record<string, unknown> };
+  const canvasPushRef = useRef<(p: ParsedCanvasPush) => CanvasPushResult | Promise<CanvasPushResult>>(() => false);
   canvasPushRef.current = (p) => {
     switch (p.cmd) {
       case 'simToggle': handlePlayPause(); return true;
@@ -3308,7 +3424,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           return { ok: false, payload: { reason: 'sandbox-observation-failed', message: e instanceof Error ? e.message : String(e) } };
         }
       }
-      case 'exportSvg': handleExportSvg(); return true;
+      case 'exportSvg':
+        // UI-72：真正 await 落盘回执（保存成功才 ok；取消/失败带原因回 false）。
+        return handleExportSvg().then((ok) => (ok ? true : { ok: false, payload: { reason: 'export-not-saved', message: t('SVG 未写盘（用户取消或宿主写盘失败）') } }));
       case 'exportNetlist': handleExportNetlist(); return true;
       case 'exportJson':
         if (activeFile) { handleExportDjs(activeFile); return true; }
@@ -3324,14 +3442,22 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       // R502 A1：canvas 点名了另一类画布（compile）＝这发不归本画布——静默跳过（⛔ 执行也 ⛔ 回执，
       // 等的人只收对家那一发；点名 sandbox 的照常走下面的执行＋回执）。
       if (p.args.canvas === 'compile') return;
-      const result = canvasPushRef.current(p);
-      const ok = typeof result === 'boolean' ? result : result.ok;
-      const payload = typeof result === 'boolean'
-        ? (ok ? {} : { reason: 'unsupported on sandbox canvas' })
-        : result.payload;
-      if (p.id !== undefined) {
-        postCanvasAck(canvasPushReply(p, ok, payload, 'sandbox'));
-      }
+      void (async () => {
+        let result: CanvasPushResult;
+        try {
+          result = await canvasPushRef.current(p);
+        } catch (e) {
+          // 命令臂同步/异步抛错也必须回执，⛔ 让宿主等满超时还分不清“没执行/执行失败”。
+          result = { ok: false, payload: { reason: 'command-failed', message: e instanceof Error ? e.message : String(e) } };
+        }
+        const ok = typeof result === 'boolean' ? result : result.ok;
+        const payload = typeof result === 'boolean'
+          ? (ok ? {} : { reason: 'unsupported on sandbox canvas' })
+          : result.payload;
+        if (p.id !== undefined) {
+          postCanvasAck(canvasPushReply(p, ok, payload, 'sandbox'));
+        }
+      })();
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -3480,6 +3606,30 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     if (!list || !list.length) return;
     let imported = 0;
     let partsCarried = 0;
+    const partConflicts: string[] = [];
+    const normalizePartCells = (cells: any): { cells: any[] } =>
+      Array.isArray(cells) ? { cells } : (Array.isArray(cells?.cells) ? cells : { cells: [] });
+    /** UI-91：同名本地部件默认保留；内嵌快照挂回导入实例，不让导入静默覆盖或改绑。 */
+    const saveImportedPart = (name: string, cells: any, scopeDir: string, mainCells: any[]): boolean => {
+      const target = (scopeDir ? scopeDir + '/' : '') + name + '.djs';
+      if (sandboxStore.list().some((f) => f.name === target)) {
+        partConflicts.push(target);
+        const graph = normalizePartCells(cells);
+        const walk = (j: any, depth: number): void => {
+          if (!j || depth > 16) return;
+          for (const c of j?.cells || []) {
+            if (c?.type === 'Subcircuit' && String(c.celltype || '') === name && !c.subcircuitGraph) {
+              c.subcircuitGraph = { cells: graph.cells };
+            }
+            if (c?.subcircuitGraph) walk(c.subcircuitGraph, depth + 1);
+          }
+        };
+        walk({ cells: mainCells }, 0);
+        return false;
+      }
+      savePartFile(name, normalizePartCells(cells), scopeDir);
+      return true;
+    };
     for (const file of Array.from(list)) {
       try {
         const text = await file.text();
@@ -3493,7 +3643,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           for (const p of obj.customParts) {
             if (!p?.name) continue;
             const cells = p.cells || (p.graphJson ? tryParse(p.graphJson) : null);
-            if (cells) { savePartFile(String(p.name), cells, dir); partsCarried++; }
+            if (cells) { if (saveImportedPart(String(p.name), cells, dir, obj.cells)) partsCarried++; }
           }
           delete obj.customParts; // 仅作传输载体，落库不重复存储（绑定式存档）
         }
@@ -3501,10 +3651,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           for (const g of obj.customGates) {
             if (!g?.name) continue;
             if (g.circuitJson) {
-              try { savePartFile(String(g.name), circuitJsonToCells(JSON.parse(String(g.circuitJson))), dir); partsCarried++; } catch { /* ignore */ }
+              try { if (saveImportedPart(String(g.name), circuitJsonToCells(JSON.parse(String(g.circuitJson))), dir, obj.cells)) partsCarried++; } catch { /* ignore */ }
             } else if (g.graphJson) {
               const cj = tryParse(String(g.graphJson));
-              if (cj) { savePartFile(String(g.name), cj, dir); partsCarried++; }
+              if (cj) { if (saveImportedPart(String(g.name), cj, dir, obj.cells)) partsCarried++; }
             }
           }
           delete obj.customGates;
@@ -3522,7 +3672,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         // 内嵌快照里引用的定义先补齐（仅补缺失），再落库（save 走绑定剥离）
         ensureDefsFromCells(obj.cells, dir);
         const f = sandboxStore.create(name);
-        sandboxStore.save(f.id, stripBoundInlineJson(JSON.stringify(obj), dir));
+        sandboxStore.save(f.id, stripBoundInlineJson(JSON.stringify(obj), dir, { preserveDifferentInline: true }));
         imported++;
       } catch {
         showToast(t('导入失败：{name} 不是有效的电路文件', { name: file.name }));
@@ -3530,6 +3680,12 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     }
     if (partsCarried) { refreshGates(); showToast(t('已从文件导入 {count} 个部件定义', { count: partsCarried })); }
     if (imported) showToast(t('已导入 {count} 个电路文件', { count: imported }));
+    // 冲突提示最后发：showNotice 单条覆盖，放前面会被“已导入”顶掉。
+    if (partConflicts.length > 0) {
+      showToast(t('{count} 个同名部件已保留本地版本（导入文件的内嵌实现已随电路保留）：', { count: partConflicts.length })
+        + partConflicts.slice(0, 3).join(t('、')) + (partConflicts.length > 3 ? '…' : ''),
+      { severity: 'warn', timeoutMs: 5000 });
+    }
     syncAfterFsOp();
   };
 
@@ -3829,6 +3985,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {activeFile && (
           <SandboxToolbar
+            active={paneActive !== false}
             activeFile={activeFile}
             running={running}
             handlePlayPause={handlePlayPause}
@@ -4107,9 +4264,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             cur={rebindDlg.cur}
             parts={gatesRef.current.map((g) => ({ name: g.name, folder: g.folder || '' }))}
             onPick={(name) => {
-              rebindSubcircuitCell(rebindDlg.cellId, name);
-              setRebindDlg(null);
-              showToast(t('已把实例绑定到「{name}」', { name }));
+              // 68-1：只有真换绑成功才关窗；失败/实例已消失时保留对话框与失败脸（⛔ 无条件成功 toast）。
+              if (rebindSubcircuitCell(rebindDlg.cellId, name)) setRebindDlg(null);
             }}
             onClose={() => setRebindDlg(null)}
           />
@@ -4119,7 +4275,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         {ioOpen && (
           <div style={{ position: 'absolute', top: 48, right: 10, bottom: 10, zIndex: 26,
             display: 'flex', pointerEvents: 'auto' }}>
-            <IOPanel host={ioHost} open onClose={() => setIoOpen(false)} inputsTitle="Inputs" outputsTitle="Outputs" />
+            <IOPanel host={ioHost} open onClose={() => setIoOpen(false)} />
           </div>
         )}
         {/* R101：文件系统的两个弹窗（重命名 / 新建 / 删除确认）——与编译模式

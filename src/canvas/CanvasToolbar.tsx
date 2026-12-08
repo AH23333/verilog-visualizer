@@ -10,6 +10,8 @@ import { SIM_SPEED_MIN_MS, SIM_SPEED_MAX_MS, SIM_SPEED_STEP_MS, SIM_SPEED_FLIP_M
 import { Play, Pause, StepForward, AudioWaveform, SlidersHorizontal, Copy, Download, ChevronDown, RefreshCw } from 'lucide-react';
 
 interface Props {
+  /** UI-34：本格是否活动（壳内多格并存；非活动格 ⛔ 抢全窗口 F7）。undefined＝独立页/旧宿主，照旧生效。 */
+  active?: boolean;
   simPaused: boolean;
   speedMs: number;
   debugTick: number;
@@ -35,6 +37,7 @@ interface Props {
 }
 
 export default function CanvasToolbar({
+  active = true,
   simPaused, speedMs, debugTick, onTogglePause, onStepOnce, onSpeedChange,
   waveOpen, inputsOpen, onToggleWave, onToggleInputs,
   onCopyToSandbox, onExportSvg, onExportJson, onExportNetlist,
@@ -107,13 +110,17 @@ export default function CanvasToolbar({
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
       // R824：对话框/模态在上时 F7 归它——⛔ 在弹幕后偷偷推一拍仿真。
       if (el?.closest?.('[role="dialog"], [aria-modal="true"]')) return;
+      if (active === false) return;
       if (!simPaused) return;
+      // UI-34：本地监听独占这颗键（capture 阶段先于全局 canvas.simStep 键位），
+      // 否则全局命令会把同一拍再广播一次＝按一次走两拍。
+      e.stopImmediatePropagation();
       e.preventDefault();
       onStepOnce();
     };
-    window.addEventListener('keydown', onF7);
-    return () => window.removeEventListener('keydown', onF7);
-  }, [simPaused, onStepOnce]);
+    window.addEventListener('keydown', onF7, true);
+    return () => window.removeEventListener('keydown', onF7, true);
+  }, [active, simPaused, onStepOnce]);
 
   useEffect(() => {
     if (!exportOpen) { setExportPos(null); return; }

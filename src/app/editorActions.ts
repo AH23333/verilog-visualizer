@@ -123,6 +123,10 @@ export function stickyScrollState(): boolean {
 export function renderWhitespaceState(): boolean {
   return currentFocusOptions()?.renderWhitespace ?? readRenderWhitespacePref() ?? false;
 }
+/** 88-1：列选择模式读数（同 R666y 五颗形——活动格 resolved options → 档 → false）。 */
+export function columnSelectionState(): boolean {
+  return currentFocusOptions()?.columnSelection ?? readColumnSelectionPref() ?? false;
+}
 
 /** 自动换行开关（Alt+Z——按编辑器；没有活动源码格＝诚实拒⛔ 静默失败）。 */
 export function toggleWordWrap(): void {
@@ -186,11 +190,13 @@ export function writeColumnSelectionPref(on: boolean): void {
   writeBoolPref(COLUMN_SELECTION_KEY, on);
 }
 
-/** B71：列选择模式开关（全局视觉档——toggleMinimap 同形；缺省 false＝VS Code 同缺省）。 */
+/** B71：列选择模式开关（全局视觉档——toggleMinimap 同形；缺省 false＝VS Code 同缺省）。
+ *  88-1：读数与勾态同一颗主人＋写档后 notifyFocus（R666y 同族广播拍，⛔ 菜单停旧账）。 */
 export function toggleColumnSelection(): void {
-  const next = !(currentFocusOptions()?.columnSelection ?? readColumnSelectionPref() ?? false);
+  const next = !columnSelectionState();
   updateAllEditorOptions({ columnSelection: next });
   writeColumnSelectionPref(next);
+  notifyFocus();
 }
 
 /** B28：面包屑显隐开关（React 面视觉档——⛔ updateAllEditorOptions〔那不是 Monaco 选项〕；

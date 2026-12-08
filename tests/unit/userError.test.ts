@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { setLocaleForTest } from '../../src/i18n';
-import { userError, userErrorInline } from '../../src/app/userError';
+import { userError, userErrorInline, userErrorLine } from '../../src/app/userError';
 
 beforeEach(() => setLocaleForTest('zh-CN'));
 
@@ -61,11 +61,21 @@ describe('R1040：用户错误翻译层', () => {
     expect(e.action).toBeTruthy();
   });
 
-  it('userErrorInline：普通 Problems 句不套动作；带码句翻人话', () => {
+  it('解析 userErrorInline：普通 Problems 句不套动作；带码句翻人话', () => {
     expect(userErrorInline('模块端口位宽不匹配', 'problem')).toBe('模块端口位宽不匹配');
     const line = userErrorInline('[ENTRY_UNREADABLE] 入口文件读不到：adder.v（可能刚被改名或删掉；重新选一次源）', 'problem');
     expect(line).toContain('adder.v');
     expect(line).toContain('资源管理器');
     expect(line).not.toContain('[ENTRY');
+  });
+
+  it('93-1：中文「拒绝访问」与 eacces 在 inline 出口和错误卡同判据', () => {
+    for (const raw of ['拒绝访问：C:\\proj\\x.v', 'eacces: open failed', 'permission denied']) {
+      const card = userError(raw, 'problem');
+      const inline = userErrorInline(raw, 'problem');
+      expect(card.title, `错误卡认权限形：${raw}`).toBe('没有权限访问');
+      expect(inline, `inline 出口也要翻：${raw}`).toBe(userErrorLine(raw, 'problem'));
+      expect(inline, `inline 出口不该原样漏开发串：${raw}`).not.toBe(raw);
+    }
   });
 });

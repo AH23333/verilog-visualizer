@@ -45,6 +45,10 @@ vi.mock('../../src/app/agentContext', () => ({
 // node 环境没有 window：手装一颗（getAgentHost 问 acquireVsCodeApi 在不在）。
 class FakeWindow extends EventTarget {
   acquireVsCodeApi(): unknown { return {}; }
+  // approvalClient 的应答回执帽用 window.setTimeout/clearTimeout（浏览器里天然有）；
+  // node 手装窗要把这两颗补上，否则点在「仅这次」那一枪先在测试仪上炸。
+  setTimeout = setTimeout;
+  clearTimeout = clearTimeout;
   // R622 停闸（useAgentStop.track→supported）读 __TAURI__ 判壳内核可用——缺这颗＝整轮在
   // track 处静默收场（同 chatReviewFace 垫窗先例・R624 全量红实锤）。
   __TAURI__ = { core: { invoke: () => Promise.resolve(undefined) } };
@@ -180,6 +184,8 @@ describe('agentAdapterRun：F2/F4 工具卡配对（15 号档乙——file_edit 
     expect(waiting[0]?.isAwaitingApproval, '无关的已完成卡不能被全局误标').not.toBe(true);
     expect(waiting[1]).toMatchObject({ toolCallId: 'edit', isAwaitingApproval: true, approvalId: 'oc-approval-target', result: { stdout: 'approval requested' } });
     replyInlineApproval('oc-approval-target', 'once');
+    // 54-1：command resolve 只算「已写进 stdin」；收卡要等 sidecar 的 approval-settled。
+    pushAgentEvent({ sessionId: sid, type: 'approval-settled', approvalId: 'approval-target' } as unknown as AgentEvent);
     await Promise.resolve();
     await Promise.resolve();
     pushAgentEvent({ sessionId: sid, type: 'done', exitCode: 0 });

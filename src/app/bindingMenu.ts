@@ -87,8 +87,14 @@ export interface BindingActionDeps {
   onChanged: (dirs: string[]) => void;
 }
 
-/** 把一条绑定写进本文档目录表；清除＝直接改表（setDocBindings 的空值语义是「忽略」，见头注）。 */
-async function writeBinding(data: BindingData, name: string, value: string | null): Promise<void> {
+/** 把一条绑定写进本文档目录表；清除＝直接改表（setDocBindings 的空值语义是「忽略」，见头注）。
+ *  UI-132：清除**本文件前缀键**时绝不动全局裸键——那是其他文档仍在用的规则；
+ *  即使本文件曾有覆盖，删掉覆盖后也应回落到全局裸键。 */
+async function writeBinding(
+  data: BindingData,
+  name: string,
+  value: string | null,
+): Promise<void> {
   if (value !== null) {
     await (await getHost()).setDocBindings(data.docRel, { [name]: value });
     return;
@@ -100,7 +106,6 @@ async function writeBinding(data: BindingData, name: string, value: string | nul
   try { obj = JSON.parse(text.replace(/^\uFEFF/, '')) as Record<string, unknown>; } catch { throw new Error(t('绑定配置不是合法 JSON，先修好再改：{path}', { path: data.metaPath })); }
   const bindings = (obj.bindings && typeof obj.bindings === 'object' ? obj.bindings : {}) as Record<string, unknown>;
   delete bindings[`${data.docRel}::${name}`];
-  delete bindings[name];
   obj.bindings = bindings;
   await bridgeWriteTextFile(data.metaPath, `${JSON.stringify(obj, null, 2)}\n`, true);
 }
@@ -143,7 +148,7 @@ export async function openBindingPicker(docRel: string, deps: BindingActionDeps)
       placeHolder: current ? t('当前生效：{value}；Esc＝返回', { value: current }) : t('选部件文件；Esc＝返回'),
       items: [
         { id: 'back', label: t('← 返回实例清单') },
-        ...(row.recorded ? [{ id: 'clear', label: t('清除绑定（删掉记录「{value}」）', { value: row.recorded }) }] : []),
+        ...(row.recorded && row.recordedScope === 'local' ? [{ id: 'clear', label: t('清除绑定（删掉记录「{value}」）', { value: row.recorded }) }] : []),
         ...data.parts.map((p) => ({
           id: `part:${p}`, label: p,
           description: p === current ? t('当前生效') : undefined,
@@ -153,12 +158,20 @@ export async function openBindingPicker(docRel: string, deps: BindingActionDeps)
     if (!second || second.id === 'back') continue;
     if (second.id === 'clear') {
       await writeBinding(data, row.name, null);
-      row.recorded = null;
-      deps.note(t('已清除「{inst}」的绑定记录。', { inst: row.name }));
+      // UI-132：本地覆盖被删后，生效项回落到全局裸键（若还在）；绑定行必须当场
+      // 显示回落结果，⛔ 一律置“未绑定”骗用户全局规则也没了。
+      row.local = null;
+      row.recorded = row.global;
+      row.recordedScope = row.global ? 'global' : undefined;
+      deps.note(row.global
+        ? t('已清除「{inst}」在本文件的覆盖；回落到全局裸键 → {value}。', { inst: row.name, value: row.global })
+        : t('已清除「{inst}」的绑定记录。', { inst: row.name }));
     } else {
       const value = second.id.slice('part:'.length);
       await writeBinding(data, row.name, value);
+      row.local = value;
       row.recorded = value;
+      row.recordedScope = 'local';
       deps.note(t('已写入「{inst}」→ {file}（{table}）。', { inst: row.name, file: value, table: data.metaPath }));
     }
     deps.onChanged([data.dir]);

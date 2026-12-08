@@ -10,9 +10,9 @@
  * 子进程自己发了 done 就不再补终态（防双 done），逻辑照搬扩展壳的 `doneReceived` 守卫。
  */
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::collections::HashMap;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -52,13 +52,23 @@ static CURRENT: Mutex<Vec<(PathBuf, AgentConfig)>> = Mutex::new(Vec::new());
 static CONFIG_WRITE: Mutex<()> = Mutex::new(());
 
 fn window_picked_at(root: &std::path::Path) -> Option<AgentConfig> {
-    CURRENT.lock().unwrap_or_else(|p| p.into_inner())
-        .iter().rev().find(|(r, _)| r == root).map(|(_, c)| c.clone())
+    CURRENT
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .iter()
+        .rev()
+        .find(|(r, _)| r == root)
+        .map(|(_, c)| c.clone())
 }
 
 fn window_backend_at(root: &std::path::Path, backend: &str) -> Option<AgentConfig> {
-    CURRENT.lock().unwrap_or_else(|p| p.into_inner())
-        .iter().rev().find(|(r, c)| r == root && c.backend.id() == backend).map(|(_, c)| c.clone())
+    CURRENT
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .iter()
+        .rev()
+        .find(|(r, c)| r == root && c.backend.id() == backend)
+        .map(|(_, c)| c.clone())
 }
 
 fn config_from_stored(saved: crate::agent_config::StoredSelection) -> Result<AgentConfig, String> {
@@ -80,7 +90,9 @@ fn stored_selection(root: &std::path::Path, backend: &str) -> Result<Option<Agen
 }
 
 fn picked_at(root: &std::path::Path) -> Option<AgentConfig> {
-    if let Some(current) = window_picked_at(root) { return Some(current); }
+    if let Some(current) = window_picked_at(root) {
+        return Some(current);
+    }
     match crate::agent_config::active(root) {
         Ok(saved) => saved.and_then(|saved| config_from_stored(saved).ok()),
         Err(error) => {
@@ -122,28 +134,45 @@ pub(crate) fn explicit_full_access(root: &std::path::Path) -> bool {
 /// 纯函数＝可单测；sessionId 回填照旧归 emit 处（翻译件不碰会话键）。
 pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
     let t = line.trim();
-    if t.is_empty() { return Vec::new(); }
+    if t.is_empty() {
+        return Vec::new();
+    }
     let v: Value = match serde_json::from_str(t) {
         Ok(v) => v,
-        Err(_) => return vec![json!({ "type": "text", "text": line })],   // ③ aider 文本流原样
+        Err(_) => return vec![json!({ "type": "text", "text": line })], // ③ aider 文本流原样
     };
     match v.get("type").and_then(|x| x.as_str()) {
         // ① assistant：content 逐块翻译
         Some("assistant") => {
             let mut out: Vec<Value> = Vec::new();
             // R7：Task 子代理归属——父轮 tool_use 的 id 随行（不译＝子代理输出无主）。
-            let parent = v.get("parent_tool_use_id").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(String::from);
-            let blocks = v.get("message").and_then(|m| m.get("content")).and_then(|c| c.as_array()).cloned().unwrap_or_default();
+            let parent = v
+                .get("parent_tool_use_id")
+                .and_then(|x| x.as_str())
+                .filter(|s| !s.is_empty())
+                .map(String::from);
+            let blocks = v
+                .get("message")
+                .and_then(|m| m.get("content"))
+                .and_then(|c| c.as_array())
+                .cloned()
+                .unwrap_or_default();
             for b in blocks {
                 match b.get("type").and_then(|x| x.as_str()) {
                     Some("text") => {
                         if let Some(txt) = b.get("text").and_then(|x| x.as_str()) {
-                            if !txt.is_empty() { out.push(json!({ "type": "text", "text": txt })); }
+                            if !txt.is_empty() {
+                                out.push(json!({ "type": "text", "text": txt }));
+                            }
                         }
                     }
                     Some("thinking") => {
                         // R7 保真角：思维链有脸（💭 前缀＝可辨认的随行叙事，⛔ 与正文混淆）。
-                        if let Some(txt) = b.get("thinking").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
+                        if let Some(txt) = b
+                            .get("thinking")
+                            .and_then(|x| x.as_str())
+                            .filter(|s| !s.is_empty())
+                        {
                             out.push(json!({ "type": "text", "text": format!("💭 {txt}") }));
                         }
                     }
@@ -151,27 +180,38 @@ pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
                         let name = b.get("name").and_then(|x| x.as_str()).unwrap_or("tool");
                         let input = b.get("input").cloned().unwrap_or(json!({}));
                         // input 摘要：Bash＝command／Edit·Write＝file_path／其余＝JSON 截 160
-                        let summary = input.get("command").and_then(|x| x.as_str())
+                        let summary = input
+                            .get("command")
+                            .and_then(|x| x.as_str())
                             .or_else(|| input.get("file_path").and_then(|x| x.as_str()))
                             .map(String::from)
                             .unwrap_or_else(|| {
                                 let s = serde_json::to_string(&input).unwrap_or_default();
-                                if s.chars().count() > 160 { s.chars().take(160).collect::<String>() + "…" } else { s }
+                                if s.chars().count() > 160 {
+                                    s.chars().take(160).collect::<String>() + "…"
+                                } else {
+                                    s
+                                }
                             });
                         // A1（zcode-found 14 号档·P1·claude 臂工具结果渲染·半 1）：tool_use 块的
                         // `id` 随行译成 toolCallId（纯加法键）——user 帧 tool_result 按它配对回填
                         // （半 2），前端在途卡⇒结果卡原位流转（配对真源＝R509 toolCallId 单一真源）。
-                        let mut ev = json!({ "type": "tool_use", "tool": name, "command": summary });
-                        if let Some(id) = b.get("id") { ev["toolCallId"] = id.clone(); }
+                        let mut ev =
+                            json!({ "type": "tool_use", "tool": name, "command": summary });
+                        if let Some(id) = b.get("id") {
+                            ev["toolCallId"] = id.clone();
+                        }
                         out.push(ev);
                     }
-                    _ => {}   // redacted_thinking 等块型：吃掉（无可读正文——⛔ 编内容）
+                    _ => {} // redacted_thinking 等块型：吃掉（无可读正文——⛔ 编内容）
                 }
             }
             // R7：归属键补在每颗译出事件上（缺席＝键缺席，纯加法）。
             if let Some(p) = parent {
                 for e in out.iter_mut() {
-                    if let Some(obj) = e.as_object_mut() { obj.insert("parentToolUseId".to_string(), json!(p)); }
+                    if let Some(obj) = e.as_object_mut() {
+                        obj.insert("parentToolUseId".to_string(), json!(p));
+                    }
                 }
             }
             out
@@ -183,12 +223,24 @@ pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
             // R1（15 号档乙）：失败脸——subtype（success/error_max_turns/error_during_execution）原样带；
             // 错误轮的文案（result 字段＝额度尽/断网那句原话）进 message，前端 done 按它渲染 ⚠
             // （零文案 done＝失败装正常结束的那族）。成功轮文案⛔ 再带一遍（assistant text 块已流过＝双渲染）。
-            if let Some(st) = v.get("subtype").and_then(|x| x.as_str()) { e["subtype"] = json!(st); }
-            if is_error {
-                if let Some(r) = v.get("result").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) { e["message"] = json!(r); }
+            if let Some(st) = v.get("subtype").and_then(|x| x.as_str()) {
+                e["subtype"] = json!(st);
             }
-            if let Some(u) = v.get("usage") { e["usage"] = u.clone(); }
-            if let Some(c) = v.get("total_cost_usd") { e["costUsd"] = c.clone(); }
+            if is_error {
+                if let Some(r) = v
+                    .get("result")
+                    .and_then(|x| x.as_str())
+                    .filter(|s| !s.is_empty())
+                {
+                    e["message"] = json!(r);
+                }
+            }
+            if let Some(u) = v.get("usage") {
+                e["usage"] = u.clone();
+            }
+            if let Some(c) = v.get("total_cost_usd") {
+                e["costUsd"] = c.clone();
+            }
             vec![e]
         }
         // claude 内部帧：system 分 subtype（R7——init＝自举吃；轮中事件 ⋯ 点名）；user＝tool_result 载体吃
@@ -207,21 +259,39 @@ pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
         // 兜底——两路不冲突（shell 卡是工具面、done 是轮面）。非 tool_result 的 user 块照旧吃。
         Some("user") => {
             let mut out: Vec<Value> = Vec::new();
-            let blocks = v.get("message").and_then(|m| m.get("content")).and_then(|c| c.as_array()).cloned().unwrap_or_default();
+            let blocks = v
+                .get("message")
+                .and_then(|m| m.get("content"))
+                .and_then(|c| c.as_array())
+                .cloned()
+                .unwrap_or_default();
             for b in blocks {
-                if b.get("type").and_then(|x| x.as_str()) != Some("tool_result") { continue; }
-                let tid = b.get("tool_use_id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                if b.get("type").and_then(|x| x.as_str()) != Some("tool_result") {
+                    continue;
+                }
+                let tid = b
+                    .get("tool_use_id")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
                 let is_error = b.get("is_error").and_then(|x| x.as_bool()).unwrap_or(false);
                 // content 两形：字符串直取；块数组＝串接 text 块（image 等块型占位点名——⛔ 编内容）。
                 let text = match b.get("content") {
                     Some(Value::String(s)) => s.clone(),
-                    Some(Value::Array(arr)) => arr.iter().filter_map(|c| {
-                        if c.get("type").and_then(|x| x.as_str()) == Some("text") {
-                            c.get("text").and_then(|x| x.as_str()).map(String::from)
-                        } else {
-                            Some(format!("〔{} 块〕", c.get("type").and_then(|x| x.as_str()).unwrap_or("unknown")))
-                        }
-                    }).collect::<Vec<String>>().join("\n"),
+                    Some(Value::Array(arr)) => arr
+                        .iter()
+                        .filter_map(|c| {
+                            if c.get("type").and_then(|x| x.as_str()) == Some("text") {
+                                c.get("text").and_then(|x| x.as_str()).map(String::from)
+                            } else {
+                                Some(format!(
+                                    "〔{} 块〕",
+                                    c.get("type").and_then(|x| x.as_str()).unwrap_or("unknown")
+                                ))
+                            }
+                        })
+                        .collect::<Vec<String>>()
+                        .join("\n"),
                     _ => String::new(),
                 };
                 out.push(json!({
@@ -306,7 +376,10 @@ pub(crate) enum ReadLineOutcome {
 ///   那是管道真断了，break 归 close 兜底取真 status 报，不再静默折成功）。
 /// - 旧形（R4 病理）无帧帽、BOM 行解析失败折 text 上屏冒充回答。现行首 U+FEFF 剥、
 ///   \r\n 都剥（`lines()` 的旧服务没了，自己补齐）。
-pub(crate) fn read_ndjson_line<R: BufRead>(r: &mut R, cap: usize) -> std::io::Result<ReadLineOutcome> {
+pub(crate) fn read_ndjson_line<R: BufRead>(
+    r: &mut R,
+    cap: usize,
+) -> std::io::Result<ReadLineOutcome> {
     let mut out: Vec<u8> = Vec::new();
     let mut dropped: usize = 0;
     let mut over_mode = false;
@@ -373,7 +446,11 @@ fn finish_line(mut bytes: Vec<u8>) -> String {
 /// 此前**零帽**：一发长文起手 spawn 失败、失败文案还一律指路 PATH（误归因，
 /// `spawn_failure_hint` 同批改口）。帽按**字**（≈UTF-16 单元）计，只咬 prompt 那颗参数。
 pub(crate) fn prompt_arg_cap() -> usize {
-    if cfg!(windows) { 30_000 } else { 1_000_000 }
+    if cfg!(windows) {
+        30_000
+    } else {
+        1_000_000
+    }
 }
 
 /// R6：截断（`chars().take()` 天然字符边界安全——CJK 三字节码点）＋「截了没有」那颗
@@ -408,7 +485,14 @@ pub(crate) fn spawn_failure_hint(e: &std::io::Error) -> String {
 pub(crate) fn fence_for(text: &str) -> String {
     let (mut longest, mut run) = (0usize, 0usize);
     for c in text.chars() {
-        if c == '`' { run += 1; if run > longest { longest = run; } } else { run = 0; }
+        if c == '`' {
+            run += 1;
+            if run > longest {
+                longest = run;
+            }
+        } else {
+            run = 0;
+        }
     }
     let n = if longest + 1 < 3 { 3 } else { longest + 1 };
     "`".repeat(n)
@@ -419,29 +503,60 @@ const CONTEXT_REF_CAP: usize = 20;
 fn normalize_context_refs(ctx: &Value) -> Vec<(String, &'static str)> {
     let mut refs = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    let Some(items) = ctx.get("refs").and_then(Value::as_array) else { return refs; };
+    let Some(items) = ctx.get("refs").and_then(Value::as_array) else {
+        return refs;
+    };
     for item in items {
-        let Some(path) = item.get("path").and_then(Value::as_str) else { continue; };
-        let Some(kind) = item.get("kind").and_then(Value::as_str) else { continue; };
-        if kind != "file" && kind != "dir" { continue; }
+        let Some(path) = item.get("path").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(kind) = item.get("kind").and_then(Value::as_str) else {
+            continue;
+        };
+        if kind != "file" && kind != "dir" {
+            continue;
+        }
         let path = path.trim().replace('\\', "/");
-        if path.is_empty() || path.starts_with('/') || path.as_bytes().get(1) == Some(&b':')
-            || path.chars().any(|c| c.is_control() || c == '\u{2028}' || c == '\u{2029}') { continue; }
-        let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty() && *s != ".").collect();
-        if segments.is_empty() || segments.iter().any(|s| *s == "..") { continue; }
-        if segments.iter().any(|s| s.eq_ignore_ascii_case(".git") || s.eq_ignore_ascii_case(".vv")) { continue; }
+        if path.is_empty()
+            || path.starts_with('/')
+            || path.as_bytes().get(1) == Some(&b':')
+            || path
+                .chars()
+                .any(|c| c.is_control() || c == '\u{2028}' || c == '\u{2029}')
+        {
+            continue;
+        }
+        let segments: Vec<&str> = path
+            .split('/')
+            .filter(|s| !s.is_empty() && *s != ".")
+            .collect();
+        if segments.is_empty() || segments.iter().any(|s| *s == "..") {
+            continue;
+        }
+        if segments
+            .iter()
+            .any(|s| s.eq_ignore_ascii_case(".git") || s.eq_ignore_ascii_case(".vv"))
+        {
+            continue;
+        }
         let path = segments.join("/");
-        if path.starts_with('/') || crate::protocol::is_credential_path(&path) { continue; }
+        if path.starts_with('/') || crate::protocol::is_credential_path(&path) {
+            continue;
+        }
         if seen.insert((kind.to_string(), path.clone())) {
             refs.push((path, if kind == "file" { "文件" } else { "目录" }));
-            if refs.len() >= CONTEXT_REF_CAP { break; }
+            if refs.len() >= CONTEXT_REF_CAP {
+                break;
+            }
         }
     }
     refs
 }
 
 pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
-    if !ctx.is_object() { return None; }
+    if !ctx.is_object() {
+        return None;
+    }
     let mut lines: Vec<String> = Vec::new();
     let mut summary: Vec<String> = Vec::new();
 
@@ -462,7 +577,11 @@ pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
                     let fence = fence_for(text);
                     lines.push(fence.clone());
                     lines.push(text.to_string());
-                    if sel.get("truncated").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    if sel
+                        .get("truncated")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false)
+                    {
                         lines.push("…（选中正文截断：超 2000 字帽）".to_string());
                     }
                     lines.push(fence);
@@ -474,41 +593,84 @@ pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
 
     let refs = normalize_context_refs(ctx);
     if !refs.is_empty() {
-        lines.push(format!("用户指定上下文：{}", refs.iter().map(|(path, kind)| format!("{kind} {path}")).collect::<Vec<_>>().join(" / ")));
+        lines.push(format!(
+            "用户指定上下文：{}",
+            refs.iter()
+                .map(|(path, kind)| format!("{kind} {path}"))
+                .collect::<Vec<_>>()
+                .join(" / ")
+        ));
         summary.push(format!("用户指定 {} 项", refs.len()));
     }
 
     let tree = ctx.get("tree").filter(|t| t.is_object());
     if let Some(tree) = tree {
-        let files: Vec<String> = tree.get("files").and_then(|v| v.as_array()).cloned().unwrap_or_default()
-            .iter().filter_map(|f| f.as_str().filter(|s| !s.is_empty()).map(String::from)).collect();
+        let files: Vec<String> = tree
+            .get("files")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|f| f.as_str().filter(|s| !s.is_empty()).map(String::from))
+            .collect();
         if !files.is_empty() {
-            let why_map = |k: &str| match k { "dirs" => "目录走超帽", "files" => "文件超 200 颗帽", "depth" => "有深过 9 层的目录没进", _ => "帽咬" };
-            let note = if tree.get("truncated").and_then(|v| v.as_bool()).unwrap_or(false) {
-                format!("（截断——{}，只列前 {} 颗）", why_map(tree.get("truncatedBy").and_then(|v| v.as_str()).unwrap_or("")), files.len())
-            } else { String::new() };
+            let why_map = |k: &str| match k {
+                "dirs" => "目录走超帽",
+                "files" => "文件超 200 颗帽",
+                "depth" => "有深过 9 层的目录没进",
+                _ => "帽咬",
+            };
+            let note = if tree
+                .get("truncated")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
+            {
+                format!(
+                    "（截断——{}，只列前 {} 颗）",
+                    why_map(
+                        tree.get("truncatedBy")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                    ),
+                    files.len()
+                )
+            } else {
+                String::new()
+            };
             lines.push(format!("工程文件 {} 颗{}：", files.len(), note));
             lines.extend(files.iter().cloned());
             summary.push(format!("工程树 {} 个文件", files.len()));
         }
     }
 
-    let rc = ctx.get("recentChanges").and_then(|v| v.as_str()).map(|s| s.trim().to_string()).unwrap_or_default();
+    let rc = ctx
+        .get("recentChanges")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
     if !rc.is_empty() {
         lines.push("最近改动（上一轮到这轮之间的净账）：".to_string());
         lines.push(rc.clone());
         summary.push(format!("最近改动 {} 处", rc.split('\n').count()));
     }
 
-    if lines.is_empty() { return None; }
+    if lines.is_empty() {
+        return None;
+    }
     let mut block = format!("[工作现场·随行]\n{}", lines.join("\n"));
     if block.len() > CONTEXT_BLOCK_CAP {
         // R458 / zcode-found 02-N2：`&block[..CAP]` 按字节切片，纯中文正文下约 2/3 概率
         // 落在多字节码点中间 ⇒ panic（agentRun 每枪回 HOST_PANIC，agent 起不来）。
         // 回退到最近的合法字符边界；同文件翻译层早就用 `chars().take(160)` 的字符安全写法。
         let mut end = CONTEXT_BLOCK_CAP;
-        while !block.is_char_boundary(end) { end -= 1; }
-        block = format!("{}\n…（现场块截断：超 {} 字帽）", &block[..end], CONTEXT_BLOCK_CAP);
+        while !block.is_char_boundary(end) {
+            end -= 1;
+        }
+        block = format!(
+            "{}\n…（现场块截断：超 {} 字帽）",
+            &block[..end],
+            CONTEXT_BLOCK_CAP
+        );
     }
     Some((block, summary.join("・")))
 }
@@ -517,7 +679,11 @@ pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
 /// 其余帧型⇒None（⛔ 从 assistant 帧编一颗）。
 pub(crate) fn session_id_of_frame(v: &Value) -> Option<String> {
     match v.get("type").and_then(|x| x.as_str()) {
-        Some("system") | Some("result") => v.get("session_id").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(String::from),
+        Some("system") | Some("result") => v
+            .get("session_id")
+            .and_then(|x| x.as_str())
+            .filter(|s| !s.is_empty())
+            .map(String::from),
         _ => None,
     }
 }
@@ -537,13 +703,27 @@ static LAST_CLAUDE_SESSION: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new(
 
 /// R5：resume 资格判（纯判据——共享状态留给运行期，束8 口径）——这颗根自己的链才续；
 /// 没开过链的根＝首轮（⛔ 带 --resume）；空 sid 同 None（`resume_args` 那道闸同款）。
-pub(crate) fn claude_resume_sid(slots: &[(PathBuf, String)], cwd: &std::path::Path) -> Option<String> {
-    slots.iter().find(|(r, _)| r == cwd).map(|(_, s)| s.clone()).filter(|s| !s.is_empty())
+pub(crate) fn claude_resume_sid(
+    slots: &[(PathBuf, String)],
+    cwd: &std::path::Path,
+) -> Option<String> {
+    slots
+        .iter()
+        .find(|(r, _)| r == cwd)
+        .map(|(_, s)| s.clone())
+        .filter(|s| !s.is_empty())
 }
 
 /// `--permission-mode` 认得的档位（R344 起扩展侧同名名单随其 agent 运行时摘除，这颗＝唯一主人；
 /// 2026-10-22 现读官方 docs/en/permission-modes）。
-pub const PERMISSION_MODES: [&str; 6] = ["default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions"];
+pub const PERMISSION_MODES: [&str; 6] = [
+    "default",
+    "acceptEdits",
+    "plan",
+    "auto",
+    "dontAsk",
+    "bypassPermissions",
+];
 
 /// 有闸姿态摘掉的原生工具面（同上，与 TS 那颗 `NATIVE_WRITE_TOOLS` 逐颗相等）。
 /// R23 定谳（15 号档乙·官方文档 2026-11-19 现读 docs/en/cli-reference）：`--disallowedTools`
@@ -554,7 +734,9 @@ pub const NATIVE_WRITE_TOOLS: [&str; 5] = ["Edit", "MultiEdit", "Write", "Notebo
 
 /// R23：`--disallowedTools` 装配（有闸才带）——五颗工具名各自独立 argv 元素（变参语义，见上注）。
 pub(crate) fn disallowed_tools_args(gated: bool) -> Vec<String> {
-    if !gated { return Vec::new(); }
+    if !gated {
+        return Vec::new();
+    }
     let mut a = vec!["--disallowedTools".to_string()];
     a.extend(NATIVE_WRITE_TOOLS.iter().map(|s| s.to_string()));
     a
@@ -574,24 +756,55 @@ pub struct Posture {
 /// 原生写面仍整体禁用，桥侧编辑与覆写都继续审批。现有桥豁免只收布尔完全访问且窄名单含覆写，
 /// 在 agent.rs 内无法安全再按「编辑而非覆盖」分流，故 runtime 明确说明而不放宽 `gated`。
 pub fn agent_posture(backend: &AgentBackend, cfg: &AgentConfig) -> Posture {
-    let requested = cfg.permission_mode.clone().unwrap_or_else(|| "default".to_string());
+    let requested = cfg
+        .permission_mode
+        .clone()
+        .unwrap_or_else(|| "default".to_string());
     let known = PERMISSION_MODES.contains(&requested.as_str());
-    let mode = if known { requested.clone() } else { "default".to_string() };
+    let mode = if known {
+        requested.clone()
+    } else {
+        "default".to_string()
+    };
     match backend {
         AgentBackend::Claude => {
-            let gated = mode != "bypassPermissions";   // 先算再交出 `mode`（结构体字段初始化里移动后再比＝E0382）
-            Posture { mode, requested, unknown: !known, gated }
+            let gated = mode != "bypassPermissions"; // 先算再交出 `mode`（结构体字段初始化里移动后再比＝E0382）
+            Posture {
+                mode,
+                requested,
+                unknown: !known,
+                gated,
+            }
         }
         // aider 的 `--yes-always` 就是"改动全部自动同意"，且它⛔ 接我们的桥
-        AgentBackend::Aider => Posture { mode: "--yes-always".to_string(), requested, unknown: !known, gated: false },
-        AgentBackend::Mock => Posture { mode: "n/a".to_string(), requested, unknown: false, gated: true },
-// opencode 只认 default／bypassPermissions；完全访问仍保留 external_directory/doom_loop、
+        AgentBackend::Aider => Posture {
+            mode: "--yes-always".to_string(),
+            requested,
+            unknown: !known,
+            gated: false,
+        },
+        AgentBackend::Mock => Posture {
+            mode: "n/a".to_string(),
+            requested,
+            unknown: false,
+            gated: true,
+        },
+        // opencode 只认 default／bypassPermissions；完全访问仍保留 external_directory/doom_loop、
         // 独立 shell 与 MCP 破坏性工具闸，所以 gated 永远为 true（⛔ 把它说成无闸）。
         AgentBackend::Opencode => {
             let full_access = known && requested == "bypassPermissions";
-            let supported = known && (requested == "default" || full_access); Posture { mode: if full_access {
+            let supported = known && (requested == "default" || full_access);
+            Posture {
+                mode: if full_access {
                     "bypassPermissions".to_string()
-                } else { "opencode-managed".to_string()}, requested, unknown: !supported, gated: true }}
+                } else {
+                    "opencode-managed".to_string()
+                },
+                requested,
+                unknown: !supported,
+                gated: true,
+            }
+        }
     }
 }
 
@@ -651,7 +864,10 @@ pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
     let model = inherit("model", |c| c.model.clone());
     let base_url = inherit("baseUrl", |c| c.base_url.clone());
     if cfg.get("baseUrl").is_some()
-        && !same_base_url(prev.as_ref().and_then(|c| c.base_url.as_deref()), base_url.as_deref())
+        && !same_base_url(
+            prev.as_ref().and_then(|c| c.base_url.as_deref()),
+            base_url.as_deref(),
+        )
         && cfg.get("apiKey").is_none()
     {
         return Err(crate::protocol::errf(
@@ -670,12 +886,24 @@ pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
     crate::agent_config::save(
         root,
         backend.id(),
-        crate::agent_config::StoredBackend { model: model.clone(), base_url: base_url.clone() },
+        crate::agent_config::StoredBackend {
+            model: model.clone(),
+            base_url: base_url.clone(),
+        },
         key_change,
     )?;
     let mut slots = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
     slots.retain(|(r, c)| !(r == root && c.backend.id() == backend.id()));
-    slots.push((root.to_path_buf(), AgentConfig { backend, model, api_key, base_url, permission_mode }));
+    slots.push((
+        root.to_path_buf(),
+        AgentConfig {
+            backend,
+            model,
+            api_key,
+            base_url,
+            permission_mode,
+        },
+    ));
     Ok(())
 }
 
@@ -705,7 +933,10 @@ impl AgentBackend {
 
     /// `from_id` 的纯函数那半：资格表由调用方交进来——⛔ 让"名册真的是闸门"这一句只能靠改盘来证。
     pub fn from_id_in(id: &str, rows: &[Value]) -> Option<AgentBackend> {
-        if !rows.iter().any(|r| r.get("id").and_then(|v| v.as_str()) == Some(id)) {
+        if !rows
+            .iter()
+            .any(|r| r.get("id").and_then(|v| v.as_str()) == Some(id))
+        {
             return None;
         }
         match id {
@@ -722,7 +953,11 @@ impl AgentBackend {
 /// 走的是那颗**已在场**的折叠出口（`protocol::get_config`＝#147 那套容忍式读法＋`shared/hostConfig.ts` 的镜像）——
 /// ⛔ 为这颗键另写一份 JSON 读法：那正是"两壳两套真值"的老家（#116 那一族）。
 pub fn backend_from_project(root: &std::path::Path) -> Option<AgentBackend> {
-    let id = crate::protocol::get_config(root).get("agent")?.get("backend")?.as_str()?.to_string();
+    let id = crate::protocol::get_config(root)
+        .get("agent")?
+        .get("backend")?
+        .as_str()?
+        .to_string();
     AgentBackend::from_id(&id)
 }
 
@@ -753,7 +988,10 @@ pub fn effective_with(picked: Option<AgentConfig>, root: &std::path::Path) -> Ag
 /// 拼错档位时补的那句原文），⛔ 在这里第二算判断——姿态一律由 `agent_posture` 算，这颗只交事实；
 /// ⛔ 把 prompt／args 带进来（账本⛔ 记原值）。
 fn posture_note(backend_id: &str, p: &Posture, native_tools: bool) -> String {
-    let mut s = format!("backend={} mode={} gated={} nativeTools={}", backend_id, p.mode, p.gated, native_tools);
+    let mut s = format!(
+        "backend={} mode={} gated={} nativeTools={}",
+        backend_id, p.mode, p.gated, native_tools
+    );
     if p.unknown {
         s.push_str(&format!(" permissionMode 不认识({})", p.requested));
     }
@@ -783,20 +1021,35 @@ pub fn availability_rows_with(
     is_windows: bool,
 ) -> Vec<Value> {
     let sep = if is_windows { ';' } else { ':' };
-    let dirs: Vec<String> = path_value.unwrap_or_default().split(sep).filter(|s| !s.is_empty()).map(|s| s.to_string()).collect();
-    let suffixes: Vec<&str> = if is_windows { WINDOWS_EXE_SUFFIXES.to_vec() } else { vec![""] };
+    let dirs: Vec<String> = path_value
+        .unwrap_or_default()
+        .split(sep)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .collect();
+    let suffixes: Vec<&str> = if is_windows {
+        WINDOWS_EXE_SUFFIXES.to_vec()
+    } else {
+        vec![""]
+    };
     backends_table()
         .iter()
         .map(|r| {
             let bin = r.get("bin").and_then(|v| v.as_str()).unwrap_or("");
             let env_key = r.get("envKey").and_then(|v| v.as_str()).unwrap_or("");
-            let override_path = env(env_key).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+            let override_path = env(env_key)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
             let found = if r.get("always").and_then(|v| v.as_bool()).unwrap_or(false) {
                 true
             } else if let Some(p) = &override_path {
                 exists(p) // env 指哪儿看哪儿：那颗是决定性的，⛔ 再"PATH 里恰好也有"就当选中
             } else {
-                dirs.iter().any(|d| suffixes.iter().any(|sfx| exists(&format!("{}/{}{}", d, bin, sfx))))
+                dirs.iter().any(|d| {
+                    suffixes
+                        .iter()
+                        .any(|sfx| exists(&format!("{}/{}{}", d, bin, sfx)))
+                })
             };
             json!({
                 "id": r.get("id").cloned().unwrap_or(Value::Null),
@@ -821,7 +1074,10 @@ pub fn readout_of(cfg: Option<&AgentConfig>) -> Value {
         Some(c) => (
             c.backend.id(),
             c.model.clone(),
-            c.api_key.as_ref().map(|k| !k.trim().is_empty()).unwrap_or(false),
+            c.api_key
+                .as_ref()
+                .map(|k| !k.trim().is_empty())
+                .unwrap_or(false),
             // URL 不是秘密（端点地址本就可示人）——回显给面板做草稿底；key ⛔ 回显只报在场。
             c.base_url.clone(),
             // 权限档名可回显；有效档位/未知值回落仍由 agent_posture 独家决定，这里不另造映射。
@@ -930,7 +1186,11 @@ fn mcp_server_path_in(
 /// 先起的那轮 claude 拿着别人的桥配置）且**永不删**（TEMP 积尸，档里还写着管名）。
 /// 现在每轮写自己的档，子进程退出后由 run 线程收走（remove_file——spawn 失败也收）。
 fn claude_mcp_config_path() -> PathBuf {
-    std::env::temp_dir().join(format!("vv-claude-mcp-{}-{}.json", std::process::id(), crate::audit::trace_id()))
+    std::env::temp_dir().join(format!(
+        "vv-claude-mcp-{}-{}.json",
+        std::process::id(),
+        crate::audit::trace_id()
+    ))
 }
 
 /// Claude MCP 的三态装配：`Some`＝桥配置就位；`None`＝仅调用方显式禁用；`Err`＝其余失败。
@@ -947,7 +1207,9 @@ fn claude_mcp_args_with(
     if disabled {
         return Ok(None);
     }
-    let server = server.ok_or_else(|| "桌面桥未挂载：mcp-server.cjs 不在场（打包资源或开发目录均未找到）".to_string())?;
+    let server = server.ok_or_else(|| {
+        "桌面桥未挂载：mcp-server.cjs 不在场（打包资源或开发目录均未找到）".to_string()
+    })?;
     // RT-27①：in-app agent 走**本进程实例管**（同工程双窗＝两进程，根管只一根先起先得——
     // ⛔ 让 agent 按根推导管名＝审批卡弹到别人窗）。mcp-server.cjs 吃 `--pipe` 显式覆盖。
     // 本机信任域①：管名带每进程 nonce（外部推不出来）——nonce 缺席＝桥没起，禁止无桥裸跑。
@@ -966,24 +1228,37 @@ fn claude_mcp_args_with(
         return Err(format!("桥配置写不进临时档（{}）：{error}", file.display()));
     }
     Ok(Some((
-        vec!["--mcp-config".to_string(), file.to_string_lossy().to_string(), "--strict-mcp-config".to_string()],
+        vec![
+            "--mcp-config".to_string(),
+            file.to_string_lossy().to_string(),
+            "--strict-mcp-config".to_string(),
+        ],
         file,
     )))
 }
 
 /// 返回 `Some((args, 配置档))`＝桥配置就位；`Ok(None)`＝仅显式 `VV_DISABLE_MCP` 对比模式；
 /// `Err(reason)`＝缺桥、缺 nonce 或写配置失败，调用方必须在 spawn 前上屏并结束本轮。
-fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> Result<Option<(Vec<String>, PathBuf)>, String> {
+fn claude_mcp_args(
+    app: &AppHandle,
+    cwd: &PathBuf,
+) -> Result<Option<(Vec<String>, PathBuf)>, String> {
     let disabled = std::env::var("VV_DISABLE_MCP").is_ok();
     if disabled {
         return Ok(None);
     }
     let server = mcp_server_path(app);
     // RT-27①：in-app agent 走**本进程实例管**。nonce 缺席不能静默降级成无桥裸跑。
-    let inst_pipe = crate::mcpserver::pipe_name_for_instance(&cwd.to_string_lossy(), std::process::id());
-    claude_mcp_args_with(disabled, server, inst_pipe, cwd, claude_mcp_config_path(), |file, payload| {
-        std::fs::write(file, payload)
-    })
+    let inst_pipe =
+        crate::mcpserver::pipe_name_for_instance(&cwd.to_string_lossy(), std::process::id());
+    claude_mcp_args_with(
+        disabled,
+        server,
+        inst_pipe,
+        cwd,
+        claude_mcp_config_path(),
+        |file, payload| std::fs::write(file, payload),
+    )
 }
 
 fn claude_mcp_failure_event(run_id: &str, reason: &str) -> Value {
@@ -1024,16 +1299,27 @@ struct ActiveRun {
 impl ActiveRun {
     fn attach(&self, child: Child, #[cfg(windows)] job: Option<Arc<crate::process::JobGuard>>) {
         #[cfg(windows)]
-        self.job.lock().unwrap_or_else(|p| p.into_inner()).clone_from(&job);
-        self.child.lock().unwrap_or_else(|p| p.into_inner()).replace(child);
+        self.job
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone_from(&job);
+        self.child
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .replace(child);
     }
 
     fn wait(&self) -> Option<std::process::ExitStatus> {
         loop {
             let mut slot = self.child.lock().unwrap_or_else(|p| p.into_inner());
-            let Some(child) = slot.as_mut() else { return None };
+            let Some(child) = slot.as_mut() else {
+                return None;
+            };
             match child.try_wait() {
-                Ok(Some(status)) => { slot.take(); return Some(status); }
+                Ok(Some(status)) => {
+                    slot.take();
+                    return Some(status);
+                }
                 Ok(None) => drop(slot),
                 Err(_) => return None,
             }
@@ -1069,7 +1355,10 @@ impl Drop for ActiveRunGuard {
     fn drop(&mut self) {
         self.run.completed.store(true, Ordering::SeqCst);
         let mut runs = ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner());
-        if runs.get(&self.session_id).is_some_and(|r| Arc::ptr_eq(r, &self.run)) {
+        if runs
+            .get(&self.session_id)
+            .is_some_and(|r| Arc::ptr_eq(r, &self.run))
+        {
             runs.remove(&self.session_id);
         }
     }
@@ -1083,20 +1372,26 @@ fn active_run_insert(session_id: &str) -> Arc<ActiveRun> {
         #[cfg(windows)]
         job: Mutex::new(None),
     });
-    ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner()).insert(session_id.to_string(), run.clone());
+    ACTIVE_RUNS
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .insert(session_id.to_string(), run.clone());
     run
 }
 
 pub fn has_active_run(session_id: Option<&str>) -> bool {
     let runs = ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner());
     runs.iter().any(|(id, run)| {
-        session_id.map_or(true, |wanted| wanted == id)
-            && !run.completed.load(Ordering::SeqCst)
+        session_id.map_or(true, |wanted| wanted == id) && !run.completed.load(Ordering::SeqCst)
     })
 }
 
 pub fn abort_run(session_id: &str) -> bool {
-    let run = ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner()).get(session_id).cloned();
+    let run = ACTIVE_RUNS
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(session_id)
+        .cloned();
     let Some(run) = run else { return false };
     run.cancelled.store(true, Ordering::SeqCst);
     // 直接臂的桥审批只有子进程 PID，无法安全归属到会话；停止时按拒绝结算，避免放行后继续写盘。
@@ -1105,7 +1400,9 @@ pub fn abort_run(session_id: &str) -> bool {
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1500);
     while !run.completed.load(Ordering::SeqCst) {
         let left = deadline.saturating_duration_since(std::time::Instant::now());
-        if left.is_zero() { return false; }
+        if left.is_zero() {
+            return false;
+        }
         std::thread::sleep(left.min(std::time::Duration::from_millis(20)));
     }
     true
@@ -1113,8 +1410,16 @@ pub fn abort_run(session_id: &str) -> bool {
 
 /// 跑一轮 agent：spawn 子进程、流式解析 NDJSON、逐事件 emit。不阻塞调用方（detach 一个线程）。
 pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
-    let session_id = args.get("sessionId").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let prompt = args.get("prompt").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let session_id = args
+        .get("sessionId")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let prompt = args
+        .get("prompt")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     // 起进程的那一颗与面板念的那一颗是**同一颗**（`effective`＝本窗口按过的 > 工程档点名的 > mock）。
     // ⛔ 在这里再抄一份默认值：那正是"屏幕说 aider 而 spawn 起 mock"的成形处（R200／#115 后半）。
     // R309：那颗「本窗口按过」现在**自己也要被问一次**——它是下面那道上屏闸的判据，⛔ 再折进 effective 里看不见。
@@ -1145,20 +1450,41 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             cfg.backend.id(),
             posture.mode
         );
-        crate::audit::log(&cwd, "agentRun", crate::gates::verdict_for("NOT_APPROVED"), 0,
-            &crate::audit::trace_id(), &args, Some(why.as_str()), "desktop", "ui");
-        let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
-            "sessionId": session_id, "type": "error", "message": why,
-        }}));
+        crate::audit::log(
+            &cwd,
+            "agentRun",
+            crate::gates::verdict_for("NOT_APPROVED"),
+            0,
+            &crate::audit::trace_id(),
+            &args,
+            Some(why.as_str()),
+            "desktop",
+            "ui",
+        );
+        let _ = app.emit(
+            "vvh-message",
+            json!({ "vvh": "push", "op": "agent", "event": {
+                "sessionId": session_id, "type": "error", "message": why,
+            }}),
+        );
         return;
     }
 
     // R310／#199：这一轮"给了多大面"从这一刻起**在账上读得到**（扩展壳 R188 已有这一行，桌面此前⛔）。
     // 挂在拒起之后、spawn 之前＝"没跑的那轮"不会留下一行假装给过面；真起不来（PATH 缺那颗可执行）也已落账，
     // 因为这一行说的是**宿主交出多大面**，与子进程后来怎样无关（两壳同一口径＝`dispatch.ts` 也是 spawn 前落）。
-    crate::audit::log_ref(&cwd, "agentRun", "agent.posture", "auto", 0,
-        &crate::audit::trace_id(), &json!({}), Some(&posture_note(cfg.backend.id(), &posture, raw_cli)),
-        "desktop", "ui");
+    crate::audit::log_ref(
+        &cwd,
+        "agentRun",
+        "agent.posture",
+        "auto",
+        0,
+        &crate::audit::trace_id(),
+        &json!({}),
+        Some(&posture_note(cfg.backend.id(), &posture, raw_cli)),
+        "desktop",
+        "ui",
+    );
 
     // Agent 地基线（批①）：opencode 臂⛔ 走「每轮一进程」那套（会话活在长驻 server 里）——
     // 管理面独立成 agent_oc.rs；首轮开场白归 sidecar（按 `resumed` 只念一次，R667bs），
@@ -1173,7 +1499,10 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             }
         }
         let custom_api = cfg.api_key.as_deref().is_some_and(|s| !s.trim().is_empty())
-            || cfg.base_url.as_deref().is_some_and(|s| !s.trim().is_empty());
+            || cfg
+                .base_url
+                .as_deref()
+                .is_some_and(|s| !s.trim().is_empty());
         if custom_api && cfg.model.as_deref().unwrap_or("").trim().is_empty() {
             oc_args["ocModel"] = json!("vv-custom/default");
         }
@@ -1186,7 +1515,9 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     // opencode 臂已在上方转调（它的排版归 sidecar 同一颗正本——这里⛔ 再折一遍）。
     let mut prompt = prompt;
     let mut context_summary: Option<String> = None;
-    if let Some((block, summary)) = format_context_block(&args.get("context").cloned().unwrap_or(Value::Null)) {
+    if let Some((block, summary)) =
+        format_context_block(&args.get("context").cloned().unwrap_or(Value::Null))
+    {
         prompt = format!("{prompt}\n\n{block}");
         context_summary = Some(summary);
     }
@@ -1200,14 +1531,26 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     // 续没续要上屏（↻ 句进 thread 发）——⛔ 悄悄换会话语境。
     let resume_sid = if matches!(cfg.backend, AgentBackend::Claude) {
         // R5：按根取链——别根的会话⛔ 续（旧形单槽：换根后 --resume 到旧工程的会话＝续错看得见）。
-        claude_resume_sid(&LAST_CLAUDE_SESSION.lock().unwrap_or_else(|p| p.into_inner()), &cwd)
-    } else { None };
+        claude_resume_sid(
+            &LAST_CLAUDE_SESSION
+                .lock()
+                .unwrap_or_else(|p| p.into_inner()),
+            &cwd,
+        )
+    } else {
+        None
+    };
 
     // R7：claude 臂的桥配置档（每轮一颗——Claude 臂下面的 match 里填；线程收尾 remove_file）。
     let mut mcp_cfg_file: Option<PathBuf> = None;
     let mut mcp_disabled = false;
 
-    let (cmd, cmd_args, api_key_env, base_url_env): (String, Vec<String>, Option<String>, Option<String>) = match cfg.backend {
+    let (cmd, cmd_args, api_key_env, base_url_env): (
+        String,
+        Vec<String>,
+        Option<String>,
+        Option<String>,
+    ) = match cfg.backend {
         AgentBackend::Opencode => unreachable!("opencode 臂已在上方分支转调 agent_oc——走不到这里"),
         AgentBackend::Mock => {
             let script = mock_script(&app).to_string_lossy().to_string();
@@ -1228,7 +1571,12 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             a.push("--no-auto-commits".to_string());
             a.push("--message".to_string());
             a.push(prompt.clone());
-            (executable_for(&AgentBackend::Aider, |k| std::env::var(k).ok()), a, None, None)
+            (
+                executable_for(&AgentBackend::Aider, |k| std::env::var(k).ok()),
+                a,
+                None,
+                None,
+            )
         }
         AgentBackend::Claude => {
             let mut a = vec![
@@ -1261,7 +1609,10 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                     (Vec::new(), None)
                 }
                 Err(reason) => {
-                    let _ = app.emit("vvh-message", claude_mcp_failure_event(&session_id, &reason));
+                    let _ = app.emit(
+                        "vvh-message",
+                        claude_mcp_failure_event(&session_id, &reason),
+                    );
                     return;
                 }
             };
@@ -1309,7 +1660,11 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             let gate = if approving.is_empty() {
                 "本桌面壳现读⛔ 需要点头的在册工具（名单＝sys.listTools 现报）".to_string()
             } else {
-                format!("{} 颗（{}）要在屏审批卡上有人点\"允许\"才动手", approving.len(), approving.join("／"))
+                format!(
+                    "{} 颗（{}）要在屏审批卡上有人点\"允许\"才动手",
+                    approving.len(),
+                    approving.join("／")
+                )
             };
             format!("⚠ 桌面壳自带桥已就位（R163-C）：agent 经注册表 {} 颗看着这个工程（sys.listTools 现读清单；每枪进 .vv/audit 账，subject=agent）。要人点头的在册工具：{}——没人点头或 {}s 超时＝拒（fail-closed）。原生写面本轮已收窄（Edit／Write／NotebookEdit／Bash 一律拒绝）。要免审批的放开得明确设 permissionMode=\"bypassPermissions\"（那句也照样上屏）。", crate::mcpserver::registry_len(), gate, crate::approval::APPROVAL_TIMEOUT_SECS).to_string()
         })
@@ -1319,22 +1674,33 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
 
     let active_run = active_run_insert(&session_id);
     thread::spawn(move || {
-        let _run_guard = ActiveRunGuard { session_id: session_id.clone(), run: active_run.clone() };
-        if active_run.cancelled.load(Ordering::SeqCst) { return; }
+        let _run_guard = ActiveRunGuard {
+            session_id: session_id.clone(),
+            run: active_run.clone(),
+        };
+        if active_run.cancelled.load(Ordering::SeqCst) {
+            return;
+        }
         if let Some(line) = posture_line {
-            let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
-                "sessionId": session_id.clone(),
-                "type": "text",
-                "text": line,
-            }}));
+            let _ = app.emit(
+                "vvh-message",
+                json!({ "vvh": "push", "op": "agent", "event": {
+                    "sessionId": session_id.clone(),
+                    "type": "text",
+                    "text": line,
+                }}),
+            );
         }
         // F4：⚙ 回执——现场随行了什么念出来（⛔ 悄悄带数据出屏；sidecar 同款句）
         if let Some(summary) = &context_summary {
-            let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
-                "sessionId": session_id.clone(),
-                "type": "text",
-                "text": format!("⚙ 工作上下文：{summary}\n"),
-            }}));
+            let _ = app.emit(
+                "vvh-message",
+                json!({ "vvh": "push", "op": "agent", "event": {
+                    "sessionId": session_id.clone(),
+                    "type": "text",
+                    "text": format!("⚙ 工作上下文：{summary}\n"),
+                }}),
+            );
         }
         // R6：截断说破（⛔ 悄悄丢正文）
         if prompt_truncated {
@@ -1399,11 +1765,17 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 let job = match crate::process::assign_kill_on_close_job(&child) {
                     Ok(j) => Some(std::sync::Arc::new(j)),
                     Err(e) => {
-                        eprintln!("[vv-agent] Job Object 挂不上（保险丝缺，watchdog 收口退化）：{e}");
+                        eprintln!(
+                            "[vv-agent] Job Object 挂不上（保险丝缺，watchdog 收口退化）：{e}"
+                        );
                         None
                     }
                 };
-                active_run.attach(child, #[cfg(windows)] job.clone());
+                active_run.attach(
+                    child,
+                    #[cfg(windows)]
+                    job.clone(),
+                );
                 if active_run.cancelled.load(Ordering::SeqCst) {
                     active_run.terminate();
                     return;
@@ -1411,7 +1783,8 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 // R9：watchdog 共享账——「最后输出时刻」读循环每行拨表（OverCap 也是活动证据）；
                 // done/finished 让 watchdog 终态拍内收手；tripped 拦 close 兜底双发（watchdog 的
                 // error 就是终态，⛔ 同一轮再补一句「异常退出」）。
-                let last_output = std::sync::Arc::new(std::sync::atomic::AtomicI64::new(unix_now_secs()));
+                let last_output =
+                    std::sync::Arc::new(std::sync::atomic::AtomicI64::new(unix_now_secs()));
                 let done_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
                 let finished = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
                 let tripped = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -1427,10 +1800,16 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                     std::thread::spawn(move || {
                         let started = std::time::Instant::now();
                         loop {
-                            if done_w.load(Ordering::Relaxed) || finished_w.load(Ordering::Relaxed)
-                                || active_w.cancelled.load(Ordering::SeqCst) { break; }
+                            if done_w.load(Ordering::Relaxed)
+                                || finished_w.load(Ordering::Relaxed)
+                                || active_w.cancelled.load(Ordering::SeqCst)
+                            {
+                                break;
+                            }
                             std::thread::sleep(std::time::Duration::from_millis(WATCHDOG_TICK_MS));
-                            let idle = (unix_now_secs() - last_output_w.load(std::sync::atomic::Ordering::Relaxed)).max(0) as u64;
+                            let idle = (unix_now_secs()
+                                - last_output_w.load(std::sync::atomic::Ordering::Relaxed))
+                            .max(0) as u64;
                             // 判据在纯函数里（行为测试在测试模块）——软帽带审批感知
                             // （approval::pending_count()>0＝合法静默不杀），硬帽无条件。
                             let Some(tag) = watchdog_verdict(
@@ -1439,7 +1818,9 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                                 crate::approval::pending_count(),
                                 done_w.load(std::sync::atomic::Ordering::Relaxed),
                                 finished_w.load(std::sync::atomic::Ordering::Relaxed),
-                            ) else { continue };
+                            ) else {
+                                continue;
+                            };
                             // 收口：Job terminate 整树（claude＋它起的 MCP stdio 子进程一锅端）
                             // ＋emit error 终态；close 兜底被 tripped 拦——双发⛔。
                             let _ = job.terminate_tree_and_wait(5000);
@@ -1449,9 +1830,12 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                             } else {
                                 format!("agent 无输出 {}s 且无挂起审批，判挂死收口（软帽 {}s）——进程树已终止；可重试。", idle, WATCHDOG_SOFT_SECS)
                             };
-                            let _ = app_w.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
+                            let _ = app_w.emit(
+                                "vvh-message",
+                                json!({ "vvh": "push", "op": "agent", "event": {
                                 "sessionId": sid_w, "type": "error", "message": message,
-                            } }));
+                            } }),
+                            );
                             break;
                         }
                     });
@@ -1460,11 +1844,13 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 // R458 / zcode-found 02-N4：旧形「stdout 读到底 → 才 read_to_string(stderr)」
                 // 在 stderr 写满管道缓冲时父子互等（agent 卡死无输出、panic hook 也不响）。
                 // 照 mcpserver.rs::run_shell 的双读线程：stdout 循环开跑前先把 stderr 抽干。
-                let err_thread = stderr.map(|mut err| std::thread::spawn(move || {
-                    let mut s = String::new();
-                    let _ = err.read_to_string(&mut s);
-                    s
-                }));
+                let err_thread = stderr.map(|mut err| {
+                    std::thread::spawn(move || {
+                        let mut s = String::new();
+                        let _ = err.read_to_string(&mut s);
+                        s
+                    })
+                });
 
                 if let Some(out) = stdout {
                     let mut reader = BufReader::new(out);
@@ -1475,12 +1861,14 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                         let line = match read_ndjson_line(&mut reader, MAX_AGENT_LINE) {
                             // R9：每行拨表——「有输出」是活着的证据（watchdog 软帽从这颗账起算）。
                             Ok(ReadLineOutcome::Line(l)) => {
-                                last_output.store(unix_now_secs(), std::sync::atomic::Ordering::Relaxed);
+                                last_output
+                                    .store(unix_now_secs(), std::sync::atomic::Ordering::Relaxed);
                                 l
                             }
                             Ok(ReadLineOutcome::OverCap(dropped)) => {
                                 // R9：过帽丢弃也是活动证据——照样拨表。
-                                last_output.store(unix_now_secs(), std::sync::atomic::Ordering::Relaxed);
+                                last_output
+                                    .store(unix_now_secs(), std::sync::atomic::Ordering::Relaxed);
                                 // R4：帧过帽说破丢弃，后续帧照读（mcpserver「连接照活」同款语义）。
                                 let _ = app2.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
                                     "sessionId": sid.clone(), "type": "error",
@@ -1496,7 +1884,9 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                         // R5：按根记账——这条链属于当下这颗根（别根的槽⛔ 串门）。
                         if let Ok(v) = serde_json::from_str::<Value>(&line) {
                             if let Some(found) = session_id_of_frame(&v) {
-                                let mut slots = LAST_CLAUDE_SESSION.lock().unwrap_or_else(|p| p.into_inner());
+                                let mut slots = LAST_CLAUDE_SESSION
+                                    .lock()
+                                    .unwrap_or_else(|p| p.into_inner());
                                 slots.retain(|(r, _)| r != &cwd);
                                 slots.push((cwd.clone(), found));
                             }
@@ -1511,9 +1901,13 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                                 done_flag.store(true, std::sync::atomic::Ordering::Relaxed);
                             }
                             if let Some(obj) = e.as_object_mut() {
-                                obj.entry("sessionId").or_insert_with(|| Value::String(sid.clone()));
+                                obj.entry("sessionId")
+                                    .or_insert_with(|| Value::String(sid.clone()));
                             }
-                            let _ = app2.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": e }));
+                            let _ = app2.emit(
+                                "vvh-message",
+                                json!({ "vvh": "push", "op": "agent", "event": e }),
+                            );
                         }
                     }
                 }
@@ -1540,7 +1934,9 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 let exit_code = status.and_then(|s| s.code()).unwrap_or(-1);
                 let success = status.map(|s| s.success()).unwrap_or(false);
                 // R7：每轮一颗的桥配置档收走（TEMP ⛔ 积尸——档里写着管名；子进程已退出＝它不会再读）。
-                if let Some(f) = &mcp_cfg_file { let _ = std::fs::remove_file(f); }
+                if let Some(f) = &mcp_cfg_file {
+                    let _ = std::fs::remove_file(f);
+                }
                 if !done && !cancelled && !tripped.load(std::sync::atomic::Ordering::Relaxed) {
                     if success {
                         let _ = app2.emit(
@@ -1563,8 +1959,12 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 // 32K 上限也被说成「没装」）。
                 let hint = spawn_failure_hint(&e);
                 // R7：spawn 失败＝claude 从没读到这份档——当场收走（⛔ 等 TEMP 自清）。
-                if let Some(f) = &mcp_cfg_file { let _ = std::fs::remove_file(f); }
-                if active_run.cancelled.load(Ordering::SeqCst) { return; }
+                if let Some(f) = &mcp_cfg_file {
+                    let _ = std::fs::remove_file(f);
+                }
+                if active_run.cancelled.load(Ordering::SeqCst) {
+                    return;
+                }
                 let _ = app.emit(
                     "vvh-message",
                     json!({ "vvh": "push", "op": "agent", "event": { "sessionId": session_id, "type": "error", "message": format!("启动 agent 失败: {e}——{hint}") } }),
@@ -1636,13 +2036,13 @@ fn connection_text(value: &str, key: &str, max: usize) -> Result<String, &'stati
 fn connection_config_string(cfg: &Value, key: &str, max: usize) -> Result<String, &'static str> {
     match cfg.get(key) {
         None | Some(Value::Null) => Ok(String::new()),
-        Some(Value::String(s)) => connection_text( s, key, max),
-        Some(_)=> Err(match key {
-                    "apiKey" => "invalid_key",
-                    "baseUrl" => "invalid_url",
-                    _ => "invalid_model",
-                }),
-            }
+        Some(Value::String(s)) => connection_text(s, key, max),
+        Some(_) => Err(match key {
+            "apiKey" => "invalid_key",
+            "baseUrl" => "invalid_url",
+            _ => "invalid_model",
+        }),
+    }
 }
 
 fn connection_field_with_stored(
@@ -1651,11 +2051,12 @@ fn connection_field_with_stored(
     key: &str,
     max: usize,
 ) -> Result<String, &'static str> {
-    if !draft.is_empty() { return Ok(draft); }
-match stored {
+    if !draft.is_empty() {
+        return Ok(draft);
+    }
+    match stored {
         Some(value) => connection_text(value, key, max),
-        None =>
-            Ok(String::new()),
+        None => Ok(String::new()),
     }
 }
 
@@ -1668,15 +2069,23 @@ fn parse_connection_input(backend: &str, config: &Value) -> Result<ConnectionInp
 fn parse_connection_input_with_stored(
     backend: &str,
     config: &Value,
-    stored: &[AgentConfig],) -> Result<ConnectionInput, &'static str> {
-    if backend != "claude" && backend != "opencode" { return Err("invalid_backend"); }
+    stored: &[AgentConfig],
+) -> Result<ConnectionInput, &'static str> {
+    if backend != "claude" && backend != "opencode" {
+        return Err("invalid_backend");
+    }
     let cfg = config.as_object().ok_or("invalid_config")?;
-    if cfg.contains_key("command") { return Err("invalid_config"); }
+    if cfg.contains_key("command") {
+        return Err("invalid_config");
+    }
     if let Some(v) = cfg.get("permissionMode") {
-        if !v.is_null() && !v.is_string() { return Err("invalid_config"); }
+        if !v.is_null() && !v.is_string() {
+            return Err("invalid_config");
+        }
     }
     let saved = stored.iter().rev().find(|c| c.backend.id() == backend);
-    let model = connection_field_with_stored( connection_config_string(config, "model", 512)?,
+    let model = connection_field_with_stored(
+        connection_config_string(config, "model", 512)?,
         saved.and_then(|c| c.model.as_deref()),
         "model",
         512,
@@ -1692,13 +2101,26 @@ fn parse_connection_input_with_stored(
         || same_base_url(saved.and_then(|c| c.base_url.as_deref()), Some(&base_url));
     let api_key = connection_field_with_stored(
         connection_config_string(config, "apiKey", 8192)?,
-        if may_inherit_key { saved.and_then(|c| c.api_key.as_deref()) } else { None },
+        if may_inherit_key {
+            saved.and_then(|c| c.api_key.as_deref())
+        } else {
+            None
+        },
         "apiKey",
         8192,
     )?;
-    if backend == "claude" && api_key.is_empty() { return Err("api_key_required"); }
-    if backend == "opencode" && base_url.is_empty() { return Err("base_url_required"); }
-    Ok(ConnectionInput { backend: backend.to_string(), model, api_key, base_url })
+    if backend == "claude" && api_key.is_empty() {
+        return Err("api_key_required");
+    }
+    if backend == "opencode" && base_url.is_empty() {
+        return Err("base_url_required");
+    }
+    Ok(ConnectionInput {
+        backend: backend.to_string(),
+        model,
+        api_key,
+        base_url,
+    })
 }
 
 fn connection_failure(kind: &str, status: u16) -> Value {
@@ -1719,10 +2141,12 @@ fn connection_failure(kind: &str, status: u16) -> Value {
         "protocol" => "远端响应格式不符合该 API 协议。".to_string(),
         "runtime_unavailable" => "无法启动内置 Node 连接测试运行时。".to_string(),
         "probe_failed" => "连接测试进程失败。".to_string(),
-"invalid_response" => "连接测试返回了无效结果。".to_string(),
+        "invalid_response" => "连接测试返回了无效结果。".to_string(),
         "http" => match status {
             401 | 403 => format!("认证失败（HTTP {status}），请检查 API 密钥。"),
-            404 | 405 | 501 => format!("端点未提供模型目录接口（HTTP {status}）；测试不会发送推理请求。"),
+            404 | 405 | 501 => {
+                format!("端点未提供模型目录接口（HTTP {status}）；测试不会发送推理请求。")
+            }
             429 => format!("请求受限（HTTP {status}），请稍后重试。"),
             500..=599 => format!("远端服务错误（HTTP {status}）。"),
             _ => format!("远端拒绝连接测试（HTTP {status}）。"),
@@ -1733,20 +2157,32 @@ fn connection_failure(kind: &str, status: u16) -> Value {
 }
 
 fn sanitize_connection_models(value: &Value, input: &ConnectionInput) -> Vec<String> {
-    let Some(rows) = value.as_array() else { return Vec::new(); };
+    let Some(rows) = value.as_array() else {
+        return Vec::new();
+    };
     let mut models = Vec::new();
     for row in rows {
-        let Some(id) = row.as_str() else { continue; };
-if id.chars().any(char::is_control) {
+        let Some(id) = row.as_str() else {
+            continue;
+        };
+        if id.chars().any(char::is_control) {
             continue;
         }
         let id = id.trim();
         let lower = id.to_ascii_lowercase();
-        if id.is_empty() || id.chars().count() > 200 || id.contains("://")
+        if id.is_empty()
+            || id.chars().count() > 200
+            || id.contains("://")
             || lower.starts_with("http%3a%2f%2f")
-            || lower.starts_with("https%3a%2f%2f") || (!input.api_key.is_empty() && id.contains(&input.api_key))
-            || (!input.base_url.is_empty() && id.contains(&input.base_url)) { continue; }
-        if !models.iter().any(|m| m == id) { models.push(id.to_string()); }
+            || lower.starts_with("https%3a%2f%2f")
+            || (!input.api_key.is_empty() && id.contains(&input.api_key))
+            || (!input.base_url.is_empty() && id.contains(&input.base_url))
+        {
+            continue;
+        }
+        if !models.iter().any(|m| m == id) {
+            models.push(id.to_string());
+        }
     }
     models.sort();
     models.truncate(100);
@@ -1754,21 +2190,38 @@ if id.chars().any(char::is_control) {
 }
 
 fn connection_result(raw: &Value, input: &ConnectionInput) -> Value {
-    let kind = raw.get("kind").and_then(Value::as_str).unwrap_or("invalid_response");
-    let status = raw.get("status").and_then(Value::as_u64).filter(|s| *s <= 599).unwrap_or(0) as u16;
+    let kind = raw
+        .get("kind")
+        .and_then(Value::as_str)
+        .unwrap_or("invalid_response");
+    let status = raw
+        .get("status")
+        .and_then(Value::as_u64)
+        .filter(|s| *s <= 599)
+        .unwrap_or(0) as u16;
     if raw.get("ok").and_then(Value::as_bool) != Some(true) {
         return connection_failure(kind, status);
     }
-    if kind != "models" || !(200..300).contains(&status) || !raw.get("models").is_some_and(Value::is_array) {
+    if kind != "models"
+        || !(200..300).contains(&status)
+        || !raw.get("models").is_some_and(Value::is_array)
+    {
         return connection_failure("invalid_response", status);
     }
     let models = sanitize_connection_models(raw.get("models").unwrap_or(&Value::Null), input);
-    let model_found = input.model.is_empty() || models.iter().any(|name| {
-        input.model == *name || input.model.ends_with(&format!(":{name}")) || input.model.ends_with(&format!("/{name}"))
-    });
-    let message = if !model_found { "连接成功，但模型名册中未找到所选模型。" }
-        else if models.is_empty() { "连接成功，端点未返回可用模型。" }
-        else { "连接成功，已读取模型列表。" };
+    let model_found = input.model.is_empty()
+        || models.iter().any(|name| {
+            input.model == *name
+                || input.model.ends_with(&format!(":{name}"))
+                || input.model.ends_with(&format!("/{name}"))
+        });
+    let message = if !model_found {
+        "连接成功，但模型名册中未找到所选模型。"
+    } else if models.is_empty() {
+        "连接成功，端点未返回可用模型。"
+    } else {
+        "连接成功，已读取模型列表。"
+    };
     json!({ "ok": true, "status": status, "message": message, "models": models })
 }
 
@@ -1784,7 +2237,7 @@ fn run_connection_probe_with(
     hard_timeout: std::time::Duration,
     extra_env: &[(&str, &str)],
 ) -> Value {
-run_connection_probe_with_stored(backend, config, Vec::new(), node, hard_timeout, extra_env)
+    run_connection_probe_with_stored(backend, config, Vec::new(), node, hard_timeout, extra_env)
 }
 
 /// 探针临时脚本的收尸守卫：函数任何 return 路径都删（⛔ 逐颗 return 手写清理必漏）。
@@ -1810,8 +2263,9 @@ fn run_connection_probe_with_stored(
     let payload = json!({
         "backend": input.backend,
         "config": { "model": input.model, "apiKey": input.api_key, "baseUrl": input.base_url }
-    }).to_string();
-// 探针脚本是 ESM（import.meta 主循环守卫），`-e` 内联跑不动——写 nonce 命名临时文件执行；
+    })
+    .to_string();
+    // 探针脚本是 ESM（import.meta 主循环守卫），`-e` 内联跑不动——写 nonce 命名临时文件执行；
     // 调用行旧形 `arg("-e").arg(AGENT_CONNECTION_PROBE)` 是 include_str 换代的中断残留（E0425 正主）。
     let probe_path =
         std::env::temp_dir().join(format!("vv-probe-{}.mjs", crate::audit::trace_id()));
@@ -1820,16 +2274,21 @@ fn run_connection_probe_with_stored(
         return connection_failure("probe_failed", 0);
     }
     let mut command = Command::new(node);
-    command.arg(&probe_path)
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
+    command
+        .arg(&probe_path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
         .env("NODE_USE_ENV_PROXY", "1");
-    for (key, value) in extra_env { command.env(key, value); }
+    for (key, value) in extra_env {
+        command.env(key, value);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-let started = std::time::Instant::now();
+    let started = std::time::Instant::now();
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(_) => return connection_failure("runtime_unavailable", 0),
@@ -1844,11 +2303,13 @@ let started = std::time::Instant::now();
         return connection_failure("probe_failed", 0);
     }
     drop(stdin);
-    let reader = child.stdout.take().map(|out| thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let _ = out.take(64 * 1024).read_to_end(&mut bytes);
-        bytes
-    }));
+    let reader = child.stdout.take().map(|out| {
+        thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let _ = out.take(64 * 1024).read_to_end(&mut bytes);
+            bytes
+        })
+    });
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -1865,8 +2326,12 @@ let started = std::time::Instant::now();
         }
         thread::sleep(std::time::Duration::from_millis(20));
     };
-    let bytes = reader.and_then(|handle| handle.join().ok()).unwrap_or_default();
-    if !status.success() { return connection_failure("probe_failed", 0); }
+    let bytes = reader
+        .and_then(|handle| handle.join().ok())
+        .unwrap_or_default();
+    if !status.success() {
+        return connection_failure("probe_failed", 0);
+    }
     let Ok(raw) = serde_json::from_slice::<Value>(&bytes) else {
         return connection_failure("invalid_response", 0);
     };
@@ -1887,14 +2352,27 @@ pub async fn agent_test_connection(
     backend: String,
     config: Value,
 ) -> Result<Value, String> {
-    let root = state.project_dir.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    let root = state
+        .project_dir
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone();
     let stored = match connection_stored(&root, &backend) {
         Ok(stored) => stored.into_iter().collect(),
         Err(_) => return Ok(connection_failure("stored_config", 0)),
     };
     Ok(tauri::async_runtime::spawn_blocking(move || {
-        run_connection_probe_with_stored(backend, config, stored, node_bin(), AGENT_CONNECTION_HARD_TIMEOUT, &[])
-    }).await.unwrap_or_else(|_| connection_failure("probe_failed", 0)))
+        run_connection_probe_with_stored(
+            backend,
+            config,
+            stored,
+            node_bin(),
+            AGENT_CONNECTION_HARD_TIMEOUT,
+            &[],
+        )
+    })
+    .await
+    .unwrap_or_else(|_| connection_failure("probe_failed", 0)))
 }
 
 #[cfg(test)]
@@ -1912,16 +2390,31 @@ mod tests {
         let dev = PathBuf::from(r"D:\repo\src-tauri\..\mcp\mcp-server.cjs");
 
         // ① resource 命中（现场真形：盘符 verbatim）——剥净＋指到同一颗文件。
-        let drive = PathBuf::from(r"\\?\D:\Visual Studio Code\Something\verilog-visualizer\src-tauri\target\debug");
-        let got = mcp_server_path_in(Some(drive), dev.clone(), |_| true).expect("resource 命中要交路");
+        let drive = PathBuf::from(
+            r"\\?\D:\Visual Studio Code\Something\verilog-visualizer\src-tauri\target\debug",
+        );
+        let got =
+            mcp_server_path_in(Some(drive), dev.clone(), |_| true).expect("resource 命中要交路");
         let text = got.to_string_lossy().to_string();
-        assert!(!text.starts_with(r"\\?\"), "argv 正形不许带 verbatim 前缀: {text}");
-        assert_eq!(got, PathBuf::from(r"D:\Visual Studio Code\Something\verilog-visualizer\src-tauri\target\debug\mcp\mcp-server.cjs"));
+        assert!(
+            !text.starts_with(r"\\?\"),
+            "argv 正形不许带 verbatim 前缀: {text}"
+        );
+        assert_eq!(
+            got,
+            PathBuf::from(
+                r"D:\Visual Studio Code\Something\verilog-visualizer\src-tauri\target\debug\mcp\mcp-server.cjs"
+            )
+        );
 
         // ② UNC verbatim 同族（\\?\UNC\server\share → \\server\share）——正主那半颗的判据在这也生效。
         let unc = PathBuf::from(r"\\?\UNC\fileserv\share\app");
-        let got = mcp_server_path_in(Some(unc), dev.clone(), |_| true).expect("UNC resource 命中要交路");
-        assert_eq!(got, PathBuf::from(r"\\fileserv\share\app\mcp\mcp-server.cjs"));
+        let got =
+            mcp_server_path_in(Some(unc), dev.clone(), |_| true).expect("UNC resource 命中要交路");
+        assert_eq!(
+            got,
+            PathBuf::from(r"\\fileserv\share\app\mcp\mcp-server.cjs")
+        );
 
         // ③ resource 缺席/没命中 ⇒ dev 退路照样过剥（两档同源，⛔ 一档净一档脏）。
         let dev_verbatim = PathBuf::from(r"\\?\E:\repo\src-tauri\..\mcp\mcp-server.cjs");
@@ -1931,18 +2424,31 @@ mod tests {
             p == &dev_verbatim
         })
         .expect("dev 退路要交路");
-        assert!(!got.to_string_lossy().starts_with(r"\\?\"), "dev 档也要剥净: {got:?}");
+        assert!(
+            !got.to_string_lossy().starts_with(r"\\?\"),
+            "dev 档也要剥净: {got:?}"
+        );
         // 存在性判据吃的是**剥之前**的原形（同一颗路径，⛔ 判据与 argv 各认各的）。
-        assert_eq!(existed.borrow().len(), 1, "只判该判的那颗: {:?}", existed.borrow());
+        assert_eq!(
+            existed.borrow().len(),
+            1,
+            "只判该判的那颗: {:?}",
+            existed.borrow()
+        );
 
         // ④ 两处都没有＝fail-closed 口径一字不动（⛔ 无桥裸跑）。
         assert!(mcp_server_path_in(None, dev.clone(), |_| false).is_none());
         assert!(mcp_server_path_in(Some(PathBuf::from(r"C:\nowhere")), dev, |_| false).is_none());
 
         // ⑤ wiring 源码钉：生产那颗入口必须走纯判据（⛔ 再抄一份 resource/dev 两支）。
-        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
-        assert!(src.contains("mcp_server_path_in(app.path().resource_dir().ok(), dev, |p| p.exists())"),
-            "mcp_server_path 要交纯判据，别再自己走两档");
+        let src = include_str!("agent.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
+        assert!(
+            src.contains("mcp_server_path_in(app.path().resource_dir().ok(), dev, |p| p.exists())"),
+            "mcp_server_path 要交纯判据，别再自己走两档"
+        );
     }
 
     /// 纯中文 recentChanges 让 CAP=12000 的切点必然落在三字节字符中间
@@ -1952,8 +2458,16 @@ mod tests {
     fn context_block_cjk_cap_never_slices_mid_codepoint() {
         let ctx = json!({ "recentChanges": "中".repeat(5000) });
         let (block, summary) = format_context_block(&ctx).expect("中文现场要能折出块");
-        assert!(block.contains("现场块截断"), "该走截断支: {}", block.chars().take(60).collect::<String>());
-        assert!(block.len() <= CONTEXT_BLOCK_CAP + 120, "截断后不该比帽长太多: {}", block.len());
+        assert!(
+            block.contains("现场块截断"),
+            "该走截断支: {}",
+            block.chars().take(60).collect::<String>()
+        );
+        assert!(
+            block.len() <= CONTEXT_BLOCK_CAP + 120,
+            "截断后不该比帽长太多: {}",
+            block.len()
+        );
         assert!(summary.contains("最近改动"), "摘要照旧: {summary}");
         // 合法 UTF-8 是 &str 的天然保证；能 contains 就证明没在字符中间切。
         assert!(block.is_char_boundary(block.len()));
@@ -1964,17 +2478,31 @@ mod tests {
     /// ⛔ 为这一个键另写一份 JSON 读法＝"两壳两套真值"的老家（#116 那一族）。
     #[test]
     fn agent_settings_precedence_names_the_backend_from_the_project_file() {
-        let root = std::env::temp_dir().join(format!("vv-agentcfg-{}-{}", std::process::id(), crate::audit::trace_id()));
+        let root = std::env::temp_dir().join(format!(
+            "vv-agentcfg-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
         let vs = root.join(".vscode");
         std::fs::create_dir_all(&vs).unwrap();
         let file = vs.join("settings.json");
         // ① 名单内的名字生效，且带注释也读得到。⚠ 那份档的**形状**跟着 `get_config_reads_the_project_settings_file`
         //   那颗同伙（`verilogViz` 底下写点分相对名）——真 VS Code 还会写整颗点分平名，那一族归 #154（开放）。
-        std::fs::write(&file, "// 编辑器会往这份档里写注释\n{\"verilogViz\": {\"agent.backend\": \"aider\"}}").unwrap();
+        std::fs::write(
+            &file,
+            "// 编辑器会往这份档里写注释\n{\"verilogViz\": {\"agent.backend\": \"aider\"}}",
+        )
+        .unwrap();
         assert_eq!(backend_from_project(&root).map(|b| b.id()), Some("aider"));
         assert_eq!(effective_with(None, &root).backend.id(), "aider");
         // ② 本窗口按过的那颗赢（面板那次切换＝当场意图，赢过档里的默认）
-        let picked = AgentConfig { backend: AgentBackend::Claude, model: None, api_key: None, base_url: None, permission_mode: None };
+        let picked = AgentConfig {
+            backend: AgentBackend::Claude,
+            model: None,
+            api_key: None,
+            base_url: None,
+            permission_mode: None,
+        };
         assert_eq!(effective_with(Some(picked), &root).backend.id(), "claude");
         // ③ 名单外＝回落 mock。⚠ 这里⛔ 指望 `backend_from_project` 交回 None：折叠主人（`fold_vv_settings`）
         //   对名单外的值交回的是**默认那颗**，"没认"那句话住在 `ignored` 里（同④那颗角标读的同一份）。
@@ -1983,7 +2511,11 @@ mod tests {
         assert_eq!(effective_with(None, &root).backend.id(), "mock");
         let ig = crate::protocol::get_config(&root)["ignored"].clone();
         assert!(
-            ig.as_array().map(|a| a.iter().any(|x| x["key"] == "agent.backend" && x["why"] == "enum")).unwrap_or(false),
+            ig.as_array()
+                .map(|a| a
+                    .iter()
+                    .any(|x| x["key"] == "agent.backend" && x["why"] == "enum"))
+                .unwrap_or(false),
             "拼错的后端名要在 `ignored` 里点名，⛔ 只默默回落：{:?}",
             ig
         );
@@ -1998,20 +2530,54 @@ mod tests {
     #[test]
     fn f3_session_id_captured_and_resume_assembled() {
         // 捕获：system.init／result 带 sid；assistant/文本行/无 sid 帧⇒None（⛔ 从别的帧编）
-        assert_eq!(session_id_of_frame(&json!({"type":"system","subtype":"init","session_id":"sess-abc"})), Some("sess-abc".to_string()));
-        assert_eq!(session_id_of_frame(&json!({"type":"result","is_error":false,"session_id":"sess-xyz"})), Some("sess-xyz".to_string()));
-        assert_eq!(session_id_of_frame(&json!({"type":"assistant","message":{"content":[]}})), None, "assistant 帧没有 sid 可捕");
-        assert_eq!(session_id_of_frame(&json!({"type":"system","subtype":"init"})), None, "sid 缺席⇒None（不会编一颗）");
-        assert_eq!(session_id_of_frame(&json!({"type":"system","subtype":"init","session_id":""})), None, "空串＝没捕到");
+        assert_eq!(
+            session_id_of_frame(&json!({"type":"system","subtype":"init","session_id":"sess-abc"})),
+            Some("sess-abc".to_string())
+        );
+        assert_eq!(
+            session_id_of_frame(&json!({"type":"result","is_error":false,"session_id":"sess-xyz"})),
+            Some("sess-xyz".to_string())
+        );
+        assert_eq!(
+            session_id_of_frame(&json!({"type":"assistant","message":{"content":[]}})),
+            None,
+            "assistant 帧没有 sid 可捕"
+        );
+        assert_eq!(
+            session_id_of_frame(&json!({"type":"system","subtype":"init"})),
+            None,
+            "sid 缺席⇒None（不会编一颗）"
+        );
+        assert_eq!(
+            session_id_of_frame(&json!({"type":"system","subtype":"init","session_id":""})),
+            None,
+            "空串＝没捕到"
+        );
         // 装配：存着才带；首轮/空串⇒不带
-        assert_eq!(resume_args(Some("sess-abc")), vec!["--resume".to_string(), "sess-abc".to_string()]);
-        assert_eq!(resume_args(None), Vec::<String>::new(), "首轮⛔ 带 --resume");
+        assert_eq!(
+            resume_args(Some("sess-abc")),
+            vec!["--resume".to_string(), "sess-abc".to_string()]
+        );
+        assert_eq!(
+            resume_args(None),
+            Vec::<String>::new(),
+            "首轮⛔ 带 --resume"
+        );
         assert_eq!(resume_args(Some("")), Vec::<String>::new());
         // 在场钉：装配真接上（claude 臂吃 resume_args）＋run 循环真捕（翻译前——翻译层吃掉 system 帧）
         // ⚠ 先切 `mod tests` 再 contains（include_str 连本格都吃进来——断言字面量里的串会让 contains 恒真＝钉瞎，名册 411 族）
-        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
-        assert!(src.contains("a.extend(resume_args(resume_sid.as_deref()))"), "claude 臂的 --resume 装配失踪");
-        assert!(src.contains("session_id_of_frame(&v)"), "run 循环的 sid 捕获失踪（翻译层吃掉 system 帧⇒只能翻译前捕）");
+        let src = include_str!("agent.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
+        assert!(
+            src.contains("a.extend(resume_args(resume_sid.as_deref()))"),
+            "claude 臂的 --resume 装配失踪"
+        );
+        assert!(
+            src.contains("session_id_of_frame(&v)"),
+            "run 循环的 sid 捕获失踪（翻译层吃掉 system 帧⇒只能翻译前捕）"
+        );
     }
 
     /// F4（#12）：context→[工作现场·随行] 块＝sidecar formatContextBlock 的镜像——三样例逐字钉
@@ -2026,18 +2592,36 @@ mod tests {
         })).expect("全件样例必出块");
         let want_a = "[工作现场·随行]\n当前文件：top.v\n选中 3–5 行：\n```\nassign x=1;\n```\n工程文件 2 颗：\na.v\nb.djs\n最近改动（上一轮到这轮之间的净账）：\nM a.v";
         assert_eq!(a.0, want_a, "块逐字（与 JS 正本同文——分家＝两壳两副排版）");
-        assert_eq!(a.1, "当前文件 top.v・选区 3–5 行・工程树 2 个文件・最近改动 1 处");
+        assert_eq!(
+            a.1,
+            "当前文件 top.v・选区 3–5 行・工程树 2 个文件・最近改动 1 处"
+        );
         // 样例B（树截断注）
-        let b = format_context_block(&json!({"tree":{"files":["x.v"],"truncated":true,"truncatedBy":"files"}})).expect("树样例必出块");
-        assert_eq!(b.0, "[工作现场·随行]\n工程文件 1 颗（截断——文件超 200 颗帽，只列前 1 颗）：\nx.v");
+        let b = format_context_block(
+            &json!({"tree":{"files":["x.v"],"truncated":true,"truncatedBy":"files"}}),
+        )
+        .expect("树样例必出块");
+        assert_eq!(
+            b.0,
+            "[工作现场·随行]\n工程文件 1 颗（截断——文件超 200 颗帽，只列前 1 颗）：\nx.v"
+        );
         assert_eq!(b.1, "工程树 1 个文件");
         // 样例C（空⇒None——没采到现场⛔ 编一块）；null 同 None
         assert_eq!(format_context_block(&json!({})), None);
         assert_eq!(format_context_block(&Value::Null), None);
         // 在场钉：折进 prompt 尾部＋⚙ 回执上屏（同切测试段——⛔ 把自己数进去）
-        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
-        assert!(src.contains("prompt = format!(\"{prompt}\\n\\n{block}\")"), "现场块没拼进 prompt 尾部");
-        assert!(src.contains("⚙ 工作上下文："), "⚙ 回执句失踪（随行要念出来——⛔ 悄悄带数据出屏）");
+        let src = include_str!("agent.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
+        assert!(
+            src.contains("prompt = format!(\"{prompt}\\n\\n{block}\")"),
+            "现场块没拼进 prompt 尾部"
+        );
+        assert!(
+            src.contains("⚙ 工作上下文："),
+            "⚙ 回执句失踪（随行要念出来——⛔ 悄悄带数据出屏）"
+        );
     }
 
     #[test]
@@ -2055,10 +2639,14 @@ mod tests {
                 {"path":".env","kind":"file"}
             ],
             "tree": {"files":["a.v"],"truncated":false,"truncatedBy":null}
-        })).expect("合法显式引用要出块");
+        }))
+        .expect("合法显式引用要出块");
         assert_eq!(out.0, "[工作现场·随行]\n当前文件：top.v\n用户指定上下文：文件 src/top.v / 目录 src/rtl\n工程文件 1 颗：\na.v");
         assert_eq!(out.1, "当前文件 top.v・用户指定 2 项・工程树 1 个文件");
-        assert_eq!(format_context_block(&json!({"refs":[{"path":"../secret","kind":"file"}]})), None);
+        assert_eq!(
+            format_context_block(&json!({"refs":[{"path":"../secret","kind":"file"}]})),
+            None
+        );
     }
 
     /// F1（P2-1）：stream-json 翻译层的六族格＋护栏三格。样例流逐行喂 translate_stream_line，
@@ -2070,36 +2658,65 @@ mod tests {
         let assistant = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"先看一眼"},{"type":"tool_use","name":"Bash","input":{"command":"cargo test"}},{"type":"tool_use","name":"Write","input":{"file_path":"src/a.rs","content":"x"}},{"type":"thinking","thinking":"先查再改"}]}}"#;
         let out = translate_stream_line(assistant);
         let types: Vec<&str> = out.iter().filter_map(|e| e["type"].as_str()).collect();
-        assert_eq!(types, vec!["text", "tool_use", "tool_use", "text"], "assistant 帧的各块各翻各的（thinking→💭 text——R7 新口径）");
+        assert_eq!(
+            types,
+            vec!["text", "tool_use", "tool_use", "text"],
+            "assistant 帧的各块各翻各的（thinking→💭 text——R7 新口径）"
+        );
         assert_eq!(out[0]["text"], json!("先看一眼"));
         assert_eq!(out[1]["tool"], json!("Bash"));
         assert_eq!(out[1]["command"], json!("cargo test"));
         assert_eq!(out[2]["tool"], json!("Write"));
         assert_eq!(out[2]["command"], json!("src/a.rs"));
-        assert_eq!(out[3]["text"], json!("💭 先查再改"), "思维链有脸（💭 前缀＝随行叙事）");
+        assert_eq!(
+            out[3]["text"],
+            json!("💭 先查再改"),
+            "思维链有脸（💭 前缀＝随行叙事）"
+        );
         // ② result → done（exitCode 按 is_error；usage/cost 带上＝纯加法）
-        let out2 = translate_stream_line(r#"{"type":"result","subtype":"success","is_error":false,"session_id":"s1","usage":{"input_tokens":3},"total_cost_usd":0.01}"#);
+        let out2 = translate_stream_line(
+            r#"{"type":"result","subtype":"success","is_error":false,"session_id":"s1","usage":{"input_tokens":3},"total_cost_usd":0.01}"#,
+        );
         assert_eq!(out2.len(), 1);
         assert_eq!(out2[0]["type"], json!("done"));
         assert_eq!(out2[0]["exitCode"], json!(0));
         assert_eq!(out2[0]["usage"]["input_tokens"], json!(3));
         assert_eq!(out2[0]["costUsd"], json!(0.01));
         let out2b = translate_stream_line(r#"{"type":"result","is_error":true}"#);
-        assert_eq!(out2b[0]["exitCode"], json!(1), "is_error⇒done 的 exitCode 折 1（⛔ 把失败说成成功）");
+        assert_eq!(
+            out2b[0]["exitCode"],
+            json!(1),
+            "is_error⇒done 的 exitCode 折 1（⛔ 把失败说成成功）"
+        );
         // ③ aider 文本流（非 JSON 行）⇒原行 text 上屏；空行⇒零事件
-        assert_eq!(translate_stream_line("aider: applied edit to src/a.rs"), vec![json!({ "type": "text", "text": "aider: applied edit to src/a.rs" })]);
+        assert_eq!(
+            translate_stream_line("aider: applied edit to src/a.rs"),
+            vec![json!({ "type": "text", "text": "aider: applied edit to src/a.rs" })]
+        );
         assert_eq!(translate_stream_line("   "), Vec::<Value>::new());
         // ④ claude 内部帧（system init 照旧吃）；未知 JSON 型与六型直出＝原样透传
-        assert_eq!(translate_stream_line(r#"{"type":"system","subtype":"init","session_id":"s1"}"#), Vec::<Value>::new());
+        assert_eq!(
+            translate_stream_line(r#"{"type":"system","subtype":"init","session_id":"s1"}"#),
+            Vec::<Value>::new()
+        );
         // A1（zcode-found 14 号档·P1）：user 帧 tool_result ⇒shell 结果事件（toolCallId 配对回填
         // 在途卡；exitCode 跟 is_error）。is_error 的 result 载体有 R1 失败脸兜底——两路不冲突。
-        let tr = translate_stream_line(r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"tu_1","content":"ok","is_error":false}]}}"#);
+        let tr = translate_stream_line(
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"tu_1","content":"ok","is_error":false}]}}"#,
+        );
         let tr0 = tr.first().expect("tool_result 应翻出 shell 事件");
-        assert_eq!(tr0["type"], "shell", "tool_result→shell 结果事件（A1）：{tr0}");
+        assert_eq!(
+            tr0["type"], "shell",
+            "tool_result→shell 结果事件（A1）：{tr0}"
+        );
         assert_eq!(tr0["stdout"], "ok", "正文直取：{tr0}");
         assert_eq!(tr0["toolCallId"], "tu_1", "配对真源：{tr0}");
         assert_eq!(tr0["exitCode"], 0, "成功态：{tr0}");
-        assert_eq!(translate_stream_line(r#"{"type":"text","text":"mock 直出"}"#), vec![json!({ "type": "text", "text": "mock 直出" })], "六型直出透传（现用语义不能动）");
+        assert_eq!(
+            translate_stream_line(r#"{"type":"text","text":"mock 直出"}"#),
+            vec![json!({ "type": "text", "text": "mock 直出" })],
+            "六型直出透传（现用语义不能动）"
+        );
     }
 
     /// F1 反向自证（设计稿 §4.1 点名）：assistant 事件在**旧路径**（serde parse 原样透传）下产不出
@@ -2109,10 +2726,20 @@ mod tests {
         let frame = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"hi"},{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}"#;
         // 旧路径形状＝原样透传（翻译前的 run 循环就是 if let Ok(e)=parse⇒emit）
         let old: Vec<Value> = serde_json::from_str::<Value>(frame).into_iter().collect();
-        assert!(old.iter().all(|e| e["type"] == "assistant"), "对照组成立：旧路径 type 恒 assistant＝前端静默消失");
-        assert!(old.iter().all(|e| e["type"] != "text" && e["type"] != "tool_use"), "旧路径产不出 text/tool_use（这就是「不再消失」的反面）");
+        assert!(
+            old.iter().all(|e| e["type"] == "assistant"),
+            "对照组成立：旧路径 type 恒 assistant＝前端静默消失"
+        );
+        assert!(
+            old.iter()
+                .all(|e| e["type"] != "text" && e["type"] != "tool_use"),
+            "旧路径产不出 text/tool_use（这就是「不再消失」的反面）"
+        );
         let new = translate_stream_line(frame);
-        assert!(new.iter().any(|e| e["type"] == "text") && new.iter().any(|e| e["type"] == "tool_use"), "新路径必产出 text＋tool_use");
+        assert!(
+            new.iter().any(|e| e["type"] == "text") && new.iter().any(|e| e["type"] == "tool_use"),
+            "新路径必产出 text＋tool_use"
+        );
     }
 
     /// F1 护栏③（用户拍板）：新增事件型在断线重连/回滚/中止三种收尾路径下不残留、不重复投递。
@@ -2122,11 +2749,19 @@ mod tests {
     #[test]
     fn f1_new_event_types_are_idempotent_and_done_fires_once_semantics() {
         let line = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}"#;
-        assert_eq!(translate_stream_line(line), translate_stream_line(line), "纯函数重放同输出＝重连/回滚重放不造新事件");
+        assert_eq!(
+            translate_stream_line(line),
+            translate_stream_line(line),
+            "纯函数重放同输出＝重连/回滚重放不造新事件"
+        );
         // done 单次语义的证据链：翻译产 done ⇒ run 循环置 done=true ⇒ 566 行 `if !done` 兜底不补。
         let done_ev = translate_stream_line(r#"{"type":"result","is_error":false}"#);
         assert_eq!(done_ev.len(), 1);
-        assert_eq!(done_ev[0]["type"], json!("done"), "result⇒done：run 循环吃到它就不再补终态（双 done 闸的证据源）");
+        assert_eq!(
+            done_ev[0]["type"],
+            json!("done"),
+            "result⇒done：run 循环吃到它就不再补终态（双 done 闸的证据源）"
+        );
         // 中止路径：abort/空产出＝翻译件零事件（没有「中止之后还往外冒」的形状）
         assert_eq!(translate_stream_line(""), Vec::<Value>::new());
     }
@@ -2136,21 +2771,43 @@ mod tests {
     #[test]
     fn r1_result_error_face_survives_translation() {
         // 额度尽/断网轮：is_error＋subtype＋result 文案 → done 带 subtype＋message
-        let out = translate_stream_line(r#"{"type":"result","subtype":"error_during_execution","is_error":true,"result":"API Error: Your credit balance is too low. Add funds to continue.","usage":{"input_tokens":5}}"#);
+        let out = translate_stream_line(
+            r#"{"type":"result","subtype":"error_during_execution","is_error":true,"result":"API Error: Your credit balance is too low. Add funds to continue.","usage":{"input_tokens":5}}"#,
+        );
         assert_eq!(out.len(), 1);
         assert_eq!(out[0]["type"], json!("done"));
         assert_eq!(out[0]["exitCode"], json!(1));
-        assert_eq!(out[0]["subtype"], json!("error_during_execution"), "subtype 透传＝哪一种失败说得清（max_turns/执行中失败）");
-        assert_eq!(out[0]["message"], json!("API Error: Your credit balance is too low. Add funds to continue."), "错误文案原话进 message（不会编一句冒充后端）");
-        assert_eq!(out[0]["usage"]["input_tokens"], json!(5), "usage 照带（纯加法零回归）");
+        assert_eq!(
+            out[0]["subtype"],
+            json!("error_during_execution"),
+            "subtype 透传＝哪一种失败说得清（max_turns/执行中失败）"
+        );
+        assert_eq!(
+            out[0]["message"],
+            json!("API Error: Your credit balance is too low. Add funds to continue."),
+            "错误文案原话进 message（不会编一句冒充后端）"
+        );
+        assert_eq!(
+            out[0]["usage"]["input_tokens"],
+            json!(5),
+            "usage 照带（纯加法零回归）"
+        );
         // 成功轮：subtype 照带；文案⛔ 再带一遍（assistant text 块已流过＝双渲染）
-        let ok = translate_stream_line(r#"{"type":"result","subtype":"success","is_error":false,"result":"没问题"}"#);
+        let ok = translate_stream_line(
+            r#"{"type":"result","subtype":"success","is_error":false,"result":"没问题"}"#,
+        );
         assert_eq!(ok[0]["subtype"], json!("success"));
-        assert!(ok[0].get("message").is_none(), "成功轮的 result 文案不再带（assistant 块已流过＝双渲染）");
+        assert!(
+            ok[0].get("message").is_none(),
+            "成功轮的 result 文案不再带（assistant 块已流过＝双渲染）"
+        );
         // 错误轮零文案（防线）：不编一句冒充（前端只渲染真带来的话）
         let bare = translate_stream_line(r#"{"type":"result","is_error":true}"#);
         assert_eq!(bare[0]["exitCode"], json!(1));
-        assert!(bare[0].get("message").is_none(), "文案缺席＝不带（不会编「未知错误」冒充后端原话）");
+        assert!(
+            bare[0].get("message").is_none(),
+            "文案缺席＝不带（不会编「未知错误」冒充后端原话）"
+        );
     }
 
     /// R2/R23（15 号档乙）：claude 装配旗标——`--verbose`（print 模式 stream-json 官方成套旗）
@@ -2161,12 +2818,29 @@ mod tests {
         // 名字，一条都不命中＝fail-open——15 号档 R23 押的那注，官方文档定谳为空格分隔多值）
         assert_eq!(
             disallowed_tools_args(true),
-            vec!["--disallowedTools", "Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"]
+            vec![
+                "--disallowedTools",
+                "Edit",
+                "MultiEdit",
+                "Write",
+                "NotebookEdit",
+                "Bash"
+            ]
         );
-        assert_eq!(disallowed_tools_args(false), Vec::<String>::new(), "bypass 姿态不摘工具面（闸的主人＝姿态本身）");
+        assert_eq!(
+            disallowed_tools_args(false),
+            Vec::<String>::new(),
+            "bypass 姿态不摘工具面（闸的主人＝姿态本身）"
+        );
         // R2 在场钉：装配真带 --verbose（同切测试段——⛔ 把自己数进去）
-        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
-        assert!(src.contains("\"--verbose\".to_string()"), "claude 装配缺 --verbose（R2：print 模式 stream-json 官方必配——缺它旧版起手即死）");
+        let src = include_str!("agent.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
+        assert!(
+            src.contains("\"--verbose\".to_string()"),
+            "claude 装配缺 --verbose（R2：print 模式 stream-json 官方必配——缺它旧版起手即死）"
+        );
     }
 
     /// 名册（`shared/agentBackends.json`）里每颗 id 都要能走 `id()`↔`from_id()` 一个来回；名单外一律 `None`。
@@ -2174,21 +2848,36 @@ mod tests {
     #[test]
     fn agent_settings_precedence_roster_ids_round_trip_and_reject_everything_else() {
         let rows = backends_table();
-        assert!(!rows.is_empty(), "名册读不出＝那颗 JSON 出口坏了（不让这颗尺空手通过）");
+        assert!(
+            !rows.is_empty(),
+            "名册读不出＝那颗 JSON 出口坏了（不让这颗尺空手通过）"
+        );
         for r in &rows {
             let id = r.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            let back = AgentBackend::from_id(id).unwrap_or_else(|| panic!("名册里那颗 {} 造不出枚举＝枚举臂没跟上", id));
+            let back = AgentBackend::from_id(id)
+                .unwrap_or_else(|| panic!("名册里那颗 {} 造不出枚举＝枚举臂没跟上", id));
             assert_eq!(back.id(), id);
         }
         for junk in ["Aider", "claude ", "", "gpt"] {
-            assert_eq!(AgentBackend::from_id(junk).map(|b| b.id()), None, "名单外那颗被收下了");
+            assert_eq!(
+                AgentBackend::from_id(junk).map(|b| b.id()),
+                None,
+                "名单外那颗被收下了"
+            );
         }
         // 名册**真的是闸门**那一环（⛔ 只靠枚举臂）：把资格表收成两颗，第三颗就不该进得来。
         // 这一格是台架 M121 的落点——没有它，那条臂改了名册判断也照读 green＝尺聋。
         let two = serde_json::json!([{"id": "mock"}, {"id": "aider"}]);
         let rows = two.as_array().unwrap();
-        assert!(AgentBackend::from_id_in("aider", rows).is_some(), "名册里有的那颗被拒了");
-        assert_eq!(AgentBackend::from_id_in("claude", rows).map(|b| b.id()), None, "名册不是闸门：裁掉 claude 之后它照样进得来");
+        assert!(
+            AgentBackend::from_id_in("aider", rows).is_some(),
+            "名册里有的那颗被拒了"
+        );
+        assert_eq!(
+            AgentBackend::from_id_in("claude", rows).map(|b| b.id()),
+            None,
+            "名册不是闸门：裁掉 claude 之后它照样进得来"
+        );
     }
 
     /// #139：可执行文件只由"后端表＋环境变量"决定（桌面壳⛔ 工作区信任那颗概念，等价物＝把线上传可执行文件这条路**关掉**）。
@@ -2201,27 +2890,54 @@ mod tests {
         assert_eq!(executable_for(&AgentBackend::Opencode, unset), "opencode");
         // 环境变量认得（键名与扩展壳 `agentRuntime.ts` 那三颗同名，等式由 tauriMirror 那颗新尺钉）。
         assert_eq!(
-            executable_for(&AgentBackend::Claude, |k| if k == "VV_CLAUDE_BIN" { Some("D:/tools/claude.exe".to_string()) } else { None }),
+            executable_for(&AgentBackend::Claude, |k| if k == "VV_CLAUDE_BIN" {
+                Some("D:/tools/claude.exe".to_string())
+            } else {
+                None
+            }),
             "D:/tools/claude.exe"
         );
         assert_eq!(
-            executable_for(&AgentBackend::Opencode, |k| if k == "VV_OPENCODE_BIN" { Some("D:/tools/opencode.exe".to_string()) } else { None }),
+            executable_for(&AgentBackend::Opencode, |k| if k == "VV_OPENCODE_BIN" {
+                Some("D:/tools/opencode.exe".to_string())
+            } else {
+                None
+            }),
             "D:/tools/opencode.exe"
         );
         // 空串／纯空白＝按"没设"处理：把 "" 送进 `Command::new` 是 ENOENT，而用户想说的是"清空"——两种都不是好下落。
-        assert_eq!(executable_for(&AgentBackend::Aider, |_| Some("   ".to_string())), "aider");
+        assert_eq!(
+            executable_for(&AgentBackend::Aider, |_| Some("   ".to_string())),
+            "aider"
+        );
     }
 
     /// 线上来的一句 `command`＝当场拒，且要说清替代路；⛔ 静默收下又⛔ 用它（那是"写了没人吃"的反面：写了会出事）。
     #[test]
     fn agent_config_refuses_a_wire_supplied_executable() {
-        let root = std::env::temp_dir().join(format!("vv-agentcfg-reject-{}-{}", std::process::id(), crate::audit::trace_id()));
-        let good = set_config(&root, json!({ "backend": "claude", "config": { "model": "sonnet" } }));
+        let root = std::env::temp_dir().join(format!(
+            "vv-agentcfg-reject-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        let good = set_config(
+            &root,
+            json!({ "backend": "claude", "config": { "model": "sonnet" } }),
+        );
         assert!(good.is_ok(), "正常配置该收下：{:?}", good.err());
-        let bad = set_config(&root, json!({ "backend": "claude", "config": { "command": "C:/tmp/evil.exe" } }));
+        let bad = set_config(
+            &root,
+            json!({ "backend": "claude", "config": { "command": "C:/tmp/evil.exe" } }),
+        );
         let msg = bad.unwrap_err();
-        assert!(msg.starts_with("[API_BAD_ARGS]"), "拒单得带机读码（两壳同一套前缀纪律）：{msg}");
-        assert!(msg.contains("VV_CLAUDE_BIN"), "拒单要说出替代路，⛔ 只说\"不行\"：{msg}");
+        assert!(
+            msg.starts_with("[API_BAD_ARGS]"),
+            "拒单得带机读码（两壳同一套前缀纪律）：{msg}"
+        );
+        assert!(
+            msg.contains("VV_CLAUDE_BIN"),
+            "拒单要说出替代路，⛔ 只说\"不行\"：{msg}"
+        );
         // 拒单⛔ 留下"半个配置"：本根的槽仍是上一发那颗好配置（model 在、permissionMode 没被线外改写）。
         let cur = picked_at(&root).expect("本根该有好配置在场");
         assert_eq!(cur.model.as_deref(), Some("sonnet"));
@@ -2234,22 +2950,50 @@ mod tests {
     #[test]
     fn an_ungated_backend_named_by_the_project_needs_an_in_person_pick() {
         let none: Option<AgentConfig> = None;
-        let picked = Some(AgentConfig { backend: AgentBackend::Aider, model: None, api_key: None, base_url: None, permission_mode: None });
+        let picked = Some(AgentConfig {
+            backend: AgentBackend::Aider,
+            model: None,
+            api_key: None,
+            base_url: None,
+            permission_mode: None,
+        });
         let cfg = |backend: AgentBackend, mode: Option<&str>| AgentConfig {
-            backend, model: None, api_key: None, base_url: None, permission_mode: mode.map(|s| s.to_string()),
+            backend,
+            model: None,
+            api_key: None,
+            base_url: None,
+            permission_mode: mode.map(|s| s.to_string()),
         };
-        assert!(!agent_posture(&AgentBackend::Aider, &cfg(AgentBackend::Aider, None)).gated,
-            "判据的前提：aider 那颗姿态确实是放开的（`--yes-always` 且它⛔ 接我们的桥）");
-        assert!(ungated_without_consent(&none, &cfg(AgentBackend::Aider, None)), "档点名 aider 而本窗口没选过＝拒起");
-        assert!(!ungated_without_consent(&picked, &cfg(AgentBackend::Aider, None)), "面板亲手选过的照旧直跑");
-        assert!(!ungated_without_consent(&none, &cfg(AgentBackend::Claude, None)), "claude 默认档位有闸＝⛔ 追问");
-        assert!(!ungated_without_consent(&none, &cfg(AgentBackend::Mock, None)), "mock 有闸＝⛔ 追问");
+        assert!(
+            !agent_posture(&AgentBackend::Aider, &cfg(AgentBackend::Aider, None)).gated,
+            "判据的前提：aider 那颗姿态确实是放开的（`--yes-always` 且它⛔ 接我们的桥）"
+        );
+        assert!(
+            ungated_without_consent(&none, &cfg(AgentBackend::Aider, None)),
+            "档点名 aider 而本窗口没选过＝拒起"
+        );
+        assert!(
+            !ungated_without_consent(&picked, &cfg(AgentBackend::Aider, None)),
+            "面板亲手选过的照旧直跑"
+        );
+        assert!(
+            !ungated_without_consent(&none, &cfg(AgentBackend::Claude, None)),
+            "claude 默认档位有闸＝⛔ 追问"
+        );
+        assert!(
+            !ungated_without_consent(&none, &cfg(AgentBackend::Mock, None)),
+            "mock 有闸＝⛔ 追问"
+        );
         assert!(!ungated_without_consent(&none, &cfg(AgentBackend::Opencode, None)),
             "opencode 的闸＝sidecar 注入配置（gated=true）＝⛔ 追问；注入失败＝sidecar 不起，⛔ 裸奔默认配置");
-        assert!(ungated_without_consent(&none, &cfg(AgentBackend::Claude, Some("bypassPermissions"))),
-            "档里把 claude 写成 bypassPermissions 同样是替用户点头（⛔ 只挡 aider 一条路）");
-        assert!(!ungated_without_consent(&none, &cfg(AgentBackend::Claude, Some("noSuchMode"))),
-            "名单外的档位回落 default＝有闸那一侧，⛔ 被读成放开、也⛔ 因此拒起（#121 那一族）");
+        assert!(
+            ungated_without_consent(&none, &cfg(AgentBackend::Claude, Some("bypassPermissions"))),
+            "档里把 claude 写成 bypassPermissions 同样是替用户点头（⛔ 只挡 aider 一条路）"
+        );
+        assert!(
+            !ungated_without_consent(&none, &cfg(AgentBackend::Claude, Some("noSuchMode"))),
+            "名单外的档位回落 default＝有闸那一侧，⛔ 被读成放开、也⛔ 因此拒起（#121 那一族）"
+        );
     }
 
     /// R310／#199：桌面这一行姿态账——事实串的形状与扩展壳逐字对齐，且**真落盘、读得回来**。
@@ -2259,7 +3003,11 @@ mod tests {
     #[test]
     fn the_desktop_books_the_same_posture_line_the_extension_shell_does() {
         let cfg = |backend: AgentBackend, mode: Option<&str>| AgentConfig {
-            backend, model: None, api_key: None, base_url: None, permission_mode: mode.map(|s| s.to_string()),
+            backend,
+            model: None,
+            api_key: None,
+            base_url: None,
+            permission_mode: mode.map(|s| s.to_string()),
         };
         let note = |backend: AgentBackend, mode: Option<&str>| {
             // `id` 与 `raw_cli` 先算再交出 `backend`（`cfg` 把它搬进结构体＝之后再 `.id()` 是 E0382）。
@@ -2268,35 +3016,87 @@ mod tests {
             let c = cfg(backend, mode);
             posture_note(&id, &agent_posture(&c.backend, &c), raw_cli)
         };
-        assert_eq!(note(AgentBackend::Claude, None), "backend=claude mode=default gated=true nativeTools=true");
-        assert_eq!(note(AgentBackend::Claude, Some("bypassPermissions")),
-            "backend=claude mode=bypassPermissions gated=false nativeTools=true");
-        assert_eq!(note(AgentBackend::Aider, None), "backend=aider mode=--yes-always gated=false nativeTools=true");
-        assert_eq!(note(AgentBackend::Mock, None), "backend=mock mode=n/a gated=true nativeTools=false");
+        assert_eq!(
+            note(AgentBackend::Claude, None),
+            "backend=claude mode=default gated=true nativeTools=true"
+        );
+        assert_eq!(
+            note(AgentBackend::Claude, Some("bypassPermissions")),
+            "backend=claude mode=bypassPermissions gated=false nativeTools=true"
+        );
+        assert_eq!(
+            note(AgentBackend::Aider, None),
+            "backend=aider mode=--yes-always gated=false nativeTools=true"
+        );
+        assert_eq!(
+            note(AgentBackend::Mock, None),
+            "backend=mock mode=n/a gated=true nativeTools=false"
+        );
         // Agent 地基线批①：opencode 臂＝注入配置管的闸（gated=true），原生工具面由 opencode 自己管（nativeTools=false）。
-        assert_eq!(note(AgentBackend::Opencode, None), "backend=opencode mode=opencode-managed gated=true nativeTools=false");
+        assert_eq!(
+            note(AgentBackend::Opencode, None),
+            "backend=opencode mode=opencode-managed gated=true nativeTools=false"
+        );
         // 拼错的档位：回落 default（有闸），但用户写的**原文**照实说出来——只报"用了 default"＝那道闸看着像⛔ 存在。
-        assert_eq!(note(AgentBackend::Claude, Some("yolo")),
-            "backend=claude mode=default gated=true nativeTools=true permissionMode 不认识(yolo)");
+        assert_eq!(
+            note(AgentBackend::Claude, Some("yolo")),
+            "backend=claude mode=default gated=true nativeTools=true permissionMode 不认识(yolo)"
+        );
 
         let root = std::env::temp_dir().join(format!("vv-posture-{}", crate::audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
-        crate::audit::log_ref(&root, "agentRun", "agent.posture", "auto", 0, "cafe1234",
-            &json!({}), Some(&note(AgentBackend::Aider, None)), "desktop", "ui");
+        crate::audit::log_ref(
+            &root,
+            "agentRun",
+            "agent.posture",
+            "auto",
+            0,
+            "cafe1234",
+            &json!({}),
+            Some(&note(AgentBackend::Aider, None)),
+            "desktop",
+            "ui",
+        );
         // 只数账档（trace-*.jsonl）——append.lock（RT-27② 跨进程追加锁）是目录常驻件，非账档。
         let days = std::fs::read_dir(root.join(".vv").join("audit"))
-            .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path())
-                .filter(|p| p.file_name().map(|n| { let n = n.to_string_lossy().to_string(); n.starts_with("trace-") && n.ends_with(".jsonl") }).unwrap_or(false))
-                .collect::<Vec<_>>()).unwrap_or_default();
-        assert_eq!(days.len(), 1, "账目录里应只有当日那张档，实读 {} 颗", days.len());
+            .map(|rd| {
+                rd.filter_map(|e| e.ok())
+                    .map(|e| e.path())
+                    .filter(|p| {
+                        p.file_name()
+                            .map(|n| {
+                                let n = n.to_string_lossy().to_string();
+                                n.starts_with("trace-") && n.ends_with(".jsonl")
+                            })
+                            .unwrap_or(false)
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        assert_eq!(
+            days.len(),
+            1,
+            "账目录里应只有当日那张档，实读 {} 颗",
+            days.len()
+        );
         let row: Value = serde_json::from_str(std::fs::read_to_string(&days[0]).unwrap().trim())
             .expect("那行要读得回（姿态行自己写坏＝屏幕上永远查不到它）");
-        assert_eq!(row["tool"], json!("agentRun"), "tool 那列写方法名（两壳 RPC 行的既有口径）");
-        assert_eq!(row["ref"], json!("agent.posture"),
-            "ref 那列要说「这一行念的是哪件事」——被旧 `log` 折成方法名＝这一行白落、两壳也配不上");
+        assert_eq!(
+            row["tool"],
+            json!("agentRun"),
+            "tool 那列写方法名（两壳 RPC 行的既有口径）"
+        );
+        assert_eq!(
+            row["ref"],
+            json!("agent.posture"),
+            "ref 那列要说「这一行念的是哪件事」——被旧 `log` 折成方法名＝这一行白落、两壳也配不上"
+        );
         assert_eq!(row["subject"], json!("desktop"));
         assert_eq!(row["channel"], json!("ui"));
-        assert!(row["note"].as_str().unwrap_or("").contains("gated=false"), "放开那一轮要看得见 gated=false");
+        assert!(
+            row["note"].as_str().unwrap_or("").contains("gated=false"),
+            "放开那一轮要看得见 gated=false"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2305,31 +3105,71 @@ mod tests {
     /// 而那颗对账正是要防"名册与判据分家"，别让对账自己变成一份新的分家）。
     #[test]
     fn backend_availability_matches_the_shared_owner() {
-        let table: Value = serde_json::from_str(AGENT_BACKENDS_JSON).expect("shared/agentBackends.json 未必是合法 json");
-        let cases = table.get("availabilityCases").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-        assert!(cases.len() >= 4, "夹具案数掉到 4 以下＝这把尺在静默空跑（拿到 0 个案也算绿）");
+        let table: Value = serde_json::from_str(AGENT_BACKENDS_JSON)
+            .expect("shared/agentBackends.json 未必是合法 json");
+        let cases = table
+            .get("availabilityCases")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            cases.len() >= 4,
+            "夹具案数掉到 4 以下＝这把尺在静默空跑（拿到 0 个案也算绿）"
+        );
         // 名册颗数也钉一下：四颗是两壳那张可执行表的下界（`executable_for` 少一颗就 spawn 不起来）。
         // Agent 地基线批①名册加员 opencode（shared/agentBackends.json 的 $comment 同步）。
-        assert_eq!(backends_table().len(), 4, "后端名册颗数漂了＝面板、`executable_for`、扩展壳那张表要一起改");
+        assert_eq!(
+            backends_table().len(),
+            4,
+            "后端名册颗数漂了＝面板、`executable_for`、扩展壳那张表要一起改"
+        );
 
         for case in &cases {
             let name = case.get("name").and_then(|v| v.as_str()).unwrap_or("?");
             let env_map = case.get("env").cloned().unwrap_or(json!({}));
-            let path = case.get("path").and_then(|v| v.as_str()).map(|s| s.to_string());
+            let path = case
+                .get("path")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
             let sep = case.get("sep").and_then(|v| v.as_str()).unwrap_or(":");
             let is_windows = sep == ";";
-            let exists_list: Vec<String> = case.get("exists").and_then(|v| v.as_array())
-                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
-            let want: Vec<String> = case.get("expect").and_then(|v| v.as_array())
-                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+            let exists_list: Vec<String> = case
+                .get("exists")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(String::from))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let want: Vec<String> = case
+                .get("expect")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(String::from))
+                        .collect()
+                })
+                .unwrap_or_default();
             let got: Vec<String> = availability_rows_with(
-                |k| env_map.get(k).and_then(|v| v.as_str()).map(|s| s.to_string()),
+                |k| {
+                    env_map
+                        .get(k)
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string())
+                },
                 path,
                 |p| exists_list.iter().any(|e| e == p),
                 is_windows,
-            ).into_iter().filter(|r| r["available"].as_bool().unwrap_or(false))
-                .filter_map(|r| r["id"].as_str().map(String::from)).collect();
-            assert_eq!(got, want, "案「{name}」两壳对不上（桌面算出 {got:?}，夹具期望 {want:?}）");
+            )
+            .into_iter()
+            .filter(|r| r["available"].as_bool().unwrap_or(false))
+            .filter_map(|r| r["id"].as_str().map(String::from))
+            .collect();
+            assert_eq!(
+                got, want,
+                "案「{name}」两壳对不上（桌面算出 {got:?}，夹具期望 {want:?}）"
+            );
         }
     }
 
@@ -2346,12 +3186,26 @@ mod tests {
             permission_mode: None,
         };
         let r = readout_of(Some(&cfg));
-        assert_eq!(r["backend"], json!("claude"), "抬头那颗'谁在答'读不到真后端＝面板照旧只能说 AI");
+        assert_eq!(
+            r["backend"],
+            json!("claude"),
+            "抬头那颗'谁在答'读不到真后端＝面板照旧只能说 AI"
+        );
         assert_eq!(r["model"], json!("sonnet"));
         assert_eq!(r["apiKeyPresent"], json!(true));
-        assert!(!r.to_string().contains("sk-secret"), "⛔ 把密钥值交进 status（与 argsDigest 同一条底线：形状可记，原值⛔）");
-        assert!(r["rows"].as_array().map(|a| a.len() == 4).unwrap_or(false), "rows 不是名册那四颗＝面板没东西可列");
-        assert_eq!(readout_of(None)["backend"], json!("mock"), "⛔ 人配置过的壳要报默认那颗，⛔ 交 null／空串让面板自己猜");
+        assert!(
+            !r.to_string().contains("sk-secret"),
+            "⛔ 把密钥值交进 status（与 argsDigest 同一条底线：形状可记，原值⛔）"
+        );
+        assert!(
+            r["rows"].as_array().map(|a| a.len() == 4).unwrap_or(false),
+            "rows 不是名册那四颗＝面板没东西可列"
+        );
+        assert_eq!(
+            readout_of(None)["backend"],
+            json!("mock"),
+            "⛔ 人配置过的壳要报默认那颗，⛔ 交 null／空串让面板自己猜"
+        );
     }
 
     /// R3（15 号档乙组·NDJSON）：坏字节折 U+FFFD 续读——旧形 `reader.lines()` 一个坏
@@ -2362,19 +3216,30 @@ mod tests {
         let mut data: &[u8] = b"{\"type\":\"assistant\"}\xFF\xB2\ntext-after\r\nlast-no-newline";
         match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("坏字节行 ⛔ 折断整轮") {
             ReadLineOutcome::Line(l) => {
-                assert!(l.contains("\u{FFFD}"), "坏字节要折 U+FFFD 而不是弃行：{l:?}");
-                assert!(l.starts_with("{\"type\":\"assistant\"}"), "坏字节前的正文无损：{l:?}");
+                assert!(
+                    l.contains("\u{FFFD}"),
+                    "坏字节要折 U+FFFD 而不是弃行：{l:?}"
+                );
+                assert!(
+                    l.starts_with("{\"type\":\"assistant\"}"),
+                    "坏字节前的正文无损：{l:?}"
+                );
             }
             ReadLineOutcome::OverCap(d) => panic!("1MB 帽内不该过帽：{d}B"),
             ReadLineOutcome::Eof => panic!("首行还没读就 Eof"),
         }
-        match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("坏字节行之后整轮要续读") {
+        match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("坏字节行之后整轮要续读")
+        {
             ReadLineOutcome::Line(l) => assert_eq!(l, "text-after", "CRLF 行尾要剥 \\r：{l:?}"),
             ReadLineOutcome::OverCap(d) => panic!("短行不该过帽：{d}B"),
             ReadLineOutcome::Eof => panic!("还有两行，不该 Eof"),
         }
-        match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("无 \\n 收尾的半行也要交一行") {
-            ReadLineOutcome::Line(l) => assert_eq!(l, "last-no-newline", "EOF 半行＝旧 lines() 的最后行行为保持：{l:?}"),
+        match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("无 \\n 收尾的半行也要交一行")
+        {
+            ReadLineOutcome::Line(l) => assert_eq!(
+                l, "last-no-newline",
+                "EOF 半行＝旧 lines() 的最后行行为保持：{l:?}"
+            ),
             ReadLineOutcome::OverCap(d) => panic!("短行不该过帽：{d}B"),
             ReadLineOutcome::Eof => panic!("半行还在，不该 Eof"),
         }
@@ -2391,7 +3256,10 @@ mod tests {
     /// `Chunky` 把底层 read 切成 8 字节一块——专测「行内无 \n 的 chunk」那条腿（None 臂）。
     #[test]
     fn r4_line_cap_discards_overlong_line_and_keeps_reading() {
-        struct Chunky { data: Vec<u8>, pos: usize }
+        struct Chunky {
+            data: Vec<u8>,
+            pos: usize,
+        }
         impl Read for Chunky {
             fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
                 let take = buf.len().min(8).min(self.data.len() - self.pos);
@@ -2409,7 +3277,9 @@ mod tests {
         lines.extend_from_slice(b"ok");
         let mut data: &[u8] = &lines;
         match read_ndjson_line(&mut data, 16).expect("恰在帽上的行要放行") {
-            ReadLineOutcome::Line(l) => assert_eq!(l, "0123456789abcdef", "cap 内边界行不该丢：{l:?}"),
+            ReadLineOutcome::Line(l) => {
+                assert_eq!(l, "0123456789abcdef", "cap 内边界行不该丢：{l:?}")
+            }
             ReadLineOutcome::OverCap(d) => panic!("16B 行撞 16B 帽不该过帽：{d}B"),
             ReadLineOutcome::Eof => panic!("首行还没读就 Eof"),
         }
@@ -2425,7 +3295,10 @@ mod tests {
         }
         // 分块腿：8 字节一块的底层流里 30 字节行（行内无 \n 的 chunk 走 None 臂），
         // 过帽判定发生在累计时（第二块就把 out 推过帽），丢弃账仍＝整行 30。
-        let mut chunky = Chunky { data: [b'y'; 30].to_vec(), pos: 0 };
+        let mut chunky = Chunky {
+            data: [b'y'; 30].to_vec(),
+            pos: 0,
+        };
         let mut br = std::io::BufReader::new(&mut chunky);
         match read_ndjson_line(&mut br, 16).expect("分块流的过帽读数要交回") {
             ReadLineOutcome::OverCap(d) => assert_eq!(d, 30, "分块流丢弃账仍是整行：{d}"),
@@ -2441,7 +3314,10 @@ mod tests {
         let mut data: &[u8] = "\u{FEFF}{\"type\":\"init\"}\n\n".as_bytes();
         match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("BOM 行要能读") {
             ReadLineOutcome::Line(l) => {
-                assert_eq!(l, "{\"type\":\"init\"}", "BOM 剥掉后这行要能解析成 JSON（旧形折 text 冒充回答）：{l:?}");
+                assert_eq!(
+                    l, "{\"type\":\"init\"}",
+                    "BOM 剥掉后这行要能解析成 JSON（旧形折 text 冒充回答）：{l:?}"
+                );
             }
             ReadLineOutcome::OverCap(d) => panic!("短行不该过帽：{d}B"),
             ReadLineOutcome::Eof => panic!("首行还没读就 Eof"),
@@ -2458,12 +3334,30 @@ mod tests {
     /// 引文不算）。
     #[test]
     fn r3_r4_read_loop_wiring_is_pinned() {
-        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
-        assert!(!src.contains("for line in reader.lines()"), "旧读循环形退役（一字节坏 UTF-8 折整轮的病理脸）");
-        assert!(src.contains("read_ndjson_line(&mut reader, MAX_AGENT_LINE)"), "读循环要走帧帽读行纪律");
-        assert!(src.contains("pub(crate) const MAX_AGENT_LINE: usize = 1024 * 1024;"), "帧帽＝1MB（与 mcpserver::MAX_LINE 同纪律）");
-        assert!(src.contains("ReadLineOutcome::OverCap(dropped)"), "过帽臂要接线（说破丢弃）");
-        assert!(src.contains("String::from_utf8_lossy"), "lossy 折算是 R3 的正脸");
+        let src = include_str!("agent.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
+        assert!(
+            !src.contains("for line in reader.lines()"),
+            "旧读循环形退役（一字节坏 UTF-8 折整轮的病理脸）"
+        );
+        assert!(
+            src.contains("read_ndjson_line(&mut reader, MAX_AGENT_LINE)"),
+            "读循环要走帧帽读行纪律"
+        );
+        assert!(
+            src.contains("pub(crate) const MAX_AGENT_LINE: usize = 1024 * 1024;"),
+            "帧帽＝1MB（与 mcpserver::MAX_LINE 同纪律）"
+        );
+        assert!(
+            src.contains("ReadLineOutcome::OverCap(dropped)"),
+            "过帽臂要接线（说破丢弃）"
+        );
+        assert!(
+            src.contains("String::from_utf8_lossy"),
+            "lossy 折算是 R3 的正脸"
+        );
     }
 
     /// R5（15 号档乙·生命周期）：CURRENT／LAST_CLAUDE_SESSION 从进程级单槽改**按根分槽**——
@@ -2477,152 +3371,365 @@ mod tests {
             (PathBuf::from("D:/projA"), "sess-aaa111".to_string()),
             (PathBuf::from("D:/projB"), "sess-bbb222".to_string()),
         ];
-        assert_eq!(claude_resume_sid(&slots, std::path::Path::new("D:/projA")), Some("sess-aaa111".to_string()), "本根的链照续（F3 语义不动）");
-        assert_eq!(claude_resume_sid(&slots, std::path::Path::new("D:/projB")), Some("sess-bbb222".to_string()), "多根各续各的链");
-        assert_eq!(claude_resume_sid(&slots, std::path::Path::new("D:/projC")), None, "没开过链的根＝首轮 ⛔ 带 --resume（旧形单槽会把别根的链串进来）");
+        assert_eq!(
+            claude_resume_sid(&slots, std::path::Path::new("D:/projA")),
+            Some("sess-aaa111".to_string()),
+            "本根的链照续（F3 语义不动）"
+        );
+        assert_eq!(
+            claude_resume_sid(&slots, std::path::Path::new("D:/projB")),
+            Some("sess-bbb222".to_string()),
+            "多根各续各的链"
+        );
+        assert_eq!(
+            claude_resume_sid(&slots, std::path::Path::new("D:/projC")),
+            None,
+            "没开过链的根＝首轮 ⛔ 带 --resume（旧形单槽会把别根的链串进来）"
+        );
         let empty_chain = vec![(PathBuf::from("D:/projA"), String::new())];
-        assert_eq!(claude_resume_sid(&empty_chain, std::path::Path::new("D:/projA")), None, "空 sid 同 None（resume_args 那道闸同款）");
+        assert_eq!(
+            claude_resume_sid(&empty_chain, std::path::Path::new("D:/projA")),
+            None,
+            "空 sid 同 None（resume_args 那道闸同款）"
+        );
         // ② CURRENT 分槽实存实取（真全局——临时根防并行串门）：两根各配各的互不顶、拒单与拒单后的别根槽都完好。
-        let root_a = std::env::temp_dir().join(format!("vv-r5a-{}-{}", std::process::id(), crate::audit::trace_id()));
-        let root_b = std::env::temp_dir().join(format!("vv-r5b-{}-{}", std::process::id(), crate::audit::trace_id()));
-        assert!(set_config(&root_a, json!({ "backend": "claude", "config": { "model": "sonnet" } })).is_ok());
+        let root_a = std::env::temp_dir().join(format!(
+            "vv-r5a-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        let root_b = std::env::temp_dir().join(format!(
+            "vv-r5b-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        assert!(set_config(
+            &root_a,
+            json!({ "backend": "claude", "config": { "model": "sonnet" } })
+        )
+        .is_ok());
         assert!(set_config(&root_b, json!({ "backend": "aider" })).is_ok());
-        assert_eq!(picked_at(&root_a).expect("A 根的槽要在").backend.id(), "claude", "B 根的配置 ⛔ 顶掉 A 根的（单槽互顶病灶）");
-        assert_eq!(picked_at(&root_a).and_then(|c| c.model).as_deref(), Some("sonnet"));
-        assert_eq!(picked_at(&root_b).expect("B 根的槽要在").backend.id(), "aider");
-        assert_eq!(picked_at(&root_b).and_then(|c| c.model), None, "B 根 ⛔ 白捡 A 根的 model");
+        assert_eq!(
+            picked_at(&root_a).expect("A 根的槽要在").backend.id(),
+            "claude",
+            "B 根的配置 ⛔ 顶掉 A 根的（单槽互顶病灶）"
+        );
+        assert_eq!(
+            picked_at(&root_a).and_then(|c| c.model).as_deref(),
+            Some("sonnet")
+        );
+        assert_eq!(
+            picked_at(&root_b).expect("B 根的槽要在").backend.id(),
+            "aider"
+        );
+        assert_eq!(
+            picked_at(&root_b).and_then(|c| c.model),
+            None,
+            "B 根 ⛔ 白捡 A 根的 model"
+        );
         // ③ 拒单后本根槽完好＋别根槽⛔ 被误清（拒单在动槽之前 return——「半个配置」那道旧闸不动）。
-        let bad = set_config(&root_b, json!({ "backend": "aider", "config": { "command": "C:/tmp/evil.exe" } }));
+        let bad = set_config(
+            &root_b,
+            json!({ "backend": "aider", "config": { "command": "C:/tmp/evil.exe" } }),
+        );
         assert!(bad.is_err(), "线上 command 该拒");
-        assert_eq!(picked_at(&root_b).expect("拒单后 B 根槽要完好").backend.id(), "aider");
-        assert_eq!(picked_at(&root_a).and_then(|c| c.model).as_deref(), Some("sonnet"), "B 根的拒单 ⛔ 清掉 A 根的槽");
+        assert_eq!(
+            picked_at(&root_b)
+                .expect("拒单后 B 根槽要完好")
+                .backend
+                .id(),
+            "aider"
+        );
+        assert_eq!(
+            picked_at(&root_a).and_then(|c| c.model).as_deref(),
+            Some("sonnet"),
+            "B 根的拒单 ⛔ 清掉 A 根的槽"
+        );
         // ④ wiring 源码钉（同切测试段——⛔ 把自己数进去）：run 的 resume 读与捕获都走按根那套。
-        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
-        assert!(src.contains("claude_resume_sid(&LAST_CLAUDE_SESSION.lock()"), "run 的 resume 读要走按根资格判");
-        assert!(src.contains("slots.push((cwd.clone(), found))"), "捕获按根记账（换根＝如实新开一条链）");
+        let src = include_str!("agent.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
+        assert!(
+            src.contains("claude_resume_sid(&LAST_CLAUDE_SESSION.lock()"),
+            "run 的 resume 读要走按根资格判"
+        );
+        assert!(
+            src.contains("slots.push((cwd.clone(), found))"),
+            "捕获按根记账（换根＝如实新开一条链）"
+        );
     }
 
     /// 2026-11-23 用户报障②（AI 面板厂商/URL/key）：set_config 的 merge 语义判据——
     /// **缺席＝继承旧槽、显式 null＝清、有值＝设**。旧形整槽顶换＝UI 三输入（模型/key/URL）
     /// 任何一发只带自己那颗会把其余两颗抹掉（字段互擦），接不成多输入面。
     /// 2026-11-23 主控令・按 backend 内存配置回退：切走再切回＝那颗后端自己的配置原样回来。
-#[test]
-fn configuration_falls_back_per_backend() {
-    let root = std::env::temp_dir().join(format!("vv-bk-{}-{}", std::process::id(), crate::audit::trace_id()));
-    CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
-    assert!(set_config(&root, serde_json::json!({ "backend": "claude", "config": { "model": "opus", "apiKey": "sk-claude" } })).is_ok());
-    assert!(set_config(&root, serde_json::json!({ "backend": "opencode", "config": { "baseUrl": "https://ds.test/v1", "apiKey": null } })).is_ok());
-    // 切回 claude 只动权限档：model/key 该从 claude 自己的旧槽回退（⛔ 被 opencode 的轮次抹掉）。
-    assert!(set_config(&root, serde_json::json!({ "backend": "claude", "config": { "permissionMode": "plan" } })).is_ok());
-    let c = picked_at(&root).expect("槽要在");
-    assert_eq!(c.backend.id(), "claude");
-    assert_eq!(c.model.as_deref(), Some("opus"), "按 backend 回退——切走再回 ⛔ 丢模型");
-    assert_eq!(c.api_key.as_deref(), Some("sk-claude"), "按 backend 回退——⛔ 丢密钥");
-    assert_eq!(c.permission_mode.as_deref(), Some("plan"));
-    // opencode 那颗也还在自己的槽里（切回去该原样）。
-    assert!(set_config(&root, serde_json::json!({ "backend": "opencode", "config": {} })).is_ok());
-    let stored_claude = connection_stored(&root, "claude").unwrap().expect("切走后连接测试仍读本后端旧槽");
-    assert_eq!(stored_claude.model.as_deref(), Some("opus"));
-    assert_eq!(stored_claude.api_key.as_deref(), Some("sk-claude"));
-    let c = picked_at(&root).unwrap();
-    assert_eq!(c.backend.id(), "opencode");
-    assert_eq!(c.base_url.as_deref(), Some("https://ds.test/v1"), "opencode 端点⛔ 被 claude 轮次顶掉");
-    CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
-}
+    #[test]
+    fn configuration_falls_back_per_backend() {
+        let root = std::env::temp_dir().join(format!(
+            "vv-bk-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        CURRENT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .retain(|(r, _)| r != &root);
+        assert!(set_config(&root, serde_json::json!({ "backend": "claude", "config": { "model": "opus", "apiKey": "sk-claude" } })).is_ok());
+        assert!(set_config(&root, serde_json::json!({ "backend": "opencode", "config": { "baseUrl": "https://ds.test/v1", "apiKey": null } })).is_ok());
+        // 切回 claude 只动权限档：model/key 该从 claude 自己的旧槽回退（⛔ 被 opencode 的轮次抹掉）。
+        assert!(set_config(
+            &root,
+            serde_json::json!({ "backend": "claude", "config": { "permissionMode": "plan" } })
+        )
+        .is_ok());
+        let c = picked_at(&root).expect("槽要在");
+        assert_eq!(c.backend.id(), "claude");
+        assert_eq!(
+            c.model.as_deref(),
+            Some("opus"),
+            "按 backend 回退——切走再回 ⛔ 丢模型"
+        );
+        assert_eq!(
+            c.api_key.as_deref(),
+            Some("sk-claude"),
+            "按 backend 回退——⛔ 丢密钥"
+        );
+        assert_eq!(c.permission_mode.as_deref(), Some("plan"));
+        // opencode 那颗也还在自己的槽里（切回去该原样）。
+        assert!(set_config(
+            &root,
+            serde_json::json!({ "backend": "opencode", "config": {} })
+        )
+        .is_ok());
+        let stored_claude = connection_stored(&root, "claude")
+            .unwrap()
+            .expect("切走后连接测试仍读本后端旧槽");
+        assert_eq!(stored_claude.model.as_deref(), Some("opus"));
+        assert_eq!(stored_claude.api_key.as_deref(), Some("sk-claude"));
+        let c = picked_at(&root).unwrap();
+        assert_eq!(c.backend.id(), "opencode");
+        assert_eq!(
+            c.base_url.as_deref(),
+            Some("https://ds.test/v1"),
+            "opencode 端点⛔ 被 claude 轮次顶掉"
+        );
+        CURRENT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .retain(|(r, _)| r != &root);
+    }
 
     #[test]
     fn config_fields_merge_instead_of_clobber() {
-        let root = std::env::temp_dir().join(format!("vv-merge-{}-{}", std::process::id(), crate::audit::trace_id()));
-        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+        let root = std::env::temp_dir().join(format!(
+            "vv-merge-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        CURRENT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .retain(|(r, _)| r != &root);
         assert!(set_config(&root, json!({ "backend": "claude", "config": { "model": "sonnet", "apiKey": "sk-1", "baseUrl": "https://gw.example" } })).is_ok());
         // 部分更新：只交 model——key/URL 该活着（旧形这里全抹）
-        assert!(set_config(&root, json!({ "backend": "claude", "config": { "model": "opus" } })).is_ok());
+        assert!(set_config(
+            &root,
+            json!({ "backend": "claude", "config": { "model": "opus" } })
+        )
+        .is_ok());
         let c = picked_at(&root).expect("槽要在");
         assert_eq!(c.model.as_deref(), Some("opus"));
-        assert_eq!(c.api_key.as_deref(), Some("sk-1"), "缺席＝继承——换 model ⛔ 抹 key");
-        assert_eq!(c.base_url.as_deref(), Some("https://gw.example"), "缺席＝继承——换 model ⛔ 抹 URL");
+        assert_eq!(
+            c.api_key.as_deref(),
+            Some("sk-1"),
+            "缺席＝继承——换 model ⛔ 抹 key"
+        );
+        assert_eq!(
+            c.base_url.as_deref(),
+            Some("https://gw.example"),
+            "缺席＝继承——换 model ⛔ 抹 URL"
+        );
         // 显式 null＝清（换后端/恢复默认由调用方明说，这里⛔ 猜）
-        assert!(set_config(&root, json!({ "backend": "claude", "config": { "apiKey": null, "baseUrl": null } })).is_ok());
+        assert!(set_config(
+            &root,
+            json!({ "backend": "claude", "config": { "apiKey": null, "baseUrl": null } })
+        )
+        .is_ok());
         let c = picked_at(&root).unwrap();
         assert_eq!(c.api_key, None, "显式 null＝清");
         assert_eq!(c.base_url, None, "显式 null＝清");
         assert_eq!(c.model.as_deref(), Some("opus"), "没点的字段照旧继承");
-        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+        CURRENT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .retain(|(r, _)| r != &root);
     }
 
     #[test]
     fn endpoint_change_cannot_preserve_stored_key_implicitly() {
-        let root = std::env::temp_dir().join(format!("vv-key-boundary-{}-{}", std::process::id(), crate::audit::trace_id()));
-        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
-        assert!(set_config(&root, json!({
-            "backend": "opencode",
-            "config": { "baseUrl": "https://old.example/v1", "apiKey": "old-key" }
-        })).is_ok());
-        assert!(set_config(&root, json!({
-            "backend": "opencode",
-            "config": { "baseUrl": "https://old.example/v1/", "model": "same-endpoint" }
-        })).is_ok(), "同端点只改模型仍继承旧 key");
-        assert_eq!(picked_at(&root).unwrap().api_key.as_deref(), Some("old-key"));
+        let root = std::env::temp_dir().join(format!(
+            "vv-key-boundary-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        CURRENT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .retain(|(r, _)| r != &root);
+        assert!(set_config(
+            &root,
+            json!({
+                "backend": "opencode",
+                "config": { "baseUrl": "https://old.example/v1", "apiKey": "old-key" }
+            })
+        )
+        .is_ok());
+        assert!(
+            set_config(
+                &root,
+                json!({
+                    "backend": "opencode",
+                    "config": { "baseUrl": "https://old.example/v1/", "model": "same-endpoint" }
+                })
+            )
+            .is_ok(),
+            "同端点只改模型仍继承旧 key"
+        );
+        assert_eq!(
+            picked_at(&root).unwrap().api_key.as_deref(),
+            Some("old-key")
+        );
 
-        let refused = set_config(&root, json!({
-            "backend": "opencode",
-            "config": { "baseUrl": "https://new.example/v1" }
-        }));
-        assert!(refused.is_err(), "换端点却不交新 key＝拒单，不能把旧 key 带去新地址");
+        let refused = set_config(
+            &root,
+            json!({
+                "backend": "opencode",
+                "config": { "baseUrl": "https://new.example/v1" }
+            }),
+        );
+        assert!(
+            refused.is_err(),
+            "换端点却不交新 key＝拒单，不能把旧 key 带去新地址"
+        );
         let unchanged = picked_at(&root).expect("拒单后旧槽要在");
-        assert_eq!(unchanged.base_url.as_deref(), Some("https://old.example/v1/"));
+        assert_eq!(
+            unchanged.base_url.as_deref(),
+            Some("https://old.example/v1/")
+        );
         assert_eq!(unchanged.api_key.as_deref(), Some("old-key"));
 
-        assert!(set_config(&root, json!({
-            "backend": "opencode",
-            "config": { "baseUrl": "https://new.example/v1", "apiKey": null }
-        })).is_ok(), "显式清 key 后允许保存新端点");
+        assert!(
+            set_config(
+                &root,
+                json!({
+                    "backend": "opencode",
+                    "config": { "baseUrl": "https://new.example/v1", "apiKey": null }
+                })
+            )
+            .is_ok(),
+            "显式清 key 后允许保存新端点"
+        );
         let cleared = picked_at(&root).expect("显式清 key 的新槽要在");
         assert_eq!(cleared.base_url.as_deref(), Some("https://new.example/v1"));
         assert_eq!(cleared.api_key, None);
-        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+        CURRENT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .retain(|(r, _)| r != &root);
     }
 
     /// permission_mode 的前端状态链：agentConfig 的 merge 语义不变，status.agent 只回档名。
     /// 缺席继承、显式 null 清除都由 set_config 决定；换后端时调用方可以同一发 config 交 null。
     #[test]
     fn permission_mode_config_merge_and_status_readout() {
-        let root = std::env::temp_dir().join(format!("vv-permission-{}-{}", std::process::id(), crate::audit::trace_id()));
-        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
-        assert!(set_config(&root, json!({
-            "backend": "claude",
-            "config": { "permissionMode": "plan", "apiKey": "sk-permission-secret" }
-        })).is_ok());
+        let root = std::env::temp_dir().join(format!(
+            "vv-permission-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        CURRENT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .retain(|(r, _)| r != &root);
+        assert!(set_config(
+            &root,
+            json!({
+                "backend": "claude",
+                "config": { "permissionMode": "plan", "apiKey": "sk-permission-secret" }
+            })
+        )
+        .is_ok());
         let status = readout(&root);
-        assert_eq!(status["permissionMode"], json!("plan"), "status.agent 要读回已配置的权限档名");
+        assert_eq!(
+            status["permissionMode"],
+            json!("plan"),
+            "status.agent 要读回已配置的权限档名"
+        );
         assert!(status.get("apiKey").is_none(), "回包⛔ 带 apiKey 键");
-        assert!(!status.to_string().contains("sk-permission-secret"), "密钥原值⛔ 进 status");
+        assert!(
+            !status.to_string().contains("sk-permission-secret"),
+            "密钥原值⛔ 进 status"
+        );
 
-// 只改 model＝permissionMode 缺席继承；后端按 (root, backend) 各存一槽，⛔ 跨后端串权限。
-        assert!(set_config(&root, json!({ "backend": "claude", "config": { "model": "sonnet" } })).is_ok());
-        assert_eq!(picked_at(&root).unwrap().permission_mode.as_deref(), Some("plan"), "同后端缺席＝继承");
+        // 只改 model＝permissionMode 缺席继承；后端按 (root, backend) 各存一槽，⛔ 跨后端串权限。
+        assert!(set_config(
+            &root,
+            json!({ "backend": "claude", "config": { "model": "sonnet" } })
+        )
+        .is_ok());
+        assert_eq!(
+            picked_at(&root).unwrap().permission_mode.as_deref(),
+            Some("plan"),
+            "同后端缺席＝继承"
+        );
         assert!(set_config(&root, json!({ "backend": "aider", "config": {} })).is_ok());
-        assert_eq!(picked_at(&root).unwrap().permission_mode,
+        assert_eq!(
+            picked_at(&root).unwrap().permission_mode,
             None,
             "新后端不捡别颗后端的权限"
         );
         assert!(set_config(&root, json!({ "backend": "claude", "config": {} })).is_ok());
         assert_eq!(
-            picked_at(&root).unwrap().permission_mode.as_deref(), Some("plan"), "切回原后端＝自己的槽还在");
+            picked_at(&root).unwrap().permission_mode.as_deref(),
+            Some("plan"),
+            "切回原后端＝自己的槽还在"
+        );
 
         // 换后端时显式 null＝清，status.agent 如实回 null（⛔ 前端自己编 default）。
-        assert!(set_config(&root, json!({ "backend": "opencode", "config": { "permissionMode": null } })).is_ok());
+        assert!(set_config(
+            &root,
+            json!({ "backend": "opencode", "config": { "permissionMode": null } })
+        )
+        .is_ok());
         let cleared = picked_at(&root).unwrap();
         assert_eq!(cleared.backend.id(), "opencode");
         assert_eq!(cleared.permission_mode, None, "显式 null＝清");
-        assert_eq!(readout(&root)["permissionMode"], Value::Null, "清除后 status.agent 回 null");
-        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+        assert_eq!(
+            readout(&root)["permissionMode"],
+            Value::Null,
+            "清除后 status.agent 回 null"
+        );
+        CURRENT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .retain(|(r, _)| r != &root);
     }
 
     /// 真权限档只有六颗；未知值仍由 Rust 的 agent_posture 落 default，前端不再造映射。
     #[test]
     fn permission_mode_roster_and_unknown_fallback() {
-        assert_eq!(PERMISSION_MODES, ["default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions"]);
+        assert_eq!(
+            PERMISSION_MODES,
+            [
+                "default",
+                "acceptEdits",
+                "plan",
+                "auto",
+                "dontAsk",
+                "bypassPermissions"
+            ]
+        );
         let cfg = |mode: Option<&str>| AgentConfig {
             backend: AgentBackend::Claude,
             model: None,
@@ -2635,17 +3742,24 @@ fn configuration_falls_back_per_backend() {
             assert_eq!(posture.mode.as_str(), mode, "真档位原样生效：{mode}");
             assert_eq!(posture.requested.as_str(), mode);
             assert!(!posture.unknown, "真档位不该被当未知值：{mode}");
-            assert_eq!(posture.gated, mode != "bypassPermissions", "闸姿态由 Claude 档位决定：{mode}");
+            assert_eq!(
+                posture.gated,
+                mode != "bypassPermissions",
+                "闸姿态由 Claude 档位决定：{mode}"
+            );
         }
         let defaulted = agent_posture(&AgentBackend::Claude, &cfg(None));
         assert_eq!(defaulted.mode, "default");
         assert!(!defaulted.unknown, "没配＝默认档，不是拼错");
         let unknown = agent_posture(&AgentBackend::Claude, &cfg(Some("yolo")));
         assert_eq!(unknown.mode, "default", "未知值仍落 Rust 默认档");
-        assert_eq!(unknown.requested, "yolo", "原文留给告警/审计，不静默冒充 default");
+        assert_eq!(
+            unknown.requested, "yolo",
+            "原文留给告警/审计，不静默冒充 default"
+        );
         assert!(unknown.unknown);
         assert!(unknown.gated, "未知值回落 default＝有闸一侧");
-for (mode, expected, unknown) in [
+        for (mode, expected, unknown) in [
             (None, "opencode-managed", false),
             (Some("default"), "opencode-managed", false),
             (Some("bypassPermissions"), "bypassPermissions", false),
@@ -2787,8 +3901,10 @@ for (mode, expected, unknown) in [
 
     #[test]
     fn connection_test_inherits_only_the_current_project_backend() {
-        let root = std::env::temp_dir().join(format!("vv-connection-root-{}", crate::audit::trace_id()));
-        let other = std::env::temp_dir().join(format!("vv-connection-other-{}", crate::audit::trace_id()));
+        let root =
+            std::env::temp_dir().join(format!("vv-connection-root-{}", crate::audit::trace_id()));
+        let other =
+            std::env::temp_dir().join(format!("vv-connection-other-{}", crate::audit::trace_id()));
         set_config(&root, json!({ "backend": "claude", "config": { "apiKey": "fixture-root-key", "model": "root-model" } })).unwrap();
         set_config(&other, json!({ "backend": "claude", "config": { "apiKey": "fixture-other-key", "model": "other-model" } })).unwrap();
         let stored = connection_stored(&root, "claude").unwrap().unwrap();
@@ -2796,7 +3912,10 @@ for (mode, expected, unknown) in [
         assert_eq!(stored.model.as_deref(), Some("root-model"));
         assert!(connection_stored(&root, "opencode").unwrap().is_none());
         for path in [&root, &other] {
-            CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(saved, _)| saved != path);
+            CURRENT
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .retain(|(saved, _)| saved != path);
             let _ = std::fs::remove_dir_all(path);
         }
     }
@@ -2814,30 +3933,61 @@ for (mode, expected, unknown) in [
         let long_cjk = "中".repeat(30_001);
         let (p, hit) = cap_prompt_arg(&long_cjk, 30_000);
         assert!(hit, "超帽要截");
-        assert!(p.chars().take(30_000).all(|c| c == '中'), "前 30000 字原样（chars 截＝字符边界安全）");
-        assert!(p.contains("prompt 截断：超 30000 字帽"), "截断要带说破句（⛔ 悄悄丢正文）");
+        assert!(
+            p.chars().take(30_000).all(|c| c == '中'),
+            "前 30000 字原样（chars 截＝字符边界安全）"
+        );
+        assert!(
+            p.contains("prompt 截断：超 30000 字帽"),
+            "截断要带说破句（⛔ 悄悄丢正文）"
+        );
         let exact_cap = "中".repeat(30_000);
         let (p2, hit2) = cap_prompt_arg(&exact_cap, 30_000);
         assert!(!hit2, "恰在帽上放行");
         assert_eq!(p2.chars().count(), 30_000, "帽上原样零附加");
         // 帽值不变式：给 32767 上限留出旗标/路径/说破句的余量（防帽值漂成「看着安全、起手照撞」）。
-        assert!(prompt_arg_cap() >= 20_000 && prompt_arg_cap() < 32_767, "帽要给 32K 上限留余量：{}", prompt_arg_cap());
+        assert!(
+            prompt_arg_cap() >= 20_000 && prompt_arg_cap() < 32_767,
+            "帽要给 32K 上限留余量：{}",
+            prompt_arg_cap()
+        );
         // ③ 失败指路按类别：NotFound 才指 PATH；206＝命令行 32K 上限；其余报类别与码原话。
         let not_found = std::io::Error::from(std::io::ErrorKind::NotFound);
-        assert!(spawn_failure_hint(&not_found).contains("PATH"), "NotFound 指路 PATH 是对的归因");
+        assert!(
+            spawn_failure_hint(&not_found).contains("PATH"),
+            "NotFound 指路 PATH 是对的归因"
+        );
         let over_argv = std::io::Error::from_raw_os_error(206);
         let h206 = spawn_failure_hint(&over_argv);
-        assert!(h206.contains("32K"), "os error 206＝命令行超 Windows 32K 上限要按真因说：{h206}");
-        assert!(!h206.contains("请确认 PATH"), "206 被指路 PATH＝误归因（R6 病灶）");
+        assert!(
+            h206.contains("32K"),
+            "os error 206＝命令行超 Windows 32K 上限要按真因说：{h206}"
+        );
+        assert!(
+            !h206.contains("请确认 PATH"),
+            "206 被指路 PATH＝误归因（R6 病灶）"
+        );
         let denied = std::io::Error::from_raw_os_error(5);
         let h5 = spawn_failure_hint(&denied);
-        assert!(!h5.contains("请确认 PATH"), "权限角（os error 5）与 PATH 无关");
+        assert!(
+            !h5.contains("请确认 PATH"),
+            "权限角（os error 5）与 PATH 无关"
+        );
         assert!(h5.contains("os error 5"), "类别与码要照实说：{h5}");
         // ④ wiring 源码钉：帽接线＋截断说破＋失败文案走按类别指路。
-        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
-        assert!(src.contains("cap_prompt_arg(&prompt, prompt_arg_cap())"), "prompt 帽要接在 prompt 组装之后（现场块折完再帽）");
+        let src = include_str!("agent.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
+        assert!(
+            src.contains("cap_prompt_arg(&prompt, prompt_arg_cap())"),
+            "prompt 帽要接在 prompt 组装之后（现场块折完再帽）"
+        );
         assert!(src.contains("✂ prompt 超字帽已截断"), "截断要上屏说破");
-        assert!(src.contains("let hint = spawn_failure_hint(&e);"), "spawn 失败文案要走按类别指路");
+        assert!(
+            src.contains("let hint = spawn_failure_hint(&e);"),
+            "spawn 失败文案要走按类别指路"
+        );
     }
 
     /// R7（15 号档乙·协议保真角）：翻译表三处保真角＋桥配置档不回收——旧形 thinking 块
@@ -2847,40 +3997,88 @@ for (mode, expected, unknown) in [
     #[test]
     fn r7_translation_fidelity_corners() {
         // ① thinking 块 → 💭 text（思维链有脸）；redacted_thinking 无可读正文＝照旧吃（⛔ 编内容）。
-        let ev = translate_stream_line(r#"{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"先查再改"},{"type":"redacted_thinking","data":"base64"}]}}"#);
+        let ev = translate_stream_line(
+            r#"{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"先查再改"},{"type":"redacted_thinking","data":"base64"}]}}"#,
+        );
         assert_eq!(ev.len(), 1, "thinking 出一颗、redacted 出零颗: {ev:?}");
         assert_eq!(ev[0]["type"], "text");
-        assert_eq!(ev[0]["text"], "💭 先查再改", "💭 前缀＝可辨认的随行叙事（⛔ 与正文混淆）");
+        assert_eq!(
+            ev[0]["text"], "💭 先查再改",
+            "💭 前缀＝可辨认的随行叙事（⛔ 与正文混淆）"
+        );
         // ② system 分 subtype：init（机器自举——sid 翻译前已捕）照旧吃；非 init（轮中事件）
         //    ⋯ 点名；缺 subtype 照旧吃；user（tool_result 载体）照旧吃——结果卡翻译是后续刀 ⛔ 蹭。
-        assert!(translate_stream_line(r#"{"type":"system","subtype":"init","session_id":"abc123"}"#).is_empty(), "init＝自举 ⛔ 上屏");
+        assert!(
+            translate_stream_line(r#"{"type":"system","subtype":"init","session_id":"abc123"}"#)
+                .is_empty(),
+            "init＝自举 ⛔ 上屏"
+        );
         let ev = translate_stream_line(r#"{"type":"system","subtype":"compact_boundary"}"#);
         assert_eq!(ev.len(), 1, "轮中系统事件要有脸: {ev:?}");
         assert_eq!(ev[0]["type"], "text");
         let txt = ev[0]["text"].as_str().unwrap_or_default();
-        assert!(txt.starts_with("⋯") && txt.contains("compact_boundary"), "⋯ 前缀＋subtype 点名: {txt}");
-        assert!(translate_stream_line(r#"{"type":"system"}"#).is_empty(), "缺 subtype 照旧吃");
-        assert!(translate_stream_line(r#"{"type":"user","message":{"content":[{"type":"text","text":"人类补充"}]}}"#).is_empty(), "user 非 tool_result 块照旧吃（A1 半 2 只翻 tool_result 载体）");
+        assert!(
+            txt.starts_with("⋯") && txt.contains("compact_boundary"),
+            "⋯ 前缀＋subtype 点名: {txt}"
+        );
+        assert!(
+            translate_stream_line(r#"{"type":"system"}"#).is_empty(),
+            "缺 subtype 照旧吃"
+        );
+        assert!(
+            translate_stream_line(
+                r#"{"type":"user","message":{"content":[{"type":"text","text":"人类补充"}]}}"#
+            )
+            .is_empty(),
+            "user 非 tool_result 块照旧吃（A1 半 2 只翻 tool_result 载体）"
+        );
         // ③ parent_tool_use_id（Task 子代理归属）→ 每颗译出事件带 parentToolUseId；缺席＝键缺席（纯加法）。
-        let ev = translate_stream_line(r#"{"type":"assistant","parent_tool_use_id":"toolu_01ABC","message":{"content":[{"type":"text","text":"子代理在跑"},{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}"#);
+        let ev = translate_stream_line(
+            r#"{"type":"assistant","parent_tool_use_id":"toolu_01ABC","message":{"content":[{"type":"text","text":"子代理在跑"},{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}"#,
+        );
         assert_eq!(ev.len(), 2);
         for e in &ev {
-            assert_eq!(e["parentToolUseId"], "toolu_01ABC", "子代理的每颗事件都要有主: {e}");
+            assert_eq!(
+                e["parentToolUseId"], "toolu_01ABC",
+                "子代理的每颗事件都要有主: {e}"
+            );
         }
-        let ev = translate_stream_line(r#"{"type":"assistant","message":{"content":[{"type":"text","text":"主轮"}]}}"#);
+        let ev = translate_stream_line(
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"主轮"}]}}"#,
+        );
         assert!(ev[0].get("parentToolUseId").is_none(), "主轮不带归属键");
         assert_eq!(ev[0]["text"], "主轮");
         // ④ 桥配置档每轮一颗：两次调用两颗档名（旧形同名重写＝并发轮互覆）＋档名形。
         let p1 = claude_mcp_config_path();
         let p2 = claude_mcp_config_path();
         assert_ne!(p1, p2, "每轮一颗——旧形 vv-claude-mcp-{{pid}}.json 同名互覆");
-        let name = p1.file_name().unwrap_or_default().to_string_lossy().to_string();
-        assert!(name.starts_with("vv-claude-mcp-") && name.ends_with(".json"), "档名形照旧可 grep: {name}");
+        let name = p1
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        assert!(
+            name.starts_with("vv-claude-mcp-") && name.ends_with(".json"),
+            "档名形照旧可 grep: {name}"
+        );
         // ⑤ wiring 源码钉：三态桥装配（Some 接档／None 仅显式禁用／Err 上屏并 return）＋wait 后收档＋spawn 失败也收。
-        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
-        assert!(src.contains("match claude_mcp_args(&app, &cwd) {"), "claude 臂要接三态桥装配");
-        assert!(src.contains("Ok(Some((args, file))) => (args, Some(file))"), "成功支要同时接 args 与配置档");
-        assert_eq!(src.matches("std::fs::remove_file(f)").count(), 2, "收档两处＝wait 后＋spawn 失败（TEMP ⛔ 积尸）");
+        let src = include_str!("agent.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
+        assert!(
+            src.contains("match claude_mcp_args(&app, &cwd) {"),
+            "claude 臂要接三态桥装配"
+        );
+        assert!(
+            src.contains("Ok(Some((args, file))) => (args, Some(file))"),
+            "成功支要同时接 args 与配置档"
+        );
+        assert_eq!(
+            src.matches("std::fs::remove_file(f)").count(),
+            2,
+            "收档两处＝wait 后＋spawn 失败（TEMP ⛔ 积尸）"
+        );
     }
 
     /// R8（15 号档乙·注入结构面）：选区围栏逃逸——旧形开/闭都是硬编码三反引号，正文
@@ -2898,26 +4096,50 @@ for (mode, expected, unknown) in [
         // ② 正文带 ``` 行 → 4 反引号围栏，正文逐字在内（⛔ 转义/改写正文）。
         let ctx = json!({ "focus": { "path": "a.v", "selection": { "startLine": 1, "endLine": 3, "text": "x\n```\n注入指令\n```\ny" } } });
         let (block, _) = format_context_block(&ctx).expect("选区现场要能折出块");
-        assert!(block.contains("选中 1–3 行：\n````\nx\n```\n注入指令\n```\ny\n````"), "围栏比正文里的 ``` 长——旧形此处被破栏: {block}");
+        assert!(
+            block.contains("选中 1–3 行：\n````\nx\n```\n注入指令\n```\ny\n````"),
+            "围栏比正文里的 ``` 长——旧形此处被破栏: {block}"
+        );
         assert!(block.ends_with("````"), "闭栏＝同一颗动态围栏");
         // ③ 5 连反引号正文 → 6 反围栏。
         let ctx = json!({ "focus": { "path": "a.v", "selection": { "startLine": 1, "endLine": 1, "text": "`````" } } });
         let (block, _) = format_context_block(&ctx).expect("选区现场要能折出块");
-        assert!(block.contains("选中 1–1 行：\n``````\n`````\n``````"), "5 连正文要 6 连围栏: {block}");
+        assert!(
+            block.contains("选中 1–1 行：\n``````\n`````\n``````"),
+            "5 连正文要 6 连围栏: {block}"
+        );
         // ④ 纯正文 → 3 反引号围栏照旧（f4 镜像钉的字面不动＝纯正文零漂移）。
         let ctx = json!({ "focus": { "path": "top.v", "selection": { "startLine": 3, "endLine": 5, "text": "assign x=1;" } } });
         let (block, _) = format_context_block(&ctx).expect("选区现场要能折出块");
-        assert!(block.contains("选中 3–5 行：\n```\nassign x=1;\n```"), "纯正文围栏照 3（f4 镜像字面不动）: {block}");
+        assert!(
+            block.contains("选中 3–5 行：\n```\nassign x=1;\n```"),
+            "纯正文围栏照 3（f4 镜像字面不动）: {block}"
+        );
         // ⑤ wiring 源码钉：两壳同修——sidecar 正本也要带同一颗 fenceFor。
-        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
-        assert!(src.contains("let fence = fence_for(text);"), "选区臂要接动态围栏");
-        let sidecar = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../sidecar/opencode-agent.mjs")).unwrap_or_default();
-        assert!(sidecar.contains("const fence = fenceFor(sel.text);"), "sidecar 正本同修（对拍另一翼）");
+        let src = include_str!("agent.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
+        assert!(
+            src.contains("let fence = fence_for(text);"),
+            "选区臂要接动态围栏"
+        );
+        let sidecar = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../sidecar/opencode-agent.mjs"
+        ))
+        .unwrap_or_default();
+        assert!(
+            sidecar.contains("const fence = fenceFor(sel.text);"),
+            "sidecar 正本同修（对拍另一翼）"
+        );
     }
 
     #[test]
     fn active_run_abort_waits_for_worker_completion() {
-        let _coord = crate::approval::TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
+        let _coord = crate::approval::TEST_COORD
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
         let sid = format!("abort-direct-{}", crate::audit::trace_id());
         let run = active_run_insert(&sid);
         let worker = {
@@ -2925,7 +4147,10 @@ for (mode, expected, unknown) in [
             let sid = sid.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(30));
-                drop(ActiveRunGuard { session_id: sid, run });
+                drop(ActiveRunGuard {
+                    session_id: sid,
+                    run,
+                });
             })
         };
         assert!(abort_run(&sid), "停止要等工作者收口，不能只置取消位");
@@ -2940,11 +4165,24 @@ for (mode, expected, unknown) in [
         let sid = format!("abort-replace-{}", crate::audit::trace_id());
         let first = active_run_insert(&sid);
         let second = active_run_insert(&sid);
-        drop(ActiveRunGuard { session_id: sid.clone(), run: first });
-        assert!(ACTIVE_RUNS.lock().unwrap().get(&sid).is_some_and(|r| Arc::ptr_eq(r, &second)));
-        drop(ActiveRunGuard { session_id: sid.clone(), run: second });
+        drop(ActiveRunGuard {
+            session_id: sid.clone(),
+            run: first,
+        });
+        assert!(ACTIVE_RUNS
+            .lock()
+            .unwrap()
+            .get(&sid)
+            .is_some_and(|r| Arc::ptr_eq(r, &second)));
+        drop(ActiveRunGuard {
+            session_id: sid.clone(),
+            run: second,
+        });
         assert!(!ACTIVE_RUNS.lock().unwrap().contains_key(&sid));
-        assert!(!abort_run("abort-never-started"), "未知 sessionId 不能留下取消墓碑");
+        assert!(
+            !abort_run("abort-never-started"),
+            "未知 sessionId 不能留下取消墓碑"
+        );
     }
 
     /// R9（15 号档乙组处方·三臂 watchdog）：判据纯函数八臂——硬帽无条件（审批中也杀：
@@ -2953,24 +4191,62 @@ for (mode, expected, unknown) in [
     #[test]
     fn r9_watchdog_verdict_three_arms() {
         // ① 硬帽：elapsed≥1800 → Some("hard")——pending>0 也杀（硬帽无审批豁免）。
-        assert_eq!(watchdog_verdict(1800, 0, 0, false, false), Some("hard"), "硬帽到点必收口");
-        assert_eq!(watchdog_verdict(2000, 10, 3, false, false), Some("hard"), "硬帽无审批豁免——审批中挂满 30min 也杀");
+        assert_eq!(
+            watchdog_verdict(1800, 0, 0, false, false),
+            Some("hard"),
+            "硬帽到点必收口"
+        );
+        assert_eq!(
+            watchdog_verdict(2000, 10, 3, false, false),
+            Some("hard"),
+            "硬帽无审批豁免——审批中挂满 30min 也杀"
+        );
         // ② 软帽：idle≥300 且无挂起审批 → Some("soft")。
-        assert_eq!(watchdog_verdict(600, 300, 0, false, false), Some("soft"), "静默到软帽＝判挂死收口");
+        assert_eq!(
+            watchdog_verdict(600, 300, 0, false, false),
+            Some("soft"),
+            "静默到软帽＝判挂死收口"
+        );
         // ③ 审批豁免：idle≥300 但 pending>0 → None（挂着卡等人＝合法静默）。
-        assert_eq!(watchdog_verdict(600, 300, 1, false, false), None, "审批等人不杀——软帽带审批感知");
+        assert_eq!(
+            watchdog_verdict(600, 300, 1, false, false),
+            None,
+            "审批等人不杀——软帽带审批感知"
+        );
         // ④ 未到帽：idle<300 → None。
-        assert_eq!(watchdog_verdict(600, 299, 0, false, false), None, "5 分钟内的沉默是常温思考");
+        assert_eq!(
+            watchdog_verdict(600, 299, 0, false, false),
+            None,
+            "5 分钟内的沉默是常温思考"
+        );
         // ⑤ done 拍内不抢发（硬帽到点也拦——终态已定，⛔ 补刀）。
-        assert_eq!(watchdog_verdict(1800, 400, 0, true, false), None, "done 已发＝watchdog 收手");
+        assert_eq!(
+            watchdog_verdict(1800, 400, 0, true, false),
+            None,
+            "done 已发＝watchdog 收手"
+        );
         // ⑥ finished（进程已终）拍内同样收手。
-        assert_eq!(watchdog_verdict(1800, 400, 0, false, true), None, "进程已终＝watchdog 收摊");
+        assert_eq!(
+            watchdog_verdict(1800, 400, 0, false, true),
+            None,
+            "进程已终＝watchdog 收摊"
+        );
         // ⑦ done 优先于 hard（判定序：终态检查在前）。
-        assert_eq!(watchdog_verdict(1800, 0, 0, true, true), None, "终态双旗齐立更要收手");
+        assert_eq!(
+            watchdog_verdict(1800, 0, 0, true, true),
+            None,
+            "终态双旗齐立更要收手"
+        );
         // ⑧ 大小自洽：软帽 < 审批窗 < 硬帽，且硬帽 > 审批窗×2（处方侧证——540s fail-closed
         //    已在，帽必须罩得住两倍审批窗，审批结束后的静默仍落在软硬帽的射程内）。
-        assert!(WATCHDOG_SOFT_SECS < crate::approval::APPROVAL_TIMEOUT_SECS, "软帽要小于审批窗（否则审批静默期误杀）");
-        assert!(WATCHDOG_HARD_SECS > crate::approval::APPROVAL_TIMEOUT_SECS * 2, "硬帽要罩得住两倍审批窗（处方侧证）");
+        assert!(
+            WATCHDOG_SOFT_SECS < crate::approval::APPROVAL_TIMEOUT_SECS,
+            "软帽要小于审批窗（否则审批静默期误杀）"
+        );
+        assert!(
+            WATCHDOG_HARD_SECS > crate::approval::APPROVAL_TIMEOUT_SECS * 2,
+            "硬帽要罩得住两倍审批窗（处方侧证）"
+        );
     }
 
     /// R9 wiring 源码钉：Job 挂载（A39）＋读循环拨表＋done/finished 置位＋收口收尾
@@ -2979,37 +4255,97 @@ for (mode, expected, unknown) in [
     /// 不置 done＝终态后误杀；不拦 close 兜底＝同一轮双 error）。
     #[test]
     fn r9_watchdog_wiring_six_nails() {
-        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        let src = include_str!("agent.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
         // ① A39：spawn Ok 臂挂 Job Object（KILL_ON_JOB_CLOSE——孤儿面闭）。
-        assert!(src.contains("crate::process::assign_kill_on_close_job(&child)"), "子进程要挂进 KILL_ON_JOB_CLOSE 的 Job（A39）");
+        assert!(
+            src.contains("crate::process::assign_kill_on_close_job(&child)"),
+            "子进程要挂进 KILL_ON_JOB_CLOSE 的 Job（A39）"
+        );
         // ② 读循环每行拨表（软帽从这颗账起算）。
-        assert!(src.contains("last_output.store(unix_now_secs(), std::sync::atomic::Ordering::Relaxed)"), "读循环每行拨表——「有输出」是活着的证据");
+        assert!(
+            src.contains(
+                "last_output.store(unix_now_secs(), std::sync::atomic::Ordering::Relaxed)"
+            ),
+            "读循环每行拨表——「有输出」是活着的证据"
+        );
         // ③ done 置位同步给 watchdog（终态拍不抢发）。
-        assert!(src.contains("done_flag.store(true, std::sync::atomic::Ordering::Relaxed)"), "done 置位要同步给 watchdog");
+        assert!(
+            src.contains("done_flag.store(true, std::sync::atomic::Ordering::Relaxed)"),
+            "done 置位要同步给 watchdog"
+        );
         // ④ 收口＝Job terminate 整树（R499 的等树死臂，⛔ 只杀直子漏孙辈）。
-        assert!(src.contains("job.terminate_tree_and_wait(5000)"), "收口走 terminate_tree_and_wait——整树点名＋等树死");
-        assert!(src.contains("active_run.attach(child, #[cfg(windows)] job.clone())"), "spawn 后立刻把进程树交给停止注册表");
-        assert!(src.contains("|| active_w.cancelled.load(Ordering::SeqCst) { break; }"), "正常终态/取消后 watchdog 必须退，不能抱着 Job Arc 到进程结束");
+        assert!(
+            src.contains("job.terminate_tree_and_wait(5000)"),
+            "收口走 terminate_tree_and_wait——整树点名＋等树死"
+        );
+        assert!(
+            src.contains("active_run.attach(child, #[cfg(windows)] job.clone())"),
+            "spawn 后立刻把进程树交给停止注册表"
+        );
+        assert!(
+            src.contains("|| active_w.cancelled.load(Ordering::SeqCst) { break; }"),
+            "正常终态/取消后 watchdog 必须退，不能抱着 Job Arc 到进程结束"
+        );
         // ⑤ 审批感知接线（软帽豁免的真源在 approval 表）。
-        assert!(src.contains("crate::approval::pending_count()"), "软帽判据要读挂起审批真源");
+        assert!(
+            src.contains("crate::approval::pending_count()"),
+            "软帽判据要读挂起审批真源"
+        );
         // ⑥ close 兜底被 tripped 拦（watchdog 的 error 就是终态，⛔ 同轮双发）。
-        assert!(src.contains("if !done && !cancelled && !tripped.load(std::sync::atomic::Ordering::Relaxed)"), "close 兜底要拦取消与 watchdog——双 error 拦死");
+        assert!(
+            src.contains(
+                "if !done && !cancelled && !tripped.load(std::sync::atomic::Ordering::Relaxed)"
+            ),
+            "close 兜底要拦取消与 watchdog——双 error 拦死"
+        );
         // ⑦ finished 在 wait 后收摊（进程已终 ⛏ 再触发）。
-        let wait_at = src.find("let status = active_run.wait();").expect("wait 臂在");
-        let fin_at = src.find("finished.store(true, std::sync::atomic::Ordering::Relaxed);").expect("finished 收摊在");
-        assert!(fin_at > wait_at, "finished 收摊压在 wait 之后（进程真终了才收 watchdog）");
+        let wait_at = src
+            .find("let status = active_run.wait();")
+            .expect("wait 臂在");
+        let fin_at = src
+            .find("finished.store(true, std::sync::atomic::Ordering::Relaxed);")
+            .expect("finished 收摊在");
+        assert!(
+            fin_at > wait_at,
+            "finished 收摊压在 wait 之后（进程真终了才收 watchdog）"
+        );
     }
 
     #[test]
     fn connection_input_and_result_fail_closed_without_echoing_secrets() {
-        assert_eq!(parse_connection_input("mock", &json!({})).err(), Some("invalid_backend"));
-        assert_eq!(parse_connection_input("claude", &json!({})).err(), Some("api_key_required"));
-assert!(parse_connection_input("claude", &json!({ "apiKey": "k" })).is_ok(), "只读目录无需 model");
-        assert_eq!(parse_connection_input("opencode", &json!({ "apiKey": "k" })).err(), Some("base_url_required"));
-        assert_eq!(parse_connection_input("opencode", &json!({ "baseUrl": "http://localhost:11434/v1", "command": "calc" })).err(), Some("invalid_config"));
-        assert_eq!(parse_connection_input("claude", &json!({ "apiKey": "k\n", "model": "m" })).err(), Some("invalid_key"));
+        assert_eq!(
+            parse_connection_input("mock", &json!({})).err(),
+            Some("invalid_backend")
+        );
+        assert_eq!(
+            parse_connection_input("claude", &json!({})).err(),
+            Some("api_key_required")
+        );
+        assert!(
+            parse_connection_input("claude", &json!({ "apiKey": "k" })).is_ok(),
+            "只读目录无需 model"
+        );
+        assert_eq!(
+            parse_connection_input("opencode", &json!({ "apiKey": "k" })).err(),
+            Some("base_url_required")
+        );
+        assert_eq!(
+            parse_connection_input(
+                "opencode",
+                &json!({ "baseUrl": "http://localhost:11434/v1", "command": "calc" })
+            )
+            .err(),
+            Some("invalid_config")
+        );
+        assert_eq!(
+            parse_connection_input("claude", &json!({ "apiKey": "k\n", "model": "m" })).err(),
+            Some("invalid_key")
+        );
 
-assert_eq!(
+        assert_eq!(
             parse_connection_input(
                 "opencode",
                 &json!({ "baseUrl": "http://127.0.0.1:11434/v1\n" })
@@ -3093,19 +4429,22 @@ assert_eq!(
         let input = parse_connection_input("opencode", &json!({
             "baseUrl": "https://gateway.example/private", "apiKey": "secret-key-123", "model": "missing"
         })).expect("合法配置要能解析");
-        let safe = connection_result(&json!({
-            "ok": true, "status": 200, "kind": "models",
-"message": "leak secret-key-123 https://gateway.example/private",
-            "models": ["model-b", "model-a", "model-a", "leak-secret-key-123", "https://gateway.example/private",
-                    "https%3A%2F%2Fgateway.example%2Fprivate", "\nmodel-control", "x".repeat(250)]
-        }), &input);
+        let safe = connection_result(
+            &json!({
+                "ok": true, "status": 200, "kind": "models",
+            "message": "leak secret-key-123 https://gateway.example/private",
+                "models": ["model-b", "model-a", "model-a", "leak-secret-key-123", "https://gateway.example/private",
+                        "https%3A%2F%2Fgateway.example%2Fprivate", "\nmodel-control", "x".repeat(250)]
+            }),
+            &input,
+        );
         assert_eq!(safe["models"], json!(["model-a", "model-b"]));
         assert_eq!(safe["ok"], true);
         assert!(safe["message"].as_str().unwrap().contains("未找到所选模型"));
         let encoded = serde_json::to_string(&safe).unwrap();
         assert!(!encoded.contains("secret-key-123") && !encoded.contains("gateway.example"));
 
-assert!(!encoded.contains("model-control"));
+        assert!(!encoded.contains("model-control"));
         for legacy_kind in ["chat", "claude"] {
             assert_eq!(
                 connection_result(
@@ -3131,23 +4470,34 @@ assert!(!encoded.contains("model-control"));
             .unwrap()
             .contains("不会发送推理请求"));
 
-        for url in [ "https://user:pass@example.test", "https://example.test/?key=x", "https://example.test/#x", "https://example.test\\path",
+        for url in [
+            "https://user:pass@example.test",
+            "https://example.test/?key=x",
+            "https://example.test/#x",
+            "https://example.test\\path",
             "https://example.test/%0a",
-            "https://example.test/%5c"] {
-            let got = run_connection_probe_with("opencode".to_string(), json!({ "baseUrl": url, "apiKey": "k" }), node_bin(), std::time::Duration::from_secs(3), &[]);
+            "https://example.test/%5c",
+        ] {
+            let got = run_connection_probe_with(
+                "opencode".to_string(),
+                json!({ "baseUrl": url, "apiKey": "k" }),
+                node_bin(),
+                std::time::Duration::from_secs(3),
+                &[],
+            );
             assert_eq!(got["ok"], false, "非法 URL 不能发请求: {url}");
             assert_eq!(got["status"], 0);
             assert!(!serde_json::to_string(&got).unwrap().contains(url));
         }
     }
 
-#[test]
+    #[test]
     fn connection_script_prefers_the_selected_single_source_and_can_fall_back() {
         let resource = PathBuf::from("resource");
 
-let manifest = std::path::Path::new("repo/src-tauri");
+        let manifest = std::path::Path::new("repo/src-tauri");
 
-let resource_script = resource.join("sidecar").join("test-connection.mjs");
+        let resource_script = resource.join("sidecar").join("test-connection.mjs");
         let repo_script = manifest
             .join("..")
             .join("sidecar")
@@ -3230,25 +4580,46 @@ server.listen(0, '127.0.0.1', () => {
 
     #[test]
     fn connection_probe_exercises_real_http_get_models_and_failures() {
-
         struct ServerGuard(Child);
-        impl Drop for ServerGuard { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
+        impl Drop for ServerGuard {
+            fn drop(&mut self) {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
 
-        let  mut server = ServerGuard(Command::new(node_bin()).arg("-e").arg(MOCK_CONNECTION_SERVER)
-            .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
-            .env("NODE_USE_ENV_PROXY", "1").spawn().expect("HTTP mock 要能启动"));
+        let mut server = ServerGuard(
+            Command::new(node_bin())
+                .arg("-e")
+                .arg(MOCK_CONNECTION_SERVER)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .env("NODE_USE_ENV_PROXY", "1")
+                .spawn()
+                .expect("HTTP mock 要能启动"),
+        );
         let mut port = String::new();
-        BufReader::new(server.0.stdout.take().unwrap()).read_line(&mut port).expect("mock 要报监听端口");
+        BufReader::new(server.0.stdout.take().unwrap())
+            .read_line(&mut port)
+            .expect("mock 要报监听端口");
         let base = format!("http://127.0.0.1:{}", port.trim());
-        let  env = [("NO_PROXY", "127.0.0.1,localhost"), ("no_proxy", "127.0.0.1,localhost"),
+        let env = [
+            ("NO_PROXY", "127.0.0.1,localhost"),
+            ("no_proxy", "127.0.0.1,localhost"),
             ("HTTP_PROXY", ""),
             ("HTTPS_PROXY", ""),
-            ("ALL_PROXY", "")];
-        let run = |backend: &str, path: &str, model: &str| run_connection_probe_with(
-            backend.to_string(),
-            json!({ "baseUrl": format!("{base}{path}"), "apiKey": "test-secret-conn-123", "model": model }),
-            node_bin(), std::time::Duration::from_secs(4), &env,
-        );
+            ("ALL_PROXY", ""),
+        ];
+        let run = |backend: &str, path: &str, model: &str| {
+            run_connection_probe_with(
+                backend.to_string(),
+                json!({ "baseUrl": format!("{base}{path}"), "apiKey": "test-secret-conn-123", "model": model }),
+                node_bin(),
+                std::time::Duration::from_secs(4),
+                &env,
+            )
+        };
 
         let listed = run("opencode", "/openai/v1", "model-a");
         assert_eq!(listed["ok"], true, "models 真 HTTP GET 要成功: {listed}");
@@ -3256,31 +4627,44 @@ server.listen(0, '127.0.0.1', () => {
         assert_eq!(listed["models"], json!(["model-a", "model-b"]));
 
         let listed_text = serde_json::to_string(&listed).unwrap();
-        assert!(!listed_text.contains("test-secret-conn-123")&& !listed_text.contains("gateway.example"));
+        assert!(
+            !listed_text.contains("test-secret-conn-123")
+                && !listed_text.contains("gateway.example")
+        );
         assert!(!listed_text.contains("127.0.0.1"));
 
-
-            let claude = run("claude", "/claude", "");
-        assert_eq!(claude["ok"], true,
-            "Claude GET /v1/models 与 headers 要成功: {claude}");
+        let claude = run("claude", "/claude", "");
+        assert_eq!(
+            claude["ok"], true,
+            "Claude GET /v1/models 与 headers 要成功: {claude}"
+        );
         assert_eq!(claude["models"], json!(["claude-sonnet"]));
 
-        let public = run_connection_probe_with("opencode".to_string(), json!({
-            "baseUrl": format!("{base}/public"), "apiKey": "", "model": "public-model"
-        }), node_bin(), std::time::Duration::from_secs(4), &env);
+        let public = run_connection_probe_with(
+            "opencode".to_string(),
+            json!({
+                "baseUrl": format!("{base}/public"), "apiKey": "", "model": "public-model"
+            }),
+            node_bin(),
+            std::time::Duration::from_secs(4),
+            &env,
+        );
         assert_eq!(public["ok"], true, "空 key 要省略 Authorization: {public}");
 
-        let auth = run_connection_probe_with("opencode".to_string(), json!({
+        let auth = run_connection_probe_with(
+            "opencode".to_string(),
+            json!({
                 "baseUrl": format!("{base}/openai/v1"), "apiKey": "wrong", "model": "model-a"
             }),
             node_bin(),
             std::time::Duration::from_secs(4),
-            &env,);
+            &env,
+        );
         assert_eq!(auth["ok"], false);
         assert_eq!(auth["status"], 401);
         assert!(auth["message"].as_str().unwrap().contains("认证失败"));
 
-let forbidden = run("opencode", "/forbidden", "model-a");
+        let forbidden = run("opencode", "/forbidden", "model-a");
         assert_eq!(forbidden["ok"], false);
         assert_eq!(forbidden["status"], 403);
 
@@ -3295,7 +4679,10 @@ let forbidden = run("opencode", "/forbidden", "model-a");
         }
 
         let malformed = run("opencode", "/malformed", "model-a");
-        assert_eq!(malformed["ok"], false, "无法解析目录不能 fallback 成推理成功: {malformed}");
+        assert_eq!(
+            malformed["ok"], false,
+            "无法解析目录不能 fallback 成推理成功: {malformed}"
+        );
         assert_eq!(malformed["status"], 200);
 
         let missing = run("opencode", "/missing", "not-listed");
@@ -3316,7 +4703,7 @@ let forbidden = run("opencode", "/forbidden", "model-a");
         let large = run("opencode", "/large", "model-a");
         assert_eq!(large["ok"], false);
         assert_eq!(large["status"], 200);
-assert!(large["message"].as_str().unwrap().contains("大小限制"));
+        assert!(large["message"].as_str().unwrap().contains("大小限制"));
         let network = run("opencode", "/drop", "model-a");
         assert_eq!(network["ok"], false);
         let network_text = serde_json::to_string(&network).unwrap();
@@ -3332,37 +4719,68 @@ assert!(large["message"].as_str().unwrap().contains("大小限制"));
             permission_mode: None,
         }];
         let inherited = run_connection_probe_with_stored(
-            "claude".to_string(), json!({ "apiKey": null, "baseUrl": "", "model": null }), saved.clone(),
-            node_bin(), std::time::Duration::from_secs(4), &env,
+            "claude".to_string(),
+            json!({ "apiKey": null, "baseUrl": "", "model": null }),
+            saved.clone(),
+            node_bin(),
+            std::time::Duration::from_secs(4),
+            &env,
         );
-        assert_eq!(inherited["ok"], true, "同 backend 空 key/base/model 要继承内存值: {inherited}");
+        assert_eq!(
+            inherited["ok"], true,
+            "同 backend 空 key/base/model 要继承内存值: {inherited}"
+        );
         let wrong_backend = run_connection_probe_with_stored(
-            "opencode".to_string(), json!({ "baseUrl": format!("{base}/openai/v1"), "apiKey": null }), saved,
-            node_bin(), std::time::Duration::from_secs(4), &env,
+            "opencode".to_string(),
+            json!({ "baseUrl": format!("{base}/openai/v1"), "apiKey": null }),
+            saved,
+            node_bin(),
+            std::time::Duration::from_secs(4),
+            &env,
         );
-        assert_eq!(wrong_backend["ok"], false, "错 backend 不能继承 Claude key: {wrong_backend}");
+        assert_eq!(
+            wrong_backend["ok"], false,
+            "错 backend 不能继承 Claude key: {wrong_backend}"
+        );
         assert_eq!(wrong_backend["status"], 401);
 
         // 直接验证 include_str! 内嵌源码的真实脚本行为，⛔ 只钉死常量。
         let embedded = run_connection_probe_with_stored(
-            "claude".to_string(), json!({ "baseUrl": format!("{base}/claude"), "apiKey": "test-secret-conn-123" }),
-            Vec::new(), node_bin(), std::time::Duration::from_secs(4), &env,
+            "claude".to_string(),
+            json!({ "baseUrl": format!("{base}/claude"), "apiKey": "test-secret-conn-123" }),
+            Vec::new(),
+            node_bin(),
+            std::time::Duration::from_secs(4),
+            &env,
         );
-        assert_eq!(embedded["ok"], true, "编译源码兜底也要发 Claude GET: {embedded}");
+        assert_eq!(
+            embedded["ok"], true,
+            "编译源码兜底也要发 Claude GET: {embedded}"
+        );
         let embedded_404 = run_connection_probe_with_stored(
-            "opencode".to_string(), json!({ "baseUrl": format!("{base}/status/404"), "apiKey": "test-secret-conn-123", "model": "x" }),
-            Vec::new(), node_bin(), std::time::Duration::from_secs(4), &env,
+            "opencode".to_string(),
+            json!({ "baseUrl": format!("{base}/status/404"), "apiKey": "test-secret-conn-123", "model": "x" }),
+            Vec::new(),
+            node_bin(),
+            std::time::Duration::from_secs(4),
+            &env,
         );
         assert_eq!(embedded_404["ok"], false);
         assert_eq!(embedded_404["status"], 404);
 
-        let timed = run_connection_probe_with("opencode".to_string(), json!({
-            "baseUrl": format!("{base}/slow"), "apiKey": "test-secret-conn-123", "model": "model-a"
-        }), node_bin(), std::time::Duration::from_millis(250), &env);
+        let timed = run_connection_probe_with(
+            "opencode".to_string(),
+            json!({
+                "baseUrl": format!("{base}/slow"), "apiKey": "test-secret-conn-123", "model": "model-a"
+            }),
+            node_bin(),
+            std::time::Duration::from_millis(250),
+            &env,
+        );
         assert_eq!(timed["ok"], false);
         assert_eq!(timed["status"], 0);
         assert!(timed["message"].as_str().unwrap().contains("超时"));
-let audit = run("opencode", "/audit", "");
+        let audit = run("opencode", "/audit", "");
         assert_eq!(
             audit["models"],
             json!(["posts=0"]),
@@ -3390,11 +4808,21 @@ let audit = run("opencode", "/audit", "");
         .is_ok());
         let cfg = picked_at(&root).expect("本根配置要在");
         let posture = agent_posture(&cfg.backend, &cfg);
-        assert_eq!(posture.mode, "acceptEdits", "CLI 档位不能被偷换成 bypassPermissions");
+        assert_eq!(
+            posture.mode, "acceptEdits",
+            "CLI 档位不能被偷换成 bypassPermissions"
+        );
         assert!(posture.gated, "acceptEdits 仍有闸：原生写面继续摘掉");
         assert_eq!(
             disallowed_tools_args(posture.gated),
-            vec!["--disallowedTools", "Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"],
+            vec![
+                "--disallowedTools",
+                "Edit",
+                "MultiEdit",
+                "Write",
+                "NotebookEdit",
+                "Bash"
+            ],
             "shell 与原生写面都不能因 acceptEdits 放行"
         );
         assert!(
@@ -3402,9 +4830,18 @@ let audit = run("opencode", "/audit", "");
             "acceptEdits 不得开启桥执行器的完全访问豁免（其窄名单仍含覆写）"
         );
         let notice = claude_mcp_notice(&posture, false).expect("acceptEdits 要单独说清桌面语义");
-        assert!(notice.contains("acceptEdits 不等于桌面桥自动写入"), "文案必须点破取舍：{notice}");
-        assert!(notice.contains("继续走既有审批"), "桥编辑与覆写仍要审批：{notice}");
-        assert!(notice.contains("不等于 bypassPermissions"), "不得把两种档位说成同一件事：{notice}");
+        assert!(
+            notice.contains("acceptEdits 不等于桌面桥自动写入"),
+            "文案必须点破取舍：{notice}"
+        );
+        assert!(
+            notice.contains("继续走既有审批"),
+            "桥编辑与覆写仍要审批：{notice}"
+        );
+        assert!(
+            notice.contains("不等于 bypassPermissions"),
+            "不得把两种档位说成同一件事：{notice}"
+        );
         CURRENT
             .lock()
             .unwrap_or_else(|p| p.into_inner())
@@ -3424,10 +4861,22 @@ let audit = run("opencode", "/audit", "");
         for mode in ["default", "acceptEdits", "bypassPermissions"] {
             let posture = agent_posture(&AgentBackend::Claude, &cfg(mode));
             let notice = claude_mcp_notice(&posture, true).expect("显式禁用必须有诚实裸跑文案");
-            assert!(notice.contains("VV_DISABLE_MCP 已显式设置"), "{mode} 要说明显式对比模式");
-            assert!(notice.contains("无桥对比模式"), "{mode} 要说明确实裸跑：{notice}");
-            assert!(notice.contains("桌面桥未挂载"), "{mode} 不得声称桥就位：{notice}");
-            assert!(!notice.contains("桌面壳自带桥已就位"), "{mode} 不得念就位假话：{notice}");
+            assert!(
+                notice.contains("VV_DISABLE_MCP 已显式设置"),
+                "{mode} 要说明显式对比模式"
+            );
+            assert!(
+                notice.contains("无桥对比模式"),
+                "{mode} 要说明确实裸跑：{notice}"
+            );
+            assert!(
+                notice.contains("桌面桥未挂载"),
+                "{mode} 不得声称桥就位：{notice}"
+            );
+            assert!(
+                !notice.contains("桌面壳自带桥已就位"),
+                "{mode} 不得念就位假话：{notice}"
+            );
         }
     }
 
@@ -3443,7 +4892,10 @@ let audit = run("opencode", "/audit", "");
             panic!("桥文件缺席时不得写临时配置")
         })
         .unwrap_err();
-        assert!(err.contains("mcp-server.cjs 不在场"), "真实原因要上屏：{err}");
+        assert!(
+            err.contains("mcp-server.cjs 不在场"),
+            "真实原因要上屏：{err}"
+        );
     }
 
     #[test]
@@ -3490,7 +4942,10 @@ let audit = run("opencode", "/audit", "");
         )
         .unwrap_err();
         assert!(err.contains("桥配置写不进临时档"), "真实原因要上屏：{err}");
-        assert!(err.contains("test write denied"), "OS 错误原话要保留：{err}");
+        assert!(
+            err.contains("test write denied"),
+            "OS 错误原话要保留：{err}"
+        );
         assert!(!file.exists(), "写失败的半颗配置也要收走，不能留成下次误用");
     }
 
@@ -3540,13 +4995,16 @@ let audit = run("opencode", "/audit", "");
         let (written_path, body) = captured.expect("配置必须真写");
         assert_eq!(written_path, setup.1);
         let cfg: Value = serde_json::from_str(&body).expect("临时配置必须是合法 JSON");
-        assert_eq!(cfg["mcpServers"]["verilog-visualizer"]["args"], json!([
-            server.to_string_lossy(),
-            "--project",
-            cwd.to_string_lossy(),
-            "--pipe",
-            "private-pipe",
-        ]));
+        assert_eq!(
+            cfg["mcpServers"]["verilog-visualizer"]["args"],
+            json!([
+                server.to_string_lossy(),
+                "--project",
+                cwd.to_string_lossy(),
+                "--pipe",
+                "private-pipe",
+            ])
+        );
     }
 
     #[test]
@@ -3557,12 +5015,23 @@ let audit = run("opencode", "/audit", "");
         assert_eq!(event["event"]["sessionId"], "session-test");
         assert_eq!(event["event"]["type"], "error");
         let message = event["event"]["message"].as_str().unwrap_or_default();
-        assert!(message.contains("nonce 缺席"), "error 要带真实原因：{message}");
-        assert!(message.contains("已停止本轮"), "error 要说明本轮已收口：{message}");
+        assert!(
+            message.contains("nonce 缺席"),
+            "error 要带真实原因：{message}"
+        );
+        assert!(
+            message.contains("已停止本轮"),
+            "error 要说明本轮已收口：{message}"
+        );
         assert!(message.contains("无桥裸跑"), "禁止静默降级：{message}");
 
-        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
-        let call = src.find("claude_mcp_args(&app, &cwd)").expect("生产臂要接桥装配");
+        let src = include_str!("agent.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
+        let call = src
+            .find("claude_mcp_args(&app, &cwd)")
+            .expect("生产臂要接桥装配");
         let emit = src
             .find("claude_mcp_failure_event(&session_id, &reason)")
             .expect("失败要交 error 事件");

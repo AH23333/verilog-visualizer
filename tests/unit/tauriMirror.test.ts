@@ -784,7 +784,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(boot, '「显式 cwd 优先」那行漂了＝换窗口会串根（cargo 那格也会红，两颗各管一头）').toContain('if cwd != exe_dir {');
     expect(boot, '挑过的目录没落盘＝下次双击还是回到 exe 那颗目录（#157 的本体）').toContain('save_last_project(&dir, &opened)');
     expect(boot, '记住失败⛔ 悄悄吞（发版形态下 stderr 没读者）').toContain('但下次启动不会记得这颗目录');
-    expect(boot, '什么都没记住时⛔ 自动摆一次选目录框＝把"请去找菜单栏"这道额外步骤留给用户（缺陷）').toContain('if source == RootSource::NoProjectChosen');
+    expect(boot, '未选择工程时停在欢迎页（⛔ 开机自动摆选框＝迎面劫持）').toContain('未选择工程时停在欢迎页');
+    expect(boot, '自动摆框那支已退役').not.toContain('if source == RootSource::NoProjectChosen && !blank {');
     // R666b（D5）：桌面那颗键改条件臂——`noProjectChosen` 档报 null（⛔ 装目录冒充工作区），其余档报真根；
     // 键名在场纪律不变（这句仍不许只活在窗口标题里）。
     expect(proto, '姿态回包缺那颗目录＝这句话至今只活在窗口标题里（#172 那一族）').toContain('"projectRoot": if matches!');
@@ -1070,7 +1071,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(docApp, 'DocApp 没接桌面读盘失败回执').toContain("d.op === 'docReadFailed'");
     expect(fake, '假宿主没演读盘失败＝屏幕失败态没有证人').toContain("op: 'docReadFailed'");
     expect(docApp, '合法空正文与缺正文必须继续分开（#134 的坏信封闸不许被拆）')
-      .toContain('activeRef.current = { name: d.docName || \'circuit.djs\', content: d.content ?? \'\' };');
+      .toContain("const docName = d.docName || 'circuit.djs';");
+    expect(docApp, '合法空正文与缺正文必须继续分开（#134 的坏信封闸不许被拆）')
+      .toContain("activeRef.current = { name: docName, content: d.content ?? '' };");
     expect(protoProd, '合法空正文与缺正文必须继续分开').toContain('"edit" => DocAct::Edit(msg.get("content").and_then(|v| v.as_str()))');
     expect(protoProd, '开档效应读失败必须回 HANDLER_ERROR，⛔ 假报 opened').toContain('(fx.open_doc)(&rel).map_err(|e| errf("HANDLER_ERROR", e))?');
     const mcp = read('src-tauri/src/mcpserver.rs');

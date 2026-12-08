@@ -100,7 +100,7 @@ export function applySpots(
 }
 
 /* ── 撤销台账（模块级一层快照——只留最近一次，照实注；⛔ React state 第二颗真源）── */
-export interface RenameUndoEntry { path: string; before: string }
+export interface RenameUndoEntry { path: string; before: string; after?: string }
 export interface RenameUndoBatch { word: string; newName: string; at: number; entries: RenameUndoEntry[] }
 let lastUndo: RenameUndoBatch | null = null;
 /** 有可撤销批次在场（命令 when/按钮显隐的判据）。 */
@@ -131,6 +131,9 @@ export interface ReviewState {
   result: string | null;          // 执行完那句人话（applied/skipped/failed 读数）
 }
 let state: ReviewState = { phase: 'closed', session: null, checked: new Set(), result: null };
+/** UI-PENDING-52-1：会话世代。开新清单/关闭都会推进；执行完只许把结果交回**同一世代**的
+ *  executing 会话，迟到回包⛔ 覆盖新审阅、⛔ 把已关的旧清单重新弹出。 */
+let sessionEpoch = 0;
 const listeners = new Set<() => void>();
 export function subscribeRenameReview(fn: () => void): () => void {
   listeners.add(fn);
@@ -141,6 +144,7 @@ function emit(): void { for (const fn of [...listeners]) fn(); }
 
 /** 开清单：默认勾选＝confident（拿不准的默认不勾——父会话口径）。 */
 export function openRenameReview(session: ReviewSession): void {
+  sessionEpoch += 1;
   const checked = new Set<number>();
   session.hits.forEach((h, i) => { if (h.confident) checked.add(i); });
   state = { phase: 'open', session, checked, result: null };
@@ -161,6 +165,8 @@ export function setAllHitsChecked(on: boolean): void {
   emit();
 }
 export function closeRenameReview(): void {
+  // UI-PENDING-52-1：关闭也是世代切换——在途执行的迟到回包不得把清单重新弹回来。
+  sessionEpoch += 1;
   state = { phase: 'closed', session: null, checked: new Set(), result: null };
   emit();
 }
@@ -194,7 +200,9 @@ export async function executeCheckedRename(): Promise<void> {
   const s = state;
   if (s.phase !== 'open' || s.session === null) return;
   const session = s.session;
-  const picked = session.hits.filter((_, i) => s.checked.has(i));
+  const epoch = sessionEpoch;   // UI-PENDING-52-1：这一跑只属于开跑时的会话世代
+  const checked = s.checked;
+  const picked = session.hits.filter((_, i) => checked.has(i));
   if (picked.length === 0) { closeRenameReview(); return; }   // 全不勾＝没活——直接收（⛔ 空写盘）
   state = { ...s, phase: 'executing' };
   emit();
@@ -215,11 +223,10 @@ export async function executeCheckedRename(): Promise<void> {
       skippedN += out.skipped.length;
       if (out.applied === 0) continue;   // 全漂了＝⛔ 写盘（原样写回也是一次外部改动噪声）
       await bridgeWriteTextFile(path, out.text, true);
-      undoEntries.push({ path, before: fresh });
+      undoEntries.push({ path, before: fresh, after: out.text });
       applied += out.applied;
     } catch { failed.push(path); }
   }
-  pushRenameUndo({ word: session.word, newName: session.newName, at: Date.now(), entries: undoEntries });
   const parts = [t('已执行：{f} 个文件 {n} 处', { f: undoEntries.length, n: applied })];
   if (skippedN > 0) parts.push(t('{n} 处因扫描后内容动过被跳过', { n: skippedN }));
   // G12（22 号档）：失败要点名——计数＋帽 3 个档名（多的用 …）；「用户逐颗开文件对照才知道
@@ -227,11 +234,21 @@ export async function executeCheckedRename(): Promise<void> {
   // externalDrop/ExplorerOps 的 slice(0,3)+… 同形）。
   if (failed.length > 0) parts.push(t('{f} 个文件写失败', { f: failed.length })
     + '：' + failed.slice(0, 3).join(t('、')) + (failed.length > 3 ? '…' : ''));
-  state = { phase: 'done', session, checked: s.checked, result: parts.join('；') };
+  // UI-PENDING-52-1：在途期间用户可能已开新审阅/关闭旧清单——旧结果只进通知，⛔ 改写当前
+  // state（否则会把新会话的勾选/phase 顶成旧 done，甚至把已关的清单重新弹出来）。
+  // 但盘已经真改了：撤销账必须先登记，再按世代决定是否通知/改脸——否则后台完成的那批
+  // 既不在当前清单也不在撤销账上，用户失去唯一回退路径。
+  pushRenameUndo({ word: session.word, newName: session.newName, at: Date.now(), entries: undoEntries });
+  if (sessionEpoch !== epoch || state.phase !== 'executing' || state.session !== session) {
+    showNotice(t('较早的跨文件改名已在后台完成：{msg}；当前审阅清单没有被它改写。', { msg: parts.join('；') }), { severity: 'warn' });
+    return;
+  }
+  state = { phase: 'done', session, checked, result: parts.join('；') };
   emit();
 }
 
-/** 撤销最近一次跨文件改名：台账原文逐文件盖回。成功出账、失败留账等重试（照实念）。 */
+/** 撤销最近一次跨文件改名：仅当盘上仍等于“改名后快照”时整文件盖回。
+ *  UI-49：改名后又被编辑的文件绝不整文件回盖——拒绝并点名，避免吞掉后续编辑。 */
 export async function undoLastCrossFileRename(): Promise<void> {
   const batch = lastUndo;
   if (batch === null || batch.entries.length === 0) {
@@ -239,15 +256,27 @@ export async function undoLastCrossFileRename(): Promise<void> {
     return;
   }
   const failed: RenameUndoEntry[] = [];
+  const conflicts: string[] = [];
   let done = 0;
   for (const e of batch.entries) {
     try {
+      const current = (await bridgeReadSource(e.path)).content;
+      if (current === e.before) { done += 1; continue; }   // 已是改名前内容＝无需再写
+      if (e.after === undefined || current !== e.after) {
+        conflicts.push(e.path);   // 改名后又被编辑：不能拿旧快照整文件回盖
+        failed.push(e);
+        continue;
+      }
       await bridgeWriteTextFile(e.path, e.before, true);
       done += 1;
     } catch { failed.push(e); }
   }
   lastUndo = failed.length > 0 ? { ...batch, entries: failed } : null;
   const parts = [t('已撤销：{f} 个文件盖回改名前的内容', { f: done })];
-  if (failed.length > 0) parts.push(t('{f} 个文件盖回失败（留在撤销账里可重试）', { f: failed.length }));
+  if (conflicts.length > 0) {
+    parts.push(t('{f} 个文件在改名后又被编辑，未盖回（留在撤销账里，请手动处理）：', { f: conflicts.length })
+      + conflicts.slice(0, 3).join(t('、')) + (conflicts.length > 3 ? '…' : ''));
+  }
+  if (failed.length > conflicts.length) parts.push(t('{f} 个文件盖回失败（留在撤销账里可重试）', { f: failed.length - conflicts.length }));
   showNotice(parts.join('；'), { severity: failed.length > 0 ? 'warn' : 'info' });
 }

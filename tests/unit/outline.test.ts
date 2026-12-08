@@ -9,6 +9,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { outlineVerilog, outlineRowsMemo, sortOutlineRows, readOutlineSort, writeOutlineSort, OUTLINE_SORT_KEY, readOutlineFollow, writeOutlineFollow, OUTLINE_FOLLOW_KEY } from '../../src/app/outline';
 import {
   registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, currentFocusDocument,
+  currentFocusDocumentSince, type FocusDocument,
 } from '../../src/app/workbenchFocus';
 
 beforeEach(() => { unregisterSourceEditor('src:o1'); });
@@ -73,6 +74,41 @@ describe('B6a ③：台账 text/version 臂', () => {
     expect(currentFocusDocument()).toBeNull();
     unregisterSourceEditor('src:o1');
   });
+
+  it('85-1 currentFocusDocumentSince：同路径同版本复用旧账⛔ 再 getValue；变版/变路径/无版本才现读', () => {
+    let textCalls = 0;
+    let version = 7;
+    let path = 'top.v';
+    registerSourceEditor('src:o1', {
+      path: () => path, selection: () => null,
+      text: () => { textCalls += 1; return 'module top();\nendmodule\n'; },
+      version: () => version,
+    });
+    setActiveSourcePanel('src:o1');
+    const first = currentFocusDocumentSince(null);
+    expect(textCalls, '首拍现读').toBe(1);
+    const second = currentFocusDocumentSince(first);
+    expect(second, '同路径同版本＝引用原样复用').toBe(first);
+    expect(textCalls, '光标挪一拍⛔ 再拷全文').toBe(1);
+    version = 8;
+    const third = currentFocusDocumentSince(second);
+    expect(third).not.toBe(first);
+    expect(textCalls, '变版才现读').toBe(2);
+    path = 'next.v';
+    currentFocusDocumentSince(third);
+    expect(textCalls, '变路径才现读').toBe(3);
+    unregisterSourceEditor('src:o1');
+    registerSourceEditor('src:o1', {
+      path: () => 'noversion.v', selection: () => null,
+      text: () => { textCalls += 1; return 'module nv();\nendmodule\n'; },
+      version: () => null,
+    });
+    setActiveSourcePanel('src:o1');
+    const nv1 = currentFocusDocumentSince(null) as FocusDocument;
+    currentFocusDocumentSince(nv1);
+    expect(textCalls, '无版本臂＝无法判同版，照旧现读（诚实降级）').toBe(5);
+    unregisterSourceEditor('src:o1');
+  });
 });
 
 describe('B6a ④：壳接线源码钉', () => {
@@ -91,6 +127,7 @@ describe('B6a ④：壳接线源码钉', () => {
     expect(shell, 'text 臂现读').toContain('text: () => ed?.getModel()?.getValue() ?? null,');
     expect(shell, 'version 臂现读').toContain('version: () => ed?.getModel()?.getVersionId() ?? null,');
     const ov = readFile('src/app/OutlineView.tsx');
+    expect(ov, '85-1：版本感知现读（光标挪不拷全文）').toContain('const doc = currentFocusDocumentSince(docRef.current);');
     expect(ov, '跳行＝B1 revealInFocus 同一颗（⛔ 第二套跳行）').toContain('revealInFocus(r.line)');
     expect(ov, '域界主人（isVerilogPath——⛔ 自写扩展名表）').toContain('isVerilogPath(doc.path)');
     expect(ov.match(/data-workbench-outline-empty/g), '三态诚实脸共用一颗空态锚').toHaveLength(3);

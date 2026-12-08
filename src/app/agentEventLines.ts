@@ -21,8 +21,10 @@ export function approvalPointerLine(e: Pick<AgentEvent, 'title' | 'tool'>): stri
   return `⚠ ${t('等待审批：{title}', { title: e.title ?? e.tool ?? '' })}\n`;
 }
 
-/** done 的失败脸：错误轮（exitCode!=0）带 result 帧原话才有字；成功轮/零文案＝null
- *  （⛔ 编一句冒充——文案缺席时 AIPanel 的收口防御另给「（这轮没有输出。）」，⛔ 这里代劳）。 */
+/** done 的失败脸：exitCode!=0 一律建失败终态；后端没给原文时用通用失败句（⛔ 把「没有错误原文」
+ *  当成「没有错误」——56-1：空 message 的失败轮⛔ 被两张脸显示成正常结束）。 */
 export function doneFailureLine(e: Pick<AgentEvent, 'exitCode' | 'message'>): string | null {
-  return e.exitCode !== 0 && e.message ? `⚠ ${e.message}\n` : null;
+  if (e.exitCode === 0) return null;
+  if (e.message) return `⚠ ${e.message}\n`;
+  return `⚠ ${t('这轮执行失败（退出码 {code}），没有错误详情。', { code: e.exitCode ?? 1 })}\n`;
 }

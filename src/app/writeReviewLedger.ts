@@ -67,6 +67,22 @@ export function reviewOfEvent(raw: unknown): WriteReview | null {
   return writeReviewOf(raw);
 }
 
+/** 帽裁剪：**已认领槽优先保**——超帽时先逐最老的未认领槽，未认领全清完还超才挤最老的
+ *  已认领槽（89-1：旧形 slice(-64) 按入账序无差别裁头，把先出卡的审阅面连手动腿一起丢掉）。
+ *  保持原数组顺序（FIFO 认领语义不随裁剪重排）。 */
+function trimSlots(): void {
+  if (slots.length <= WRITE_REVIEW_CAP) return;
+  let overflow = slots.length - WRITE_REVIEW_CAP;
+  const drop = new Set<number>();
+  for (let i = 0; i < slots.length && overflow > 0; i++) {
+    if (!slots[i].claimedBy) { drop.add(i); overflow -= 1; }
+  }
+  for (let i = 0; i < slots.length && overflow > 0; i++) {
+    if (!drop.has(i)) { drop.add(i); overflow -= 1; }
+  }
+  slots = slots.filter((_, i) => !drop.has(i));
+}
+
 /** 入账（幂等：同一 traceId 重投⛔ 叠两份——桥侧偶发重连/双窗都会重发同一颗事件）。 */
 export function pushWriteReview(raw: unknown, now: number = Date.now()): boolean {
   const review = reviewOfEvent(raw);
@@ -74,7 +90,7 @@ export function pushWriteReview(raw: unknown, now: number = Date.now()): boolean
   if (slots.some((s) => s.review.traceId === review.traceId)) return false;
   slots = slots.filter((s) => now - s.at <= WRITE_REVIEW_TTL_MS);
   slots.push({ review, at: now, claimedBy: '' });
-  if (slots.length > WRITE_REVIEW_CAP) slots = slots.slice(-WRITE_REVIEW_CAP);
+  trimSlots();
   bump();
   return true;
 }

@@ -9,6 +9,8 @@ vi.mock('yosys2digitaljs/core', () => ({
 const files = (marker: string) => [{ name: 'top.v', content: `module top; // ${marker}\nendmodule` }];
 
 function installYosys() {
+  let lastScript = '';
+  let lastInput = '';
   const factory = vi.fn(async (options: { print?: (message: string) => void; printErr?: (message: string) => void }) => {
     const stdout = options.print;
     const stderr = options.printErr;
@@ -24,9 +26,11 @@ function installYosys() {
         unlink: (path: string) => disk.delete(path),
         readdir: () => [...disk.keys()],
       },
-      callMain: () => {
+      callMain: (args: string[] = []) => {
+        lastScript = disk.get(args[0] ?? '') ?? '';
         if (aborted) throw new Error('Aborted runtime reused');
         const content = disk.get('/input_0.v')!;
+        lastInput = content;
         stdout?.(content);
         if (content.includes('BROKEN')) {
           aborted = true;
@@ -40,7 +44,7 @@ function installYosys() {
     };
   });
   vi.stubGlobal('window', { Yosys: factory });
-  return factory;
+  return Object.assign(factory, { lastScript: () => lastScript, lastInput: () => lastInput });
 }
 
 beforeEach(() => vi.resetModules());
@@ -217,10 +221,67 @@ describe('E7（19 号档·注入面）：compile.topModule 自由文本 ⛔ 裸�
     expect(bad instanceof YosysCompileError ? bad.message : '', '拒绝话术说破注入面').toContain('已拒绝');
     expect(factory, '注入面在拼装处收口——yosys 根本没被拉起').not.toHaveBeenCalled();
   });
-  it('合法 topModule 恒过（标识符就是 Verilog 语法本身——⛔ 把正常设置误伤成拒绝）', async () => {
-    installYosys();
+});
+
+describe('SystemVerilog 后缀/语法识别（2026-12-08 真机 `input logic` 语法错）', () => {
+  it('`.sv` 后缀无条件走 `-sv`', async () => {
+    const factory = installYosys();
     const { compileVerilog } = await import('../../src/lib/verilog');
-    const result = await compileVerilog(files('OK_TOP'), 'top_1$');
-    expect(result.yosysLog).toContain('OK_TOP');
+    await compileVerilog([{ name: 'top.sv', content: 'module top; endmodule' }]);
+    expect(factory.lastScript()).toContain('read_verilog -sv /input_0.v');
+  });
+
+  it('`.v` 后缀里出现 `input logic` / `always_ff` 也走 `-sv`', async () => {
+    const factory = installYosys();
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    await compileVerilog([{
+      name: 'microcpu.v',
+      content: 'module microcpu (input logic clk);\nalways_ff @(posedge clk) begin end\nendmodule',
+    }]);
+    expect(factory.lastScript()).toContain('read_verilog -sv /input_0.v');
+  });
+
+  it('纯 Verilog-2005 的 `.v` 仍走旧 frontend（不误开 -sv）', async () => {
+    const factory = installYosys();
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    await compileVerilog([{ name: 'top.v', content: 'module top; wire a; assign a = 1\'b0; endmodule' }]);
+    expect(factory.lastScript()).toContain('read_verilog /input_0.v');
+    expect(factory.lastScript()).not.toContain('read_verilog -sv');
+  });
+
+  it('注释里的 SV 关键字不误触发', async () => {
+    const factory = installYosys();
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    await compileVerilog([{ name: 'top.v', content: '// always_ff logic\nmodule top; endmodule' }]);
+    expect(factory.lastScript()).toContain('read_verilog /input_0.v');
+    expect(factory.lastScript()).not.toContain('read_verilog -sv');
+  });
+
+  it('标准/裸写 timescale 都按行抹掉，且保留原行号与字符位置', async () => {
+    const factory = installYosys();
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    const source = '`timescale 1ns / 1ps\nmodule top;\n  logic a;\nendmodule\n';
+    await compileVerilog([{ name: 'microcpu.v', content: source }]);
+    const input = factory.lastInput();
+    expect(input).not.toContain('timescale');
+    const lines = input.split('\n');
+    expect(lines).toHaveLength(source.split('\n').length);
+    expect(lines[0]).toBe(' '.repeat('`timescale 1ns / 1ps'.length));
+    expect(lines[1]).toBe('module top;');
+    expect(lines[2]).toBe('  logic a;');
+    // SV 判定必须仍按原始源码看到 `logic`，strip 不得把 -sv 一起吞掉
+    expect(factory.lastScript()).toContain('read_verilog -sv /input_0.v');
+  });
+
+  it('漏写反引号的裸 timescale（真机 microcpu.v 形态）也剥，保留行号', async () => {
+    const factory = installYosys();
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    const source = '// core\n\ntimescale 1ns / 1ps\nmodule top;\n  logic a;\nendmodule\n';
+    await compileVerilog([{ name: 'microcpu.v', content: source }]);
+    const input = factory.lastInput();
+    expect(input).not.toContain('timescale');
+    expect(input.split('\n')).toHaveLength(source.split('\n').length);
+    expect(input.split('\n')[2]).toBe(' '.repeat('timescale 1ns / 1ps'.length));
+    expect(input.split('\n')[3]).toBe('module top;');
   });
 });

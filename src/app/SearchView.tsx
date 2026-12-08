@@ -212,7 +212,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         return;
       }
       await bridgeWriteTextFile(file, out, true);
-      pushReplaceUndo({ kind: 'local', query: session.query, replacement: session.replaceText, at: Date.now(), entries: [{ path: file, before }] });
+      pushReplaceUndo({ kind: 'local', query: session.query, replacement: session.replaceText, at: Date.now(), entries: [{ path: file, before, after: out }] });
       run(session.query, session.opts);   // 换完重搜（结果照实刷新——剩几颗是几颗，⛔ 本地改账装新鲜）
       onPatch({ replaceBusy: false, replaceNote: t('已在 {file}:{line} 替换 1 处（可撤销）。', { file, line: h.line }) });
     } catch (e) {

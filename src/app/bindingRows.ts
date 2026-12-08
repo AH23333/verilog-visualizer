@@ -9,6 +9,10 @@ export interface BindingRow {
   count: number;
   /** 本文件前缀键 `${docRel}::${name}`（写表用裸名，读表两种都认） */
   key: string;
+  /** 本文件前缀键的记录（无＝null）——清除本地覆盖后用它判断是否回落到全局。 */
+  local: string | null;
+  /** 全局裸键的记录（无＝null）——清除本地覆盖时⛔ 一起删。 */
+  global: string | null;
   recorded: string | null;
   recordedScope?: 'local' | 'global';
   /** 同名自动兜底命中的候选文件；null＝没有 */
@@ -47,6 +51,8 @@ export function foldBindingRows(
       name,
       count,
       key,
+      local: local || null,
+      global: global || null,
       recorded: rec || null,
       recordedScope: local ? 'local' : global ? 'global' : undefined,
       auto: autoOf(name),

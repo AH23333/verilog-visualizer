@@ -1,4 +1,4 @@
-﻿//! Agent 地基线·批②第二块：**checkpoint 的 git 影子面**（每条用户消息＝一个检查点）。
+//! Agent 地基线·批②第二块：**checkpoint 的 git 影子面**（每条用户消息＝一个检查点）。
 //!
 //! 为什么是「影子 commit」而不是动用户的 git 状态：检查点要罩住的是**工作树全量**
 //! （agent 的 edit/write＋bash 工具的 sys.exec 副作用＋用户自己在两轮之间的手改），
@@ -61,7 +61,10 @@ pub struct RestoreReport {
 }
 
 fn now_millis() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 fn clip(s: &str, n: usize) -> String {
@@ -80,7 +83,8 @@ fn git(root: &Path, args: &[&str], temp_index: bool) -> Result<String, String> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    cmd.current_dir(root).args(args)
+    cmd.current_dir(root)
+        .args(args)
         .env("GIT_AUTHOR_NAME", "vv-agent-checkpoint")
         .env("GIT_AUTHOR_EMAIL", "vv-agent-checkpoint@localhost")
         .env("GIT_COMMITTER_NAME", "vv-agent-checkpoint")
@@ -88,12 +92,20 @@ fn git(root: &Path, args: &[&str], temp_index: bool) -> Result<String, String> {
     if temp_index {
         cmd.env("GIT_INDEX_FILE", root.join(".vv").join(TEMP_INDEX_NAME));
     }
-    let out = cmd
-        .output()
-        .map_err(|e| format!("git 起不来（{}）：{e}——代码检查点要 git 在 PATH 上", args.join(" ")))?;
+    let out = cmd.output().map_err(|e| {
+        format!(
+            "git 起不来（{}）：{e}——代码检查点要 git 在 PATH 上",
+            args.join(" ")
+        )
+    })?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("git {} 失败（{}）：{}", args.join(" "), out.status, clip(err.trim(), 200)));
+        return Err(format!(
+            "git {} 失败（{}）：{}",
+            args.join(" "),
+            out.status,
+            clip(err.trim(), 200)
+        ));
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim_end().to_string())
 }
@@ -170,6 +182,20 @@ pub fn capture_tree(root: &Path) -> Result<String, String> {
     Ok(tree)
 }
 
+/// 「仅会话」回滚的代码面兜底树（R669）。
+/// OpenCode 的文件回滚快照**只在 git worktree 里采**；非 git 工程它本来就没有可还原的文件面，
+/// `revert` 只退消息。旧形不分青红皂白先 `capture_tree`，非 git 工程就被
+/// `fatal: not a git repository` 整枪拦下——用户明明有 `.vv/snapshots` 快照网，却连“仅会话”都点不动。
+/// ⇒ 非 git 交 None（调用方挂空树、回滚落定后不碰盘），git 工程照旧捕 T0。
+pub fn session_guard_tree(root: &Path) -> Result<Option<String>, String> {
+    match git(root, &["rev-parse", "--is-inside-work-tree"], false) {
+        Ok(s) if s.trim() == "true" => capture_tree(root).map(Some),
+        // 非 git／坏 .git／git 不在 PATH：OpenCode 的文件快照同样采不到，回滚只可能退消息。
+        // 这一档不是“拿不到仓库账就装成功”——是它本来就没有可还原的文件面。
+        Ok(_) | Err(_) => Ok(None),
+    }
+}
+
 /// 回滚确认卡的覆盖清单（本机信任域③，2026-11-08）：`git diff --name-only <现文树> <检查点影子>`——
 /// 从现文盖回检查点会动的**全量**档名（改/加/删同册，⛔ 目录折叠）。两棵树都在对象库里（影子链那套），
 /// 纯 tree 比对⛔ 碰索引/工作树；产源供全量（截断归显示层折展——RT-01/02 同一条纪律）。
@@ -178,7 +204,12 @@ pub fn capture_tree(root: &Path) -> Result<String, String> {
 pub fn rewind_touch_list(root: &Path, cp_sha: &str) -> Result<Vec<String>, String> {
     let cur = capture_tree(root)?;
     let out = git(root, &["diff", "--name-only", &cur, cp_sha], false)?;
-    Ok(out.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect())
+    Ok(out
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(str::to_string)
+        .collect())
 }
 
 /// `git add -A` 失败里有一种⛔ 是"打字错"，而是一种是**结构性拿不到**：这颗工程所在的目录被上层 git
@@ -234,8 +265,15 @@ pub fn clip_diff_stat(text: &str, cap: usize) -> String {
     }
     let summary = lines.last().copied().unwrap_or("");
     let head = cap.saturating_sub(2);
-    let mut out: Vec<String> = lines[..head.min(lines.len())].iter().map(|s| s.to_string()).collect();
-    out.push(format!(" …（截断：共 {} 行，只列前 {} 行）", lines.len(), head));
+    let mut out: Vec<String> = lines[..head.min(lines.len())]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    out.push(format!(
+        " …（截断：共 {} 行，只列前 {} 行）",
+        lines.len(),
+        head
+    ));
     out.push(summary.to_string());
     out.join("\n")
 }
@@ -246,7 +284,20 @@ pub fn shadow_diff_stat(root: &Path, from: &str, to: &str) -> Result<String, Str
     if from.is_empty() || to.is_empty() {
         return Err("diff 两端 sha 缺一（首条消息/影子没落成）——最近改动段照实缺席".to_string());
     }
-    let raw = git(root, &["diff", "--stat", "--no-color", from, to, "--", ".", ":(exclude).vv"], false)?;
+    let raw = git(
+        root,
+        &[
+            "diff",
+            "--stat",
+            "--no-color",
+            from,
+            to,
+            "--",
+            ".",
+            ":(exclude).vv",
+        ],
+        false,
+    )?;
     Ok(clip_diff_stat(&raw, DIFF_STAT_LINE_CAP))
 }
 
@@ -287,9 +338,14 @@ pub fn load_checkpoints(root: &Path) -> Vec<Checkpoint> {
     match serde_json::from_str::<RecordsFile>(&raw) {
         Ok(f) => f.checkpoints,
         Err(e) => {
-            let corrupt = root.join(".vv").join(format!("agent-checkpoints.corrupt-{}.json", now_millis()));
+            let corrupt = root
+                .join(".vv")
+                .join(format!("agent-checkpoints.corrupt-{}.json", now_millis()));
             let _ = fs::rename(&path, &corrupt);
-            eprintln!("[vv-agent-oc] 检查点名册读不懂（{e}），已挪到 {} 另起", corrupt.display());
+            eprintln!(
+                "[vv-agent-oc] 检查点名册读不懂（{e}），已挪到 {} 另起",
+                corrupt.display()
+            );
             vec![]
         }
     }
@@ -322,7 +378,10 @@ pub fn append_checkpoint(root: &Path, cp: Checkpoint) -> Result<(), String> {
         let drop = list.len() - KEEP_CHECKPOINTS;
         list.drain(..drop);
     }
-    let file = RecordsFile { version: 1, checkpoints: list };
+    let file = RecordsFile {
+        version: 1,
+        checkpoints: list,
+    };
     let body = serde_json::to_string_pretty(&file).map_err(|e| format!("名册序列化失败：{e}"))?;
     fs::create_dir_all(root.join(".vv")).map_err(|e| format!(".vv 目录建不成：{e}"))?;
     fs::write(records_path(root), body).map_err(|e| format!("检查点名册落盘失败：{e}"))
@@ -379,7 +438,10 @@ pub fn rebind_checkpoints_for_fork(
 }
 
 fn replace_records(root: &Path, list: Vec<Checkpoint>, operation: &str) -> Result<(), String> {
-    let file = RecordsFile { version: 1, checkpoints: list };
+    let file = RecordsFile {
+        version: 1,
+        checkpoints: list,
+    };
     let body = serde_json::to_string_pretty(&file).map_err(|e| format!("名册序列化失败：{e}"))?;
     let dir = root.join(".vv");
     fs::create_dir_all(&dir).map_err(|e| format!(".vv 目录建不成：{e}"))?;
@@ -487,12 +549,25 @@ mod tests {
     }
 
     fn have_git() -> bool {
-        Command::new("git").arg("--version").output().map(|o| o.status.success()).unwrap_or(false)
+        Command::new("git")
+            .arg("--version")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
     }
 
     fn git_ok(root: &Path, args: &[&str]) -> String {
-        let out = Command::new("git").current_dir(root).args(args).output().unwrap();
-        assert!(out.status.success(), "git {:?} 失败：{}", args, String::from_utf8_lossy(&out.stderr));
+        let out = Command::new("git")
+            .current_dir(root)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {:?} 失败：{}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
         String::from_utf8_lossy(&out.stdout).trim_end().to_string()
     }
 
@@ -511,11 +586,22 @@ mod tests {
         let big = lines.join("\n");
         let out = clip_diff_stat(&big, 40);
         let out_lines: Vec<&str> = out.lines().collect();
-        assert_eq!(out_lines.len(), 40, "帽咬后整好 40 行（38 头＋注＋summary）");
+        assert_eq!(
+            out_lines.len(),
+            40,
+            "帽咬后整好 40 行（38 头＋注＋summary）"
+        );
         assert!(out_lines[0].contains("src/f0.v"), "头行留住");
         assert!(out_lines[37].contains("src/f37.v"), "第 38 行留住");
-        assert!(out_lines[38].contains("共 50 行，只列前 38 行"), "截断注点名共几行：{}", out_lines[38]);
-        assert!(out_lines[39].contains("49 files changed"), "summary 行永远留尾");
+        assert!(
+            out_lines[38].contains("共 50 行，只列前 38 行"),
+            "截断注点名共几行：{}",
+            out_lines[38]
+        );
+        assert!(
+            out_lines[39].contains("49 files changed"),
+            "summary 行永远留尾"
+        );
         // 空/全白＝空串
         assert_eq!(clip_diff_stat("", 40), "");
         assert_eq!(clip_diff_stat("  \n\n ", 40), "");
@@ -525,14 +611,21 @@ mod tests {
     fn porcelain_z_picks_only_untracked() {
         let z = "?? a.v\0 M b.v\0?? deep/x.v\0?? .vv/snapshots/1/a.v\0R  old\0new\0";
         let got = parse_untracked_z(z);
-        assert_eq!(got, vec!["a.v", "deep/x.v", ".vv/snapshots/1/a.v"], "只收 ?? 帧（-z 无转义）");
+        assert_eq!(
+            got,
+            vec!["a.v", "deep/x.v", ".vv/snapshots/1/a.v"],
+            "只收 ?? 帧（-z 无转义）"
+        );
     }
 
     #[test]
     fn vv_internal_filter_normalizes_slashes() {
         assert!(is_vv_internal(".vv"));
         assert!(is_vv_internal(".vv/snapshots/1/a.v"));
-        assert!(is_vv_internal(".vv\\agent-checkpoints.json"), "Windows 反斜杠也要认");
+        assert!(
+            is_vv_internal(".vv\\agent-checkpoints.json"),
+            "Windows 反斜杠也要认"
+        );
         assert!(!is_vv_internal("a.v"));
         assert!(!is_vv_internal("src/.vvx"), "前缀误伤：.vvx 不是 .vv");
     }
@@ -542,15 +635,31 @@ mod tests {
         let root = tmp("records");
         assert!(load_checkpoints(&root).is_empty(), "没记过＝空名册");
         for i in 1..=(KEEP_CHECKPOINTS + 5) {
-            append_checkpoint(&root, Checkpoint {
-                id: i as u64, user_ordinal: i as u64, oc_session: "ses_x".into(),
-                sha: Some(format!("sha{i}")), why: None, at: i as u64, prompt: format!("p{i}"),
-            }).unwrap();
+            append_checkpoint(
+                &root,
+                Checkpoint {
+                    id: i as u64,
+                    user_ordinal: i as u64,
+                    oc_session: "ses_x".into(),
+                    sha: Some(format!("sha{i}")),
+                    why: None,
+                    at: i as u64,
+                    prompt: format!("p{i}"),
+                },
+            )
+            .unwrap();
         }
         let list = load_checkpoints(&root);
         assert_eq!(list.len(), KEEP_CHECKPOINTS, "名册戴帽");
-        assert_eq!(list.last().unwrap().prompt, format!("p{}", KEEP_CHECKPOINTS + 5));
-        assert_eq!(next_id(&list), (KEEP_CHECKPOINTS + 6) as u64, "id 单调不随剪帽回退");
+        assert_eq!(
+            list.last().unwrap().prompt,
+            format!("p{}", KEEP_CHECKPOINTS + 5)
+        );
+        assert_eq!(
+            next_id(&list),
+            (KEEP_CHECKPOINTS + 6) as u64,
+            "id 单调不随剪帽回退"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -581,7 +690,10 @@ mod tests {
             .unwrap();
         }
         let before = load_checkpoints(&root);
-        assert_eq!(rebind_checkpoints_for_fork(&root, "ses_old", "ses_new", 3), Ok(3));
+        assert_eq!(
+            rebind_checkpoints_for_fork(&root, "ses_old", "ses_new", 3),
+            Ok(3)
+        );
         let after = load_checkpoints(&root);
         assert_eq!(after.len(), before.len(), "fork 只改会话归属，不增删检查点");
         for (old, new) in before.iter().zip(&after) {
@@ -598,11 +710,18 @@ mod tests {
             assert_eq!(new.at, old.at);
             assert_eq!(new.prompt, old.prompt, "⛔ 碰检查点内容");
         }
-        assert_eq!(rebind_checkpoints_for_fork(&root, "ses_old", "ses_new", 3), Ok(0), "重复落定不二次改绑");
-        assert!(!fs::read_dir(root.join(".vv"))
-            .unwrap()
-            .flatten()
-            .any(|e| e.file_name().to_string_lossy().ends_with(".tmp")), "原子替换后不留临时档");
+        assert_eq!(
+            rebind_checkpoints_for_fork(&root, "ses_old", "ses_new", 3),
+            Ok(0),
+            "重复落定不二次改绑"
+        );
+        assert!(
+            !fs::read_dir(root.join(".vv"))
+                .unwrap()
+                .flatten()
+                .any(|e| e.file_name().to_string_lossy().ends_with(".tmp")),
+            "原子替换后不留临时档"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -720,11 +839,20 @@ mod tests {
             Ok(2)
         );
         let after = load_checkpoints(&root);
-        let copies: Vec<_> = after.iter().filter(|cp| cp.oc_session == "ses_new").collect();
+        let copies: Vec<_> = after
+            .iter()
+            .filter(|cp| cp.oc_session == "ses_new")
+            .collect();
         assert_eq!(copies.len(), 2, "只复制活跃用户数以内的检查点");
-        assert_eq!(copies.iter().map(|cp| cp.user_ordinal).collect::<Vec<_>>(), vec![0, 1]);
+        assert_eq!(
+            copies.iter().map(|cp| cp.user_ordinal).collect::<Vec<_>>(),
+            vec![0, 1]
+        );
         for source in &before {
-            assert!(after.iter().any(|cp| cp == source), "源检查点不得被移动或改写");
+            assert!(
+                after.iter().any(|cp| cp == source),
+                "源检查点不得被移动或改写"
+            );
         }
         let _ = fs::remove_dir_all(&root);
     }
@@ -760,8 +888,12 @@ mod tests {
             "回滚后同序号重写要摘掉旧同号与已撤销的未来轮次"
         );
         assert!(active.iter().any(|c| c.prompt == "replacement-2"));
-        assert!(!active.iter().any(|c| c.prompt == "revoked-2" || c.prompt == "revoked-3"));
-        assert!(list.iter().any(|c| c.oc_session == "ses_other" && c.prompt == "other-2"));
+        assert!(!active
+            .iter()
+            .any(|c| c.prompt == "revoked-2" || c.prompt == "revoked-3"));
+        assert!(list
+            .iter()
+            .any(|c| c.oc_session == "ses_other" && c.prompt == "other-2"));
 
         assert_eq!(
             clone_checkpoints_for_thread_fork_through(&root, "ses_old", "ses_new", 2),
@@ -771,7 +903,10 @@ mod tests {
             .into_iter()
             .filter(|c| c.oc_session == "ses_new")
             .collect();
-        assert_eq!(copies.iter().map(|c| c.user_ordinal).collect::<Vec<_>>(), vec![0, 1, 2]);
+        assert_eq!(
+            copies.iter().map(|c| c.user_ordinal).collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
         assert!(copies.iter().any(|c| c.prompt == "replacement-2"));
         assert!(!copies.iter().any(|c| c.prompt == "revoked-3"));
         let _ = fs::remove_dir_all(&root);
@@ -786,15 +921,24 @@ mod tests {
         let fork = clone_checkpoints_for_thread_fork_through(&root, "ses_old", "ses_new", 2);
         assert!(fork.is_err(), "坏名册不得被当成空册伪报 fork 成功");
         assert!(fork.unwrap_err().contains("名册"));
-        assert_eq!(fs::read_to_string(root.join(".vv").join(RECORDS_NAME)).unwrap(), "这不是 JSON");
+        assert_eq!(
+            fs::read_to_string(root.join(".vv").join(RECORDS_NAME)).unwrap(),
+            "这不是 JSON"
+        );
 
         let delete = delete_checkpoints_for_session(&root, "ses_old");
         assert!(delete.is_err(), "坏名册不得被当成空册伪报 delete 成功");
         assert!(delete.unwrap_err().contains("名册"));
-        assert_eq!(fs::read_to_string(root.join(".vv").join(RECORDS_NAME)).unwrap(), "这不是 JSON");
+        assert_eq!(
+            fs::read_to_string(root.join(".vv").join(RECORDS_NAME)).unwrap(),
+            "这不是 JSON"
+        );
 
         let missing = tmp("checkpoint-mutation-missing");
-        assert_eq!(clone_checkpoints_for_thread_fork_through(&missing, "ses_old", "ses_new", 2), Ok(0));
+        assert_eq!(
+            clone_checkpoints_for_thread_fork_through(&missing, "ses_old", "ses_new", 2),
+            Ok(0)
+        );
         assert_eq!(delete_checkpoints_for_session(&missing, "ses_old"), Ok(0));
         let _ = fs::remove_dir_all(&root);
         let _ = fs::remove_dir_all(&missing);
@@ -858,8 +1002,11 @@ mod tests {
         fs::create_dir_all(root.join(".vv")).unwrap();
         fs::write(root.join(".vv").join(RECORDS_NAME), "这不是 JSON").unwrap();
         assert!(load_checkpoints(&root).is_empty());
-        let moved = fs::read_dir(root.join(".vv")).unwrap()
-            .flatten().any(|e| e.file_name().to_string_lossy().starts_with("agent-checkpoints.corrupt-"));
+        let moved = fs::read_dir(root.join(".vv")).unwrap().flatten().any(|e| {
+            e.file_name()
+                .to_string_lossy()
+                .starts_with("agent-checkpoints.corrupt-")
+        });
         assert!(moved, "坏名册要挪 .corrupt 留证，不会静默当空");
         let _ = fs::remove_dir_all(&root);
     }
@@ -872,7 +1019,10 @@ mod tests {
     /// 名册里旧影子顶替现文」：现场改动进不了册＝本格红。
     #[test]
     fn rewind_touch_list_names_exactly_the_delta() {
-        if !have_git() { eprintln!("git 不在 PATH，跳过真 git 格"); return; }
+        if !have_git() {
+            eprintln!("git 不在 PATH，跳过真 git 格");
+            return;
+        }
         let root = tmp("touchlist");
         git_ok(&root, &["init", "-q"]);
         git_ok(&root, &["config", "user.email", "vv@test"]);
@@ -886,9 +1036,13 @@ mod tests {
         fs::write(root.join("a.v"), "A2").unwrap();
         fs::remove_file(root.join("gone.v")).unwrap();
         fs::write(root.join("b.v"), "B1").unwrap();
-        fs::write(root.join(".vv/internal.txt"), "x").unwrap();   // .vv 已在（影子 commit 建过）；内部档永不进册
+        fs::write(root.join(".vv/internal.txt"), "x").unwrap(); // .vv 已在（影子 commit 建过）；内部档永不进册
         let got = rewind_touch_list(&root, &sha).expect("差册要算得出");
-        assert_eq!(got, vec!["a.v".to_string(), "b.v".to_string(), "gone.v".to_string()], "改/加/删全量同册: {got:?}");
+        assert_eq!(
+            got,
+            vec!["a.v".to_string(), "b.v".to_string(), "gone.v".to_string()],
+            "改/加/删全量同册: {got:?}"
+        );
         // 零差＝空册（现文树＝刚落的那颗影子）
         let sha2 = shadow_commit(&root, "cp2").expect("第二颗影子");
         let none = rewind_touch_list(&root, &sha2).expect("零差册要算得出");
@@ -898,7 +1052,10 @@ mod tests {
 
     #[test]
     fn shadow_commit_and_restore_roundtrip() {
-        if !have_git() { eprintln!("git 不在 PATH，跳过真 git 格"); return; }
+        if !have_git() {
+            eprintln!("git 不在 PATH，跳过真 git 格");
+            return;
+        }
         let root = tmp("git");
         git_ok(&root, &["init", "-q"]);
         git_ok(&root, &["config", "user.email", "vv@test"]);
@@ -917,11 +1074,18 @@ mod tests {
         let sha1 = shadow_commit(&root, "cp1").expect("首颗影子 commit");
         // ① .vv 与 ignore 档都不进影子树
         let tree = git_ok(&root, &["ls-tree", "-r", &sha1, "--name-only"]);
-        assert!(tree.contains("a.v") && tree.contains("b.v"), "跟踪＋未跟踪都要罩：{tree}");
+        assert!(
+            tree.contains("a.v") && tree.contains("b.v"),
+            "跟踪＋未跟踪都要罩：{tree}"
+        );
         assert!(!tree.contains(".vv"), ".vv 永不进影子：{tree}");
         assert!(!tree.contains("ignored.bin"), "ignore 档照尊：{tree}");
         // ② 用户真 git 状态一毫米没动（HEAD 还指 init、真索引没有 b.v）
-        assert_eq!(git_ok(&root, &["rev-parse", "HEAD"]), head_before, "用户 HEAD 不许被影子面碰");
+        assert_eq!(
+            git_ok(&root, &["rev-parse", "HEAD"]),
+            head_before,
+            "用户 HEAD 不许被影子面碰"
+        );
         let staged = git_ok(&root, &["ls-files"]);
         assert!(!staged.contains("b.v"), "影子面⛔ 碰用户真索引：{staged}");
 
@@ -931,31 +1095,81 @@ mod tests {
         fs::remove_file(root.join("b.v")).unwrap();
         let sha2 = shadow_commit(&root, "cp2").expect("第二颗影子 commit");
         assert_ne!(sha1, sha2, "两颗独立 commit");
-        assert_eq!(git_ok(&root, &["rev-parse", &format!("{sha2}^")]), sha1, "影子链父子相连");
+        assert_eq!(
+            git_ok(&root, &["rev-parse", &format!("{sha2}^")]),
+            sha1,
+            "影子链父子相连"
+        );
 
         // 第三轮又动了一轮（a.v→A3、新建 d.v），然后回滚到第二颗
         fs::write(root.join("a.v"), "A3").unwrap();
         fs::write(root.join("d.v"), "D3").unwrap();
         let rep = restore_from_tree(&root, &sha2).expect("回滚到 cp2");
-        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "A2", "改过的档盖回检查点那版");
-        assert_eq!(fs::read_to_string(root.join("c.v")).unwrap(), "C2", "检查点时在场的档还在");
+        assert_eq!(
+            fs::read_to_string(root.join("a.v")).unwrap(),
+            "A2",
+            "改过的档盖回检查点那版"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("c.v")).unwrap(),
+            "C2",
+            "检查点时在场的档还在"
+        );
         assert!(!root.join("b.v").exists(), "cp2 时删掉的档不回魂");
         assert!(!root.join("d.v").exists(), "检查点之后新建的档被摘掉");
-        assert_eq!(fs::read_to_string(root.join(".vv/snapshots/1/a.v")).unwrap(), "网里的版本", ".vv 内部一根汗毛不动");
-        assert_eq!(fs::read_to_string(root.join("ignored.bin")).unwrap(), "IGN", "ignore 档不动");
-        assert!(rep.restored >= 2 && rep.removed == 1, "报告读数诚实：{rep:?}");
+        assert_eq!(
+            fs::read_to_string(root.join(".vv/snapshots/1/a.v")).unwrap(),
+            "网里的版本",
+            ".vv 内部一根汗毛不动"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("ignored.bin")).unwrap(),
+            "IGN",
+            "ignore 档不动"
+        );
+        assert!(
+            rep.restored >= 2 && rep.removed == 1,
+            "报告读数诚实：{rep:?}"
+        );
         // 用户真 git 还是一毫米没动（工作树本来就该被回滚改写——真不变量＝索引/HEAD 没碰）
-        assert_eq!(git_ok(&root, &["diff", "--cached", "--name-only"]), "", "用户真索引不许被影子面碰");
+        assert_eq!(
+            git_ok(&root, &["diff", "--cached", "--name-only"]),
+            "",
+            "用户真索引不许被影子面碰"
+        );
         assert_eq!(git_ok(&root, &["ls-files"]), "a.v", "真索引名册一颗不多");
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn non_git_project_degrades_readably() {
-        if !have_git() { eprintln!("git 不在 PATH，跳过"); return; }
+        if !have_git() {
+            eprintln!("git 不在 PATH，跳过");
+            return;
+        }
         let root = island_without_repo("nogit");
         let err = shadow_commit(&root, "cp").unwrap_err();
-        assert!(err.contains("不在 git 仓库"), "拿不到仓库账要给可读 why：{err}");
+        assert!(
+            err.contains("不在 git 仓库"),
+            "拿不到仓库账要给可读 why：{err}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R669：非 git 工程的「仅会话」不再被 T0 硬拦——OpenCode 的文件快照本来就只在
+    /// git worktree 里采，这里没有可连带还原的文件面，交 None 让回滚只退消息。
+    #[test]
+    fn session_guard_tree_skips_non_git_island() {
+        if !have_git() {
+            eprintln!("git 不在 PATH，跳过");
+            return;
+        }
+        let root = island_without_repo("session-guard-nogit");
+        assert_eq!(
+            session_guard_tree(&root).unwrap(),
+            None,
+            "非 git＝无代码面可兜，⛔ 报错拦会话"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -964,7 +1178,10 @@ mod tests {
     /// 判据＝那句 why 既要点名"被上层 ignore 挡住"，也要说清**快照网还在兜**——只念 git 的 advice＝读者以为回退全没了。
     #[test]
     fn ignored_project_says_which_net_still_catches() {
-        if !have_git() { eprintln!("git 不在 PATH，跳过"); return; }
+        if !have_git() {
+            eprintln!("git 不在 PATH，跳过");
+            return;
+        }
         let outer = tmp("ignouter");
         let inner = outer.join("inner");
         fs::create_dir_all(&inner).unwrap();
@@ -974,8 +1191,14 @@ mod tests {
         fs::write(outer.join(".gitignore"), "inner/\n").unwrap();
         fs::write(inner.join("a.v"), "A1").unwrap();
         let err = shadow_commit(&inner, "cp").unwrap_err();
-        assert!(err.contains("被上层 git 仓库的 ignore 规则整颗挡住"), "ignore 脸要说清是谁挡的：{err}");
-        assert!(err.contains("快照网") && err.contains("restoreSnapshot"), "同一句里要交代哪张网还在兜、退版问谁：{err}");
+        assert!(
+            err.contains("被上层 git 仓库的 ignore 规则整颗挡住"),
+            "ignore 脸要说清是谁挡的：{err}"
+        );
+        assert!(
+            err.contains("快照网") && err.contains("restoreSnapshot"),
+            "同一句里要交代哪张网还在兜、退版问谁：{err}"
+        );
         let _ = fs::remove_dir_all(&outer);
     }
 }

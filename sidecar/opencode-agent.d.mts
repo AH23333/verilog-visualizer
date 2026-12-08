@@ -105,6 +105,8 @@ export interface OpencodeConfigShape {
     models: Record<string, { name: string }>;
   }>;
 }
+/** 用户级配置隔离根：把 opencode 的全局 MCP/agent/skill 挡在 AI 面板之外。 */
+export function opencodeConfigHome(baseEnv?: Record<string, string | undefined>, platform?: NodeJS.Platform): string;
 /** 完全访问只认精确的 bypassPermissions；其余值回默认。 */
 export function normalizeOpencodePermissionMode(value: unknown): 'default' | 'bypassPermissions';
 /** spawn 旋钮：默认保留工程 permission 优先；完全访问只盖 edit/write，bash 仍由独立 allowShell 决定。

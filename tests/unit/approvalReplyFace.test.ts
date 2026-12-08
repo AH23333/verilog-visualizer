@@ -80,6 +80,22 @@ describe('① 会话内审批 store：去重、防重点、结算与失败脸', 
     expect(idsOf('inline-fail')).toEqual([]);
   });
 
+  it('54-1 未确认送达：卡转失败脸但⛔记结算账，原按钮仍可重试（重试成功才收卡）', () => {
+    const id = 'inline-unknown';
+    const onReply = vi.fn((_value: string, settle: ApprovalReplySettle) => {
+      if (onReply.mock.calls.length === 1) settle.unknown(new Error('回执超时'));
+      else settle.ok();
+    });
+    presentApprovalCard(card(id, onReply));
+    replyInlineApproval(id, 'allow');
+    const first = getInlineApprovalSnapshot().find((item) => item.opts.id === id);
+    expect(first?.phase).toBe('error');
+    expect(first?.error).toContain('回执超时');
+    replyInlineApproval(id, 'allow');
+    expect(onReply).toHaveBeenCalledTimes(2);
+    expect(idsOf('inline-unknown')).toEqual([]);
+  });
+
   it('会话内多卡全部呈现；结算一颗只移除该颗，不设视口帽或等待队列', () => {
     const ids = ['inline-many-a', 'inline-many-b', 'inline-many-c'];
     for (const id of ids) presentApprovalCard(card(id, (_value, settle) => settle.ok()));
@@ -194,7 +210,12 @@ describe('④ 两条问询都发布到会话内收件箱', () => {
     expect(docks).toContain('approvalId: e.approvalId');
     expect(docks).toContain('response: value');
     expect(docks).toContain('...(e.ocSessionId ? { ocSessionId: e.ocSessionId } : {})');
-    expect(docks).toContain('.then(() => settle.ok())');
+    expect(docks).toContain("if (e.type === 'approval-settled')");
+    expect(docks).toContain('const hit = finishAck(e.approvalId);');
+    expect(docks).toContain('hit.settle.ok()');
+    expect(docks).toContain('OC_REPLY_ACK_TIMEOUT_MS');
+    const ocDock = client.slice(client.indexOf('export function installOcApprovalDock'));
+    expect(ocDock).not.toContain('.then(() => settle.ok())');
   });
   it('两套会话面只有当前操作面显示审批卡', () => {
     claimApprovalSurface('aipanel');

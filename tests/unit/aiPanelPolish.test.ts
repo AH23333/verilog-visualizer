@@ -69,6 +69,11 @@ describe('R514·F23：markdown 渲染恒定身份（components/containerProps �
     // 内联形退役：MarkdownText 的 components 不再是 JSX 里现造的对象字面量
     expect(aiCode).not.toMatch(/components=\{\{\s*h1:/);
   });
+  it('GFM 表格：remark-gfm 接进 MarkdownTextPrimitive（缺它时表格落成普通段落）', () => {
+    expect(aiCode).toContain("import remarkGfm from 'remark-gfm';");
+    expect(aiCode).toContain('const markdownRemarkPlugins = [remarkGfm];');
+    expect(aiCode).toContain('remarkPlugins={markdownRemarkPlugins}');
+  });
 });
 
 describe('消息复制与引用：公开 primitive＋稳定锚', () => {

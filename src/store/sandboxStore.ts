@@ -387,10 +387,15 @@ export const sandboxStore = {
     // 替换早前只查文件的 `_N` 循环——复制出的名字与编译模式格式一致
     const name = (folder ? folder + '/' : '') + this.getUniqueName(base + '.djs', folder);
     const copy: SandboxFile = {
+      // UI-58：复制完整文件语义（role/kind/circuitJson/partBindings…），只换身份字段。
+      // 旧形只抄 id/name/graphJson/updatedAt——复制自定义部件后副本降级成普通电路，
+      // 从部件库消失，绑定表也一起丢。
+      ...src,
       id: 'sb_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       name,
       graphJson: src.graphJson,
       updatedAt: Date.now(),
+      ...(src.partBindings ? { partBindings: { ...src.partBindings } } : {}),
     };
     files[copy.id] = copy;
     saveAll(files);

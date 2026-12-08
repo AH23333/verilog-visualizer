@@ -38,6 +38,9 @@ export interface CommandContext {
   sideOpen: boolean;
   auxOpen: boolean;
   panelOpen: boolean;
+  /** 97-1：底面板当前停在终端 tab（workbench.toggleTerminal 勾态判据——panelOpen 单看会把
+   *  问题面板/输出面板也当成终端开着）。 */
+  terminalOpen?: boolean;
   /** 批次 C1：侧栏当前视图档位（搜索视图 toggle 勾态的判据）。 */
   // R455／报障单④⑤：档位随活动栏五视图扩（explorer 满幅资源树／src 编译源码／doc 沙盒文档／outline 大纲）。
   sideView: 'explorer' | 'search' | 'src' | 'doc' | 'outline';
@@ -136,6 +139,8 @@ export interface CommandContext {
   indentGuidesOn?: () => boolean;
   stickyScrollOn?: () => boolean;
   renderWhitespaceOn?: () => boolean;
+  /** 88-1：列选择模式勾态读数（同 R666y 五颗现读函数形；沿用 editorActions 同一颗主人）。 */
+  columnSelectionOn?: () => boolean;
   /** B7b：editor.fontZoomIn——编辑器字体放大（全局视觉档）。 */
   fontZoomIn(): void;
   /** B7b：editor.fontZoomOut——编辑器字体缩小（全局视觉档）。 */

@@ -127,7 +127,7 @@ describe('G11：捕获态随 dockview 面板失活退场（源码钉）', () => 
     expect(src, '_props 弃用形复辟＝双闸失主').not.toMatch(/_props: IDockviewPanelProps/);
     // F12／U11：props 改可选（Partial＋默认空对象）＝同一颗主人组件两副脸——dockview 开格形有 api、
     //   设置壳第九族嵌入形没有。⛔ 回到写死必填形（嵌入方递不进去＝两脸又得各写一套实现）。
-    expect(src, '面板 props 接进来（可选形＝嵌入形也走这颗）').toMatch(/function KeybindingsView\(props: Partial<IDockviewPanelProps> = \{\}\)/);
+    expect(src, '面板 props 接进来（可选形＝嵌入形也走这颗）').toMatch(/function KeybindingsView\(props: KeybindingsViewProps = \{\}\)/);
     expect(src, '切走 tab＝visibility 闸').toMatch(/api\.onDidVisibilityChange\(\(e\) => \{ if \(!e\.isVisible\) exit\(\); \}\)/);
     expect(src, '同组点到邻面板＝active 闸').toMatch(/api\.onDidActiveChange\(\(e\) => \{ if \(!e\.isActive\) exit\(\); \}\)/);
     // 嵌入形那一档的出口要有主人：api 缺席＝整棵卸载收捕获态，⛔ 让"没 api"偷偷变成"没人清"或当场炸。

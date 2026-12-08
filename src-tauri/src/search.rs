@@ -51,22 +51,46 @@ pub const GLOB_PATTERN_MAX_COUNT: usize = 64;
 
 /// include/exclude 实参：字符串数组（缺省/缺席＝不过滤）。逐颗类型查——坏类型当场拒（⛔ 静默吞）。
 fn arg_globs(args: &Value, key: &str, method: &str) -> Result<Vec<(regex::Regex, bool)>, String> {
-    let Some(v) = args.get(key) else { return Ok(Vec::new()) };
+    let Some(v) = args.get(key) else {
+        return Ok(Vec::new());
+    };
     let arr = match v {
         Value::Array(a) => a,
-        other => return Err(errf("BAD_ARGS", format!("{method} 的 {key} 要字符串数组（glob 模式），交来{}", shape_name(other)))),
+        other => {
+            return Err(errf(
+                "BAD_ARGS",
+                format!(
+                    "{method} 的 {key} 要字符串数组（glob 模式），交来{}",
+                    shape_name(other)
+                ),
+            ))
+        }
     };
     if arr.len() > GLOB_PATTERN_MAX_COUNT {
-        return Err(errf("BAD_ARGS", format!("{method} 的 {key} 超 {GLOB_PATTERN_MAX_COUNT} 颗（模式数帽）")));
+        return Err(errf(
+            "BAD_ARGS",
+            format!("{method} 的 {key} 超 {GLOB_PATTERN_MAX_COUNT} 颗（模式数帽）"),
+        ));
     }
     let mut out = Vec::new();
     for p in arr {
         let pat = match p {
             Value::String(s) => s,
-            other => return Err(errf("BAD_ARGS", format!("{method} 的 {key} 里每颗都要字符串，交来{}", shape_name(other)))),
+            other => {
+                return Err(errf(
+                    "BAD_ARGS",
+                    format!(
+                        "{method} 的 {key} 里每颗都要字符串，交来{}",
+                        shape_name(other)
+                    ),
+                ))
+            }
         };
         if pat.is_empty() || pat.chars().count() > GLOB_PATTERN_MAX_CHARS {
-            return Err(errf("BAD_ARGS", format!("{method} 的 {key} 有空模式或超 {GLOB_PATTERN_MAX_CHARS} 字符的巨串")));
+            return Err(errf(
+                "BAD_ARGS",
+                format!("{method} 的 {key} 有空模式或超 {GLOB_PATTERN_MAX_CHARS} 字符的巨串"),
+            ));
         }
         out.push(glob_to_regex(pat, method, key)?);
     }
@@ -86,7 +110,12 @@ fn glob_to_regex(pat: &str, method: &str, key: &str) -> Result<(regex::Regex, bo
     while let Some(c) = chars.next() {
         match c {
             '*' => {
-                if chars.peek() == Some(&'*') { chars.next(); re.push_str(".*"); } else { re.push_str("[^/]*"); }
+                if chars.peek() == Some(&'*') {
+                    chars.next();
+                    re.push_str(".*");
+                } else {
+                    re.push_str("[^/]*");
+                }
             }
             '?' => re.push_str("[^/]"),
             _ => re.push_str(&regex::escape(&c.to_string())),
@@ -98,25 +127,38 @@ fn glob_to_regex(pat: &str, method: &str, key: &str) -> Result<(regex::Regex, bo
         .case_insensitive(true)
         .build()
         .map(|r| (r, full_path))
-        .map_err(|e| errf("BAD_ARGS", format!("{method} 的 {key} 模式「{pat}」编译失败：{e}")))
+        .map_err(|e| {
+            errf(
+                "BAD_ARGS",
+                format!("{method} 的 {key} 模式「{pat}」编译失败：{e}"),
+            )
+        })
 }
 
 /// 一颗根相对路径过 include/exclude 判（全路径支与逐段支同一颗入口）。
 fn glob_hit(globs: &[(regex::Regex, bool)], rel: &str) -> bool {
     globs.iter().any(|(re, full)| {
-        if *full { re.is_match(rel) } else { rel.split('/').any(|seg| re.is_match(seg)) }
+        if *full {
+            re.is_match(rel)
+        } else {
+            rel.split('/').any(|seg| re.is_match(seg))
+        }
     })
 }
 
 /// 走树后的过滤那一跳（include 空＝全收；exclude 恒赢——VS Code 同一条优先级）。
 /// 过滤发生在**扫描前**（字节预算只算真读的档）；走树本身的 readdir 成本照付（裁断旗标诚实照旧——
 /// 走树帽咬到的是「树没走完」，与过滤无关）。
-fn apply_globs(files: Vec<String>, include: &[(regex::Regex, bool)], exclude: &[(regex::Regex, bool)]) -> Vec<String> {
-    files.into_iter().filter(|rel| {
-        (include.is_empty() || glob_hit(include, rel)) && !glob_hit(exclude, rel)
-    }).collect()
+fn apply_globs(
+    files: Vec<String>,
+    include: &[(regex::Regex, bool)],
+    exclude: &[(regex::Regex, bool)],
+) -> Vec<String> {
+    files
+        .into_iter()
+        .filter(|rel| (include.is_empty() || glob_hit(include, rel)) && !glob_hit(exclude, rel))
+        .collect()
 }
-
 
 /// 标量实参的类型名（拒单 why 里念"交来什么"——json_shape 是 protocol 私有助手，⛔ 为这臂改可见性，
 /// 本地一颗三行版，判据口径同 `arg_str`：坏类型当场拒、⛔ 折成默认值）。
@@ -136,7 +178,10 @@ fn arg_bool(args: &Value, key: &str, method: &str) -> Result<bool, String> {
     match args.get(key) {
         None => Ok(false),
         Some(Value::Bool(b)) => Ok(*b),
-        Some(v) => Err(errf("BAD_ARGS", format!("{method} 的 {key} 要布尔，交来{}", shape_name(v)))),
+        Some(v) => Err(errf(
+            "BAD_ARGS",
+            format!("{method} 的 {key} 要布尔，交来{}", shape_name(v)),
+        )),
     }
 }
 
@@ -145,14 +190,39 @@ fn arg_bool(args: &Value, key: &str, method: &str) -> Result<bool, String> {
 /// 大小写：`case_insensitive(!case_sensitive)`（regex crate 的 Unicode 折叠，⛔ 手写 to_lowercase
 /// 折字节——列号会跟着漂）。全词：`\b(?:…)\b` 包裹（JS 正则同款 \b 语义；命中两端非词字符时
 /// 永不匹配——与 VS Code「全词」对 `->` 那类查询的行为一致，诚实的边角）。
-fn build_matcher(query: &str, regex_on: bool, case_sensitive: bool, whole_word: bool) -> Result<regex::Regex, String> {
-    build_matcher_for("searchInProject", query, regex_on, case_sensitive, whole_word)
+fn build_matcher(
+    query: &str,
+    regex_on: bool,
+    case_sensitive: bool,
+    whole_word: bool,
+) -> Result<regex::Regex, String> {
+    build_matcher_for(
+        "searchInProject",
+        query,
+        regex_on,
+        case_sensitive,
+        whole_word,
+    )
 }
 
 /// build_matcher 带调用方名的那颗（replaceInProject 同吃——拒单里念错工具名＝两张脸）。
-fn build_matcher_for(method: &str, query: &str, regex_on: bool, case_sensitive: bool, whole_word: bool) -> Result<regex::Regex, String> {
-    let core = if regex_on { query.to_string() } else { regex::escape(query) };
-    let pat = if whole_word { format!(r"\b(?:{core})\b") } else { core };
+fn build_matcher_for(
+    method: &str,
+    query: &str,
+    regex_on: bool,
+    case_sensitive: bool,
+    whole_word: bool,
+) -> Result<regex::Regex, String> {
+    let core = if regex_on {
+        query.to_string()
+    } else {
+        regex::escape(query)
+    };
+    let pat = if whole_word {
+        format!(r"\b(?:{core})\b")
+    } else {
+        core
+    };
     regex::RegexBuilder::new(&pat)
         .case_insensitive(!case_sensitive)
         .build()
@@ -163,14 +233,19 @@ fn build_matcher_for(method: &str, query: &str, regex_on: bool, case_sensitive: 
 /// （⛔ 同一工程两次搜索给出两种文件序）。帽咬下去＝`scan_capped`（继续走没有意义，直接收摊）。
 fn walk_files(dir: &Path, prefix: &str, depth: u8, out: &mut Vec<String>, scan_capped: &mut bool) {
     if depth == 0 || out.len() >= SEARCH_SCAN_FILES_CAP {
-        if out.len() >= SEARCH_SCAN_FILES_CAP { *scan_capped = true; }
+        if out.len() >= SEARCH_SCAN_FILES_CAP {
+            *scan_capped = true;
+        }
         // 审查 P5：深度帽咬下去也要诚实——旧码 depth==0 直接 return，不设任何标志，
         // truncatedReason 推不出＝深树命中被静默丢、`truncated:false` 对用户谎称"搜完了"
         // （本档头明写的纪律：「⛔ 把"没搜完"演成"没有更多"」）。目录里还有射程内内容
         // （非排除目录／非点开头文件）才置旗；只含排除目录/点档的空走不算截断。
         else if let Ok(mut rd) = fs::read_dir(dir) {
             let has_in_scope = rd.any(|e| {
-                let e = match e { Ok(x) => x, Err(_) => return false };
+                let e = match e {
+                    Ok(x) => x,
+                    Err(_) => return false,
+                };
                 let name = e.file_name().to_string_lossy().to_string();
                 match e.file_type() {
                     Ok(t) if t.is_dir() => !is_excluded_dir_name(&name),
@@ -178,13 +253,15 @@ fn walk_files(dir: &Path, prefix: &str, depth: u8, out: &mut Vec<String>, scan_c
                     _ => false,
                 }
             });
-            if has_in_scope { *scan_capped = true; }
+            if has_in_scope {
+                *scan_capped = true;
+            }
         }
         return;
     }
     let rd = match fs::read_dir(dir) {
         Ok(r) => r,
-        Err(_) => return,   // 读不开的目录跳过（scan_in 同口径——权限洞⛔ 把整次搜索炸掉）
+        Err(_) => return, // 读不开的目录跳过（scan_in 同口径——权限洞⛔ 把整次搜索炸掉）
     };
     let mut entries: Vec<_> = rd.flatten().collect();
     entries.sort_by_key(|e| e.file_name());
@@ -201,7 +278,13 @@ fn walk_files(dir: &Path, prefix: &str, depth: u8, out: &mut Vec<String>, scan_c
         let rel = format!("{prefix}{name}");
         if ty.is_dir() {
             if !is_excluded_dir_name(&name) {
-                walk_files(&e.path(), &format!("{prefix}{name}/"), depth - 1, out, scan_capped);
+                walk_files(
+                    &e.path(),
+                    &format!("{prefix}{name}/"),
+                    depth - 1,
+                    out,
+                    scan_capped,
+                );
             }
         } else if ty.is_file() {
             // 点开头文件不进射程（ripgrep 缺省口径；`.verilogviz.json` 那族配置档要搜，
@@ -252,7 +335,10 @@ fn scan_one_file(
             let col = line[..m.start()].chars().count() + 1;
             let len = m.as_str().chars().count();
             let (text, text_truncated) = if line.chars().count() > SEARCH_LINE_CHARS_CAP {
-                (line.chars().take(SEARCH_LINE_CHARS_CAP).collect::<String>(), true)
+                (
+                    line.chars().take(SEARCH_LINE_CHARS_CAP).collect::<String>(),
+                    true,
+                )
             } else {
                 (line.to_string(), false)
             };
@@ -272,9 +358,21 @@ fn scan_one_file(
 pub fn search_at(root: &Path, args: &Value) -> Result<Value, String> {
     const METHOD: &str = "searchInProject";
     let query = match args.get("query") {
-        None => return Err(errf("BAD_ARGS", format!("{METHOD} 缺 query（真要搜空串也没有正当用途——空查询⛔ 命中一切，前端该自己拦）"))),
+        None => {
+            return Err(errf(
+                "BAD_ARGS",
+                format!(
+                "{METHOD} 缺 query（真要搜空串也没有正当用途——空查询⛔ 命中一切，前端该自己拦）"
+            ),
+            ))
+        }
         Some(Value::String(s)) => s.clone(),
-        Some(v) => return Err(errf("BAD_ARGS", format!("{METHOD} 的 query 要字符串，交来{}", shape_name(v)))),
+        Some(v) => {
+            return Err(errf(
+                "BAD_ARGS",
+                format!("{METHOD} 的 query 要字符串，交来{}", shape_name(v)),
+            ))
+        }
     };
     if query.is_empty() {
         return Err(errf("BAD_ARGS", format!("{METHOD} 的 query 是空串（空查询命中一切＝把整仓灌回通道）；要清单走 childrenOf／listSources")));
@@ -310,7 +408,13 @@ pub fn search_at(root: &Path, args: &Value) -> Result<Value, String> {
             break;
         }
         scanned += 1;
-        if let Some((hits, used)) = scan_one_file(root, rel, &re, SEARCH_MATCH_CAP - total_hits, &mut bytes_charged) {
+        if let Some((hits, used)) = scan_one_file(
+            root,
+            rel,
+            &re,
+            SEARCH_MATCH_CAP - total_hits,
+            &mut bytes_charged,
+        ) {
             if results.len() >= SEARCH_FILE_CAP {
                 reason = Some("file");
                 break;
@@ -358,20 +462,31 @@ fn expand_js_replacement(template: &str, caps: &regex::Captures) -> String {
             Some('&') => out.push_str(caps.get(0).map(|m| m.as_str()).unwrap_or("")),
             Some(d) if d.is_ascii_digit() => {
                 let first = d.to_digit(10).unwrap() as usize;
-                let two = it.peek().and_then(|c| c.to_digit(10)).map(|d2| first * 10 + d2 as usize);
+                let two = it
+                    .peek()
+                    .and_then(|c| c.to_digit(10))
+                    .map(|d2| first * 10 + d2 as usize);
                 let pick = match two {
-                    Some(t) if t >= 1 && t <= groups => { it.next(); Some(t) }   // 两位词表内＝吃两位
-                    _ => Some(first),                                            // 否则回落一位
+                    Some(t) if t >= 1 && t <= groups => {
+                        it.next();
+                        Some(t)
+                    } // 两位词表内＝吃两位
+                    _ => Some(first), // 否则回落一位
                 };
                 match pick {
-                    Some(g) if g <= groups => out.push_str(caps.get(g).map(|m| m.as_str()).unwrap_or("")),   // 组没参与＝空串（JS 同款）
+                    Some(g) if g <= groups => {
+                        out.push_str(caps.get(g).map(|m| m.as_str()).unwrap_or(""))
+                    } // 组没参与＝空串（JS 同款）
                     _ => {
                         out.push('$');
                         out.push(d);
                     }
                 }
             }
-            Some(other) => { out.push('$'); out.push(other); }
+            Some(other) => {
+                out.push('$');
+                out.push(other);
+            }
         }
     }
     out
@@ -387,11 +502,24 @@ fn expand_js_replacement(template: &str, caps: &regex::Captures) -> String {
 /// 包写不成 ⇒ 这一档没动盘（⛔ 「已写的几档可退」罩不住包外那颗）。
 /// R522（22 号档 G3）：起批＝`begin_undo_batch` 进临界区（线程闸＋OS 锁——同进程双枪/两具
 /// 桌面壳同工程都不再「B 清 A 的在飞批」）；守卫随批柄走＝「起批→写包→换正文」整段互斥。
-fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str, regex_on: bool, undo_batch: &mut Option<crate::snapshots::UndoBatch>) -> Result<Option<usize>, String> {
+fn replace_in_file(
+    root: &Path,
+    rel: &str,
+    re: &regex::Regex,
+    replacement: &str,
+    regex_on: bool,
+    undo_batch: &mut Option<crate::snapshots::UndoBatch>,
+) -> Result<Option<usize>, String> {
     let path = root.join(rel);
-    let Ok(meta) = fs::metadata(&path) else { return Ok(None) };
-    if !meta.is_file() || meta.len() > SEARCH_FILE_BYTES_CAP { return Ok(None); }
-    let Ok(bytes) = fs::read(&path) else { return Ok(None) };
+    let Ok(meta) = fs::metadata(&path) else {
+        return Ok(None);
+    };
+    if !meta.is_file() || meta.len() > SEARCH_FILE_BYTES_CAP {
+        return Ok(None);
+    }
+    let Ok(bytes) = fs::read(&path) else {
+        return Ok(None);
+    };
     if bytes[..bytes.len().min(8192)].contains(&0) {
         return Ok(None);
     }
@@ -401,13 +529,18 @@ fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str,
     // 其余写手（protocol.rs write_text_at）都有「UTF-8 往返」闸，这颗批量写手补上：严格解码，
     // 失败＝Ok(None) 跳读（与超帽/二进制/读不动同桶——「读不动它」说同一句话；VS Code 替换
     // 保字节同判）。
-    let Ok(content) = std::str::from_utf8(&bytes) else { return Ok(None) };
+    let Ok(content) = std::str::from_utf8(&bytes) else {
+        return Ok(None);
+    };
     let mut out = String::with_capacity(content.len());
     let mut count = 0usize;
     for piece in content.split_inclusive('\n') {
         // 体/止拆开：匹配只打 body（行终止符永不在匹配射程——搜索那侧同口径），写回时原样接上
-        let body = piece.strip_suffix('\n').map(|b| b.strip_suffix('\r').unwrap_or(b)).unwrap_or(piece);
-        let term = &piece[body.len()..];   // strip 的切点恒在 \r/\n 边界（ASCII）⇒ 切片不撞字符界
+        let body = piece
+            .strip_suffix('\n')
+            .map(|b| b.strip_suffix('\r').unwrap_or(b))
+            .unwrap_or(piece);
+        let term = &piece[body.len()..]; // strip 的切点恒在 \r/\n 边界（ASCII）⇒ 切片不撞字符界
         let mut last = 0usize;
         let mut replaced = String::new();
         for caps in re.captures_iter(body) {
@@ -416,7 +549,7 @@ fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str,
             if regex_on {
                 replaced.push_str(&expand_js_replacement(replacement, &caps));
             } else {
-                replaced.push_str(replacement);   // 字面量档：$ 逐字落（⛔ 展开），VS Code 同判
+                replaced.push_str(replacement); // 字面量档：$ 逐字落（⛔ 展开），VS Code 同判
             }
             last = m.end();
             count += 1;
@@ -430,13 +563,22 @@ fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str,
     }
     if undo_batch.is_none() {
         // R522（G3）：Err＝起批失败（锁/盘炸）——这一枪没写盘，照 G1 信封上折（⛔ 整单吞）。
-        *undo_batch = Some(crate::snapshots::begin_undo_batch(root)
-            .map_err(|e| format!("{rel}：起撤销批失败（这一枪没写盘）：{e}"))?);
+        *undo_batch = Some(
+            crate::snapshots::begin_undo_batch(root)
+                .map_err(|e| format!("{rel}：起撤销批失败（这一枪没写盘）：{e}"))?,
+        );
     }
     crate::snapshots::write_undo_bundle(root, undo_batch.as_ref().unwrap().id, rel, &bytes)
         .map_err(|e| format!("{rel}：写撤销包失败（这一枪没写盘）：{e}"))?;
-    crate::snapshots::write_with_snapshot(root, &path, out.as_bytes())
-        .map_err(|e| format!("{rel}：写盘失败（已写的几档在快照网里可退）：{e}"))?;
+    // 84-1：替换后预期指纹先进槽——撤销盖回前据此对账；指纹写不成＝这一档不动盘。
+    let batch_id = undo_batch.as_ref().unwrap().id;
+    crate::snapshots::write_undo_batch_expect(root, batch_id, rel, out.as_bytes())
+        .map_err(|e| format!("{rel}：写撤销对账指纹失败（这一枪没写盘）：{e}"))?;
+    if let Err(e) = crate::snapshots::write_with_snapshot(root, &path, out.as_bytes()) {
+        // 正文没换成：预期指纹不兑现（删不掉也无害——撤销侧「当前==写前」幂等分支先接住）。
+        crate::snapshots::remove_undo_batch_expect(root, batch_id, rel);
+        return Err(format!("{rel}：写盘失败（已写的几档在快照网里可退）：{e}"));
+    }
     Ok(Some(count))
 }
 
@@ -458,21 +600,47 @@ pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
     let query = match args.get("query") {
         None => return Err(errf("BAD_ARGS", format!("{METHOD} 缺 query"))),
         Some(Value::String(s)) => s.clone(),
-        Some(v) => return Err(errf("BAD_ARGS", format!("{METHOD} 的 query 要字符串，交来{}", shape_name(v)))),
+        Some(v) => {
+            return Err(errf(
+                "BAD_ARGS",
+                format!("{METHOD} 的 query 要字符串，交来{}", shape_name(v)),
+            ))
+        }
     };
     if query.is_empty() {
-        return Err(errf("BAD_ARGS", format!("{METHOD} 的 query 是空串（空查询命中一切＝全仓插一遍替换串——⛔ 替用户写这种灾难）")));
+        return Err(errf(
+            "BAD_ARGS",
+            format!(
+                "{METHOD} 的 query 是空串（空查询命中一切＝全仓插一遍替换串——⛔ 替用户写这种灾难）"
+            ),
+        ));
     }
     if query.chars().count() > SEARCH_QUERY_MAX_CHARS {
-        return Err(errf("BAD_ARGS", format!("{METHOD} 的 query 超过 {SEARCH_QUERY_MAX_CHARS} 字符")));
+        return Err(errf(
+            "BAD_ARGS",
+            format!("{METHOD} 的 query 超过 {SEARCH_QUERY_MAX_CHARS} 字符"),
+        ));
     }
     let replacement = match args.get("replacement") {
-        None => return Err(errf("BAD_ARGS", format!("{METHOD} 缺 replacement（要删命中就显式交空串——缺省替你决定才是事故）"))),
+        None => {
+            return Err(errf(
+                "BAD_ARGS",
+                format!("{METHOD} 缺 replacement（要删命中就显式交空串——缺省替你决定才是事故）"),
+            ))
+        }
         Some(Value::String(s)) => s.clone(),
-        Some(v) => return Err(errf("BAD_ARGS", format!("{METHOD} 的 replacement 要字符串，交来{}", shape_name(v)))),
+        Some(v) => {
+            return Err(errf(
+                "BAD_ARGS",
+                format!("{METHOD} 的 replacement 要字符串，交来{}", shape_name(v)),
+            ))
+        }
     };
     if replacement.chars().count() > SEARCH_QUERY_MAX_CHARS {
-        return Err(errf("BAD_ARGS", format!("{METHOD} 的 replacement 超过 {SEARCH_QUERY_MAX_CHARS} 字符")));
+        return Err(errf(
+            "BAD_ARGS",
+            format!("{METHOD} 的 replacement 超过 {SEARCH_QUERY_MAX_CHARS} 字符"),
+        ));
     }
     let case_sensitive = arg_bool(args, "caseSensitive", METHOD)?;
     let regex_on = arg_bool(args, "regex", METHOD)?;
@@ -501,10 +669,17 @@ pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
     let mut failed_file: Option<String> = None;
     let mut failed_reason: Option<String> = None;
     for rel in &files {
-        if bytes_charged >= SEARCH_SCAN_BYTES_CAP { reason = Some("bytes"); break; }
+        if bytes_charged >= SEARCH_SCAN_BYTES_CAP {
+            reason = Some("bytes");
+            break;
+        }
         scanned += 1;
         // 字节预算先记账（replace_in_file 内部读盘——颗数与搜索同尺：读多少报多少）
-        if let Ok(meta) = fs::metadata(root.join(rel)) { if meta.is_file() { bytes_charged += meta.len().min(SEARCH_FILE_BYTES_CAP); } }
+        if let Ok(meta) = fs::metadata(root.join(rel)) {
+            if meta.is_file() {
+                bytes_charged += meta.len().min(SEARCH_FILE_BYTES_CAP);
+            }
+        }
         // R521（G1）：写炸＝⛔ `?` 整单上抛（batchId 死在半路）——折进信封，break 让回包把话说全。
         match replace_in_file(root, rel, &re, &replacement, regex_on, &mut undo_batch) {
             Err(e) => {
@@ -519,14 +694,21 @@ pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
                 files_changed += 1;
                 replacements += n;
                 changed_files.push(json!({ "file": rel, "count": n }));
-                if replacements >= REPLACE_MATCH_CAP { reason = Some("replace"); break; }
+                if replacements >= REPLACE_MATCH_CAP {
+                    reason = Some("replace");
+                    break;
+                }
             }
         }
     }
-    if reason.is_none() && scan_capped { reason = Some("scan"); }
+    if reason.is_none() && scan_capped {
+        reason = Some("scan");
+    }
     const FILES_LIST_CAP: usize = 200;
     let files_truncated = changed_files.len() > FILES_LIST_CAP;
-    if files_truncated { changed_files.truncate(FILES_LIST_CAP); }
+    if files_truncated {
+        changed_files.truncate(FILES_LIST_CAP);
+    }
     Ok(json!({
         "filesChanged": files_changed,
         "replacements": replacements,
@@ -559,19 +741,39 @@ pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
 pub fn undo_replace_batch(root: &Path, args: &Value) -> Result<Value, String> {
     const METHOD: &str = "undoReplaceBatch";
     let id = match args.get("batchId") {
-        None | Some(Value::Null) => return Err(errf("BAD_ARGS", format!("{METHOD} 缺实参 batchId（要撤销哪一批——replaceInProject 回包那颗）"))),
+        None | Some(Value::Null) => {
+            return Err(errf(
+                "BAD_ARGS",
+                format!("{METHOD} 缺实参 batchId（要撤销哪一批——replaceInProject 回包那颗）"),
+            ))
+        }
         Some(v) => match v.as_u64() {
             Some(n) => n,
-            None => return Err(errf("BAD_ARGS", format!("{METHOD} 的 batchId 要数字（replaceInProject 回包那颗），交来{}", shape_name(v)))),
+            None => {
+                return Err(errf(
+                    "BAD_ARGS",
+                    format!(
+                        "{METHOD} 的 batchId 要数字（replaceInProject 回包那颗），交来{}",
+                        shape_name(v)
+                    ),
+                ))
+            }
         },
     };
     if id == 0 {
-        return Err(errf("BAD_ARGS", format!("{METHOD} 的 batchId 是 0（那批零改动——没有可撤销的东西）")));
+        return Err(errf(
+            "BAD_ARGS",
+            format!("{METHOD} 的 batchId 是 0（那批零改动——没有可撤销的东西）"),
+        ));
     }
     // R522（G3）：进撤销批临界区（线程闸＋OS 锁——见 snapshots.rs `lock_undo_batch`）。锁开
     // 不成＝照实拒（⛔ 无锁裸撤：与在飞起批赛跑撕的是账）。
-    let _undo_lock = crate::snapshots::lock_undo_batch(root)
-        .map_err(|e| errf("IO_ERROR", format!("{METHOD} 没退：撤销批的临界区进不去（锁/盘炸）：{e}")))?;
+    let _undo_lock = crate::snapshots::lock_undo_batch(root).map_err(|e| {
+        errf(
+            "IO_ERROR",
+            format!("{METHOD} 没退：撤销批的临界区进不去（锁/盘炸）：{e}"),
+        )
+    })?;
     let bundle = crate::snapshots::undo_bundle_dir(root, id);
     if !bundle.is_dir() {
         return Err(errf("NOT_FOUND", format!("{METHOD} 没退：第 {id} 批的撤销包不在（只留最近一批——新批顶了它、已撤销过，或那批零改动）")));
@@ -583,42 +785,98 @@ pub fn undo_replace_batch(root: &Path, args: &Value) -> Result<Value, String> {
     rels.sort();
     let mut restored = 0usize;
     let mut failed: Vec<Value> = Vec::new();
+    let mut stale: Vec<Value> = Vec::new();
     for rel in rels {
         let src = bundle.join(&rel);
         let target = root.join(&rel);
         // R522（G4·词法）：`..`／绝对／盘符／混写段——被手改的包里混进的路径当场点名。
         // R522（G4·真路径）：rel 走根内 junction/symlink 真落点在工程外＝盖回写出工程
         // （alias_gate=true：写面同款保守边）。两闸各拦各的脸，⛔ 互相顶替。
-        let outcome = crate::protocol::api_rel(&rel)
+        if let Err(e) = crate::protocol::api_rel(&rel)
             .map_err(|e| format!("撤销包里的 {rel} 可疑：{e}"))
-            .and_then(|_| crate::protocol::refuse_link_escape(root, &target, "撤销盖回", "盖", true)
-                .map_err(|e| format!("撤销包里的 {rel} 可疑：{e}")))
-            .and_then(|()| fs::metadata(&src)
-                .map_err(|e| format!("读撤销包里的 {rel} 失败：{e}")))
-            .and_then(|m| if m.len() > SEARCH_FILE_BYTES_CAP {
-                Err(format!("撤销包里的 {rel} 有 {} 字节，超过单档帽 {SEARCH_FILE_BYTES_CAP}（包损坏？）", m.len()))
-            } else { Ok(()) })
-            .and_then(|()| fs::read(&src).map_err(|e| format!("读撤销包里的 {rel} 失败：{e}")))
-            .and_then(|bytes| crate::snapshots::write_with_snapshot(root, &target, &bytes)
-                .map_err(|e| format!("{rel}：盖回失败（这一枪没动盘）：{e}")));
-        match outcome {
-            Ok(_) => restored += 1,
-            Err(reason) => failed.push(json!({ "file": rel, "reason": reason })),
+            .and_then(|_| {
+                crate::protocol::refuse_link_escape(root, &target, "撤销盖回", "盖", true)
+                    .map_err(|e| format!("撤销包里的 {rel} 可疑：{e}"))
+            })
+        {
+            failed.push(json!({ "file": rel, "reason": e }));
+            continue;
         }
+        let before = match fs::metadata(&src) {
+            Ok(m) if m.len() > SEARCH_FILE_BYTES_CAP => {
+                failed.push(json!({ "file": rel, "reason": format!("撤销包里的 {rel} 有 {} 字节，超过单档帽 {SEARCH_FILE_BYTES_CAP}（包损坏？）", m.len()) }));
+                continue;
+            }
+            Ok(_) => {
+                match fs::read(&src) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        failed.push(json!({ "file": rel, "reason": format!("读撤销包里的 {rel} 失败：{e}") }));
+                        continue;
+                    }
+                }
+            }
+            Err(e) => {
+                failed.push(
+                    json!({ "file": rel, "reason": format!("读撤销包里的 {rel} 失败：{e}") }),
+                );
+                continue;
+            }
+        };
+        // 84-1：盖回前现读当前盘文，跟「替换后预期」对账。当前已等于写前正文＝这一档
+        // 本来就是幂等重盖（含半途写炸没换成的档），放行；其余不符一律拒绝覆盖。
+        let current = match fs::read(&target) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                stale.push(json!({ "file": rel, "reason": format!("{rel} 在替换后已被删除或改名——未盖回（可从「上一版」找回）") }));
+                continue;
+            }
+            Err(e) => {
+                failed.push(json!({ "file": rel, "reason": format!("{rel}：读当前内容失败（未盖回）：{e}") }));
+                continue;
+            }
+        };
+        if current != before {
+            match crate::snapshots::undo_batch_expect_matches(root, id, &rel, &current) {
+                Ok(Some(true)) => {}
+                Ok(Some(false)) => {
+                    stale.push(json!({ "file": rel, "reason": format!("{rel} 在替换后又被改过（当前内容与替换结果不符）——未盖回（可从「上一版」找回）") }));
+                    continue;
+                }
+                Ok(None) => {
+                    stale.push(json!({ "file": rel, "reason": format!("{rel} 的撤销包缺少替换后指纹（旧批次/半截包）——未盖回（可从「上一版」找回）") }));
+                    continue;
+                }
+                Err(e) => {
+                    failed.push(json!({ "file": rel, "reason": format!("{rel}：读撤销对账指纹失败（未盖回）：{e}") }));
+                    continue;
+                }
+            }
+        }
+        if let Err(e) = crate::snapshots::write_with_snapshot(root, &target, &before) {
+            failed.push(
+                json!({ "file": rel, "reason": format!("{rel}：盖回失败（这一枪没动盘）：{e}") }),
+            );
+            continue;
+        }
+        restored += 1;
     }
     if failed.is_empty() {
         // 出账：整棵收走（「已撤销」的当场下落）。收不走只出声——内容已盖回，包留着无害，
-        // 下次起批会清（⛔ 把撤销成功说成失败）。
+        // 下次起批会清（⛔ 把撤销成功说成失败）。stale 档也随批出账：同一批重试不会变，
+        // 提示已经点名「从上一版找回」。
         if let Err(e) = fs::remove_dir_all(crate::snapshots::undo_batches_root(root)) {
             eprintln!("[vv-host] 撤销包出账失败（内容已盖回——包留着，下次起批会清）: {e}");
         }
     }
-    Ok(json!({ "restored": restored, "failed": failed }))
+    Ok(json!({ "restored": restored, "failed": failed, "stale": stale }))
 }
 
 /// 撤销包内递归收 rel（包根相对路径，`/` 分隔——与 write_undo_bundle 的 rel 同口径）。
 fn collect_bundle_rels(base: &Path, dir: &Path, out: &mut Vec<String>) {
-    let Ok(entries) = fs::read_dir(dir) else { return };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
@@ -635,7 +893,8 @@ mod tests {
     use std::path::PathBuf;
 
     fn temp_root(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("vv-search-{}-{}", tag, crate::audit::trace_id()));
+        let dir =
+            std::env::temp_dir().join(format!("vv-search-{}-{}", tag, crate::audit::trace_id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("temp root");
         dir
@@ -651,17 +910,33 @@ mod tests {
         let mut m = serde_json::Map::new();
         m.insert("query".into(), json!(query));
         if let Value::Object(o) = extra {
-            for (k, v) in o { m.insert(k, v); }
+            for (k, v) in o {
+                m.insert(k, v);
+            }
         }
         Value::Object(m)
     }
     /// 从回包里取某档的命中（测试读侧的小工具）。
     fn file_hits(r: &Value, file: &str) -> Vec<(usize, usize, usize)> {
-        r["results"].as_array().unwrap().iter()
+        r["results"]
+            .as_array()
+            .unwrap()
+            .iter()
             .find(|f| f["file"] == json!(file))
-            .map(|f| f["hits"].as_array().unwrap().iter()
-                .map(|h| (h["line"].as_u64().unwrap() as usize, h["col"].as_u64().unwrap() as usize, h["len"].as_u64().unwrap() as usize))
-                .collect())
+            .map(|f| {
+                f["hits"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|h| {
+                        (
+                            h["line"].as_u64().unwrap() as usize,
+                            h["col"].as_u64().unwrap() as usize,
+                            h["len"].as_u64().unwrap() as usize,
+                        )
+                    })
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
@@ -691,20 +966,60 @@ mod tests {
         put(&root, "docs/note.md", b"hit\n");
         // include 收窄：`*.v` 逐段名（任意深度中）⇒ 两颗 .v 进，.djs/.md ⛔
         let r = search_at(&root, &q("hit", json!({ "include": ["*.v"] }))).unwrap();
-        let files: Vec<&str> = r["results"].as_array().unwrap().iter().map(|f| f["file"].as_str().unwrap()).collect();
-        assert_eq!(files, vec!["src/sub/deep.v", "src/top.v"], "include 只收 .v（排序后）: {files:?}");
+        let files: Vec<&str> = r["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["file"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            files,
+            vec!["src/sub/deep.v", "src/top.v"],
+            "include 只收 .v（排序后）: {files:?}"
+        );
         // exclude 恒赢：include 与 exclude 同中一颗 ⇒ 出
-        let r2 = search_at(&root, &q("hit", json!({ "include": ["*.v"], "exclude": ["src/sub/**"] }))).unwrap();
-        let files2: Vec<&str> = r2["results"].as_array().unwrap().iter().map(|f| f["file"].as_str().unwrap()).collect();
-        assert_eq!(files2, vec!["src/top.v"], "exclude 恒赢（带 / ＝全路径支）: {files2:?}");
+        let r2 = search_at(
+            &root,
+            &q(
+                "hit",
+                json!({ "include": ["*.v"], "exclude": ["src/sub/**"] }),
+            ),
+        )
+        .unwrap();
+        let files2: Vec<&str> = r2["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["file"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            files2,
+            vec!["src/top.v"],
+            "exclude 恒赢（带 / ＝全路径支）: {files2:?}"
+        );
         // 逐段名目录支：`dist` 把 dist/ 整夹挡掉
         let r3 = search_at(&root, &q("hit", json!({ "exclude": ["dist"] }))).unwrap();
-        assert!(r3["results"].as_array().unwrap().iter().all(|f| f["file"] != json!("dist/out.v")), "逐段名模式连夹挡");
+        assert!(
+            r3["results"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|f| f["file"] != json!("dist/out.v")),
+            "逐段名模式连夹挡"
+        );
         // 大小写不敏感钉住：`*.V` 也中 .v
         let r4 = search_at(&root, &q("hit", json!({ "include": ["*.V"] }))).unwrap();
-        assert_eq!(r4["results"].as_array().unwrap().len(), 2, "glob 大小写不敏感（Windows-first 口径钉住）");
+        assert_eq!(
+            r4["results"].as_array().unwrap().len(),
+            2,
+            "glob 大小写不敏感（Windows-first 口径钉住）"
+        );
         // 坏实参三脸
-        for bad in [json!({ "include": ["*.v", 42] }), json!({ "include": "v" }), json!({ "exclude": [""] })] {
+        for bad in [
+            json!({ "include": ["*.v", 42] }),
+            json!({ "include": "v" }),
+            json!({ "exclude": [""] }),
+        ] {
             let e = search_at(&root, &q("hit", bad)).unwrap_err();
             assert!(e.contains("BAD_ARGS"), "{e}");
         }
@@ -721,13 +1036,27 @@ mod tests {
         // ① 字面量档：替换串里的 `$1` 逐字落（⛔ 展开）
         let r = replace_at(&root, &q("foo", json!({ "replacement": "x$1" }))).unwrap();
         assert_eq!(r["replacements"], json!(4));
-        assert_eq!(std::fs::read_to_string(root.join("a.v")).unwrap(), "wire x$1 = x$1;\r\nwire bar;\r\n", "字面量档 $ 逐字＋CRLF 原样保留");
+        assert_eq!(
+            std::fs::read_to_string(root.join("a.v")).unwrap(),
+            "wire x$1 = x$1;\r\nwire bar;\r\n",
+            "字面量档 $ 逐字＋CRLF 原样保留"
+        );
         // ② regex 档：$ 词表（$$ & $1 两位回落）
-        let r2 = replace_at(&root, &q("(w)(ire)", json!({ "regex": true, "replacement": "$2$1_$$_$&_$9" }))).unwrap();
+        let r2 = replace_at(
+            &root,
+            &q(
+                "(w)(ire)",
+                json!({ "regex": true, "replacement": "$2$1_$$_$&_$9" }),
+            ),
+        )
+        .unwrap();
         assert!(r2["replacements"].as_u64().unwrap() >= 2, "{r2}");
         let txt = std::fs::read_to_string(root.join("a.v")).unwrap();
         assert!(txt.contains("irew_$_wire_"), "词表展开错：{txt}");
-        assert!(txt.contains("$9"), "词表外的 $9 原样留（⛔ 展开成空串骗人说换了）");
+        assert!(
+            txt.contains("$9"),
+            "词表外的 $9 原样留（⛔ 展开成空串骗人说换了）"
+        );
         // ③ 快照网：a.v 在 .vv/snapshots 留了旧版（网的行为本体在 snapshots 那族格；这里只钉「有」）
         let idx = root.join(".vv/snapshots/index.jsonl");
         assert!(idx.exists(), "替换没走网（index.jsonl 不在）");
@@ -735,17 +1064,31 @@ mod tests {
         assert!(idx_text.contains("a.v"), "网里没有 a.v 的行");
         // ④ 空匹配 ⛔ 死循环：`a*` 在「bb」上一处插一颗
         put(&root, "c.v", b"bb\n");
-        let r4 = replace_at(&root, &q("a*", json!({ "regex": true, "replacement": "X" }))).unwrap();
-        assert_eq!(std::fs::read_to_string(root.join("c.v")).unwrap(), "XbXbX\n", "空匹配的插入位（regex 引擎的 find_iter 语义）");
+        let r4 = replace_at(
+            &root,
+            &q("a*", json!({ "regex": true, "replacement": "X" })),
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(root.join("c.v")).unwrap(),
+            "XbXbX\n",
+            "空匹配的插入位（regex 引擎的 find_iter 语义）"
+        );
         assert!(r4["replacements"].as_u64().unwrap() >= 3);
         // ⑤ 帽：REPLACE_MATCH_CAP 之上 ⇒ truncatedReason:"replace"（构造 10_001 处）
         let big = "z\n".repeat(10_002);
         put(&root, "big.v", big.as_bytes());
         let r5 = replace_at(&root, &q("z", json!({ "replacement": "y" }))).unwrap();
-        assert_eq!(r5["truncatedReason"], json!("replace"), "总处数帽要念自己的名字：{r5}");
+        assert_eq!(
+            r5["truncatedReason"],
+            json!("replace"),
+            "总处数帽要念自己的名字：{r5}"
+        );
         assert_eq!(r5["truncated"], json!(true));
         // ⑥ replacement 缺席＝BAD_ARGS（空串合法＝删除；缺席才是忘给）
-        assert!(replace_at(&root, &q("z", json!({}))).unwrap_err().contains("BAD_ARGS"));
+        assert!(replace_at(&root, &q("z", json!({})))
+            .unwrap_err()
+            .contains("BAD_ARGS"));
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -755,10 +1098,21 @@ mod tests {
         let root = temp_root("replaceglobs");
         put(&root, "src/a.v", b"foo\n");
         put(&root, "gen/b.v", b"foo\n");
-        let r = replace_at(&root, &q("foo", json!({ "replacement": "bar", "exclude": ["gen"] }))).unwrap();
+        let r = replace_at(
+            &root,
+            &q("foo", json!({ "replacement": "bar", "exclude": ["gen"] })),
+        )
+        .unwrap();
         assert_eq!(r["filesChanged"], json!(1));
-        assert_eq!(std::fs::read_to_string(root.join("src/a.v")).unwrap(), "bar\n");
-        assert_eq!(std::fs::read_to_string(root.join("gen/b.v")).unwrap(), "foo\n", "exclude 的档一颗字节没动");
+        assert_eq!(
+            std::fs::read_to_string(root.join("src/a.v")).unwrap(),
+            "bar\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(root.join("gen/b.v")).unwrap(),
+            "foo\n",
+            "exclude 的档一颗字节没动"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -770,9 +1124,16 @@ mod tests {
         let root = temp_root("undoid");
         put(&root, "a.v", b"foo\n");
         let r = replace_at(&root, &q("foo", json!({ "replacement": "bar" }))).unwrap();
-        assert!(r["batchId"].as_u64().unwrap_or(0) > 0, "有改动 ⇒ 起了批：{r}");
+        assert!(
+            r["batchId"].as_u64().unwrap_or(0) > 0,
+            "有改动 ⇒ 起了批：{r}"
+        );
         let none = replace_at(&root, &q("zzz-not-there", json!({ "replacement": "bar" }))).unwrap();
-        assert_eq!(none["batchId"], json!(0), "零改动 ⇒ 不起批（撤销台账上没有它）");
+        assert_eq!(
+            none["batchId"],
+            json!(0),
+            "零改动 ⇒ 不起批（撤销台账上没有它）"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -786,15 +1147,29 @@ mod tests {
         let r = replace_at(&root, &q("foo", json!({ "replacement": "x" }))).unwrap();
         let id = r["batchId"].as_u64().expect("回包要有 batchId");
         assert!(id > 0, "有改动 ⇒ 起了批：{r}");
-        assert_eq!(fs::read(&root.join("a.v")).unwrap(), b"wire x;\r\nwire bar;\r\n", "CRLF 档行终止符原样（替换侧口径）");
+        assert_eq!(
+            fs::read(&root.join("a.v")).unwrap(),
+            b"wire x;\r\nwire bar;\r\n",
+            "CRLF 档行终止符原样（替换侧口径）"
+        );
         let u = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap();
         assert_eq!(u["restored"], json!(2), "{u}");
         assert_eq!(u["failed"].as_array().unwrap().len(), 0, "{u}");
-        assert_eq!(fs::read(&root.join("a.v")).unwrap(), b"wire foo;\r\nwire bar;\r\n", "盖回＝字节级写前正文（CRLF 一颗不动）");
+        assert_eq!(
+            fs::read(&root.join("a.v")).unwrap(),
+            b"wire foo;\r\nwire bar;\r\n",
+            "盖回＝字节级写前正文（CRLF 一颗不动）"
+        );
         assert_eq!(fs::read(&root.join("b.v")).unwrap(), b"foo foo\n");
-        assert!(!crate::snapshots::undo_bundle_dir(&root, id).exists(), "全清 ⇒ 撤销包出账");
+        assert!(
+            !crate::snapshots::undo_bundle_dir(&root, id).exists(),
+            "全清 ⇒ 撤销包出账"
+        );
         let again = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap_err();
-        assert!(again.contains("NOT_FOUND"), "出账后再撤销＝NOT_FOUND：{again}");
+        assert!(
+            again.contains("NOT_FOUND"),
+            "出账后再撤销＝NOT_FOUND：{again}"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -814,9 +1189,17 @@ mod tests {
         let id = r["batchId"].as_u64().unwrap();
         assert!(id > 0);
         let u = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap();
-        assert_eq!(u["restored"], json!(210), "撤销射程＝全量改动档（⛔ 展示列/KEEP 帽波及）：{u}");
+        assert_eq!(
+            u["restored"],
+            json!(210),
+            "撤销射程＝全量改动档（⛔ 展示列/KEEP 帽波及）：{u}"
+        );
         for i in 0..210 {
-            assert_eq!(fs::read(root.join(format!("f{i:03}.v"))).unwrap(), b"needle\n", "f{i:03}.v 没盖回");
+            assert_eq!(
+                fs::read(root.join(format!("f{i:03}.v"))).unwrap(),
+                b"needle\n",
+                "f{i:03}.v 没盖回"
+            );
         }
         let _ = fs::remove_dir_all(&root);
     }
@@ -837,10 +1220,17 @@ mod tests {
         perm.set_readonly(true);
         fs::set_permissions(root.join("b.v"), perm).unwrap();
         let r = replace_at(&root, &q("foo", json!({ "replacement": "x" }))).unwrap();
-        assert_eq!(r["truncatedReason"], json!("error"), "半途写炸要念自己的名字：{r}");
+        assert_eq!(
+            r["truncatedReason"],
+            json!("error"),
+            "半途写炸要念自己的名字：{r}"
+        );
         assert_eq!(r["truncated"], json!(true));
         assert_eq!(r["failedFile"], json!("b.v"), "点名炸的那颗：{r}");
-        assert!(r["failedReason"].as_str().unwrap_or("").contains("b.v"), "原因带档名：{r}");
+        assert!(
+            r["failedReason"].as_str().unwrap_or("").contains("b.v"),
+            "原因带档名：{r}"
+        );
         let id = r["batchId"].as_u64().expect("折进信封后 batchId 必须在场");
         assert!(id > 0, "部分成功也有撤销批（已换的档要退得回）：{r}");
         // 盘上真相：a.v 已换；b.v 拒写原样；c.v 排在 b 后＝整单停在这颗（未碰）
@@ -865,19 +1255,27 @@ mod tests {
     #[test]
     fn non_utf8_files_are_skipped_not_lossy_rewritten() {
         let root = temp_root("utf8skip");
-        let latin1: &[u8] = b"caf\xe9 wire caf\xe9\n";   // 0xE9＝Latin-1 é：无效 UTF-8、无 NUL
+        let latin1: &[u8] = b"caf\xe9 wire caf\xe9\n"; // 0xE9＝Latin-1 é：无效 UTF-8、无 NUL
         put(&root, "old.v", latin1);
         put(&root, "ok.v", "中文 wire 注释\n".as_bytes());
         let r = replace_at(&root, &q("wire", json!({ "replacement": "x" }))).unwrap();
         assert_eq!(r["filesChanged"], json!(1), "只有 UTF-8 档进替换射程：{r}");
         assert_eq!(r["truncatedReason"], json!(null), "跳读⛔ 冒充写炸：{r}");
-        assert_eq!(fs::read(root.join("old.v")).unwrap(), latin1, "非 UTF-8 档字节一颗不动（⛔ U+FFFD 毁档）");
-        assert_eq!(fs::read_to_string(root.join("ok.v")).unwrap(), "中文 x 注释\n", "合法 UTF-8（含 CJK）照常换");
+        assert_eq!(
+            fs::read(root.join("old.v")).unwrap(),
+            latin1,
+            "非 UTF-8 档字节一颗不动（⛔ U+FFFD 毁档）"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("ok.v")).unwrap(),
+            "中文 x 注释\n",
+            "合法 UTF-8（含 CJK）照常换"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// R501：撤销与**替换后的后续手改**各自安好——盖回写前正文这枪自己走网（手改那版进快照网，
-    /// 「撤销错了」还能退）；盖回结果＝写前正文（⛔ 把手改留住）。
+    /// R501：撤销与**替换后的后续手改**——84-1 起⛔ 再拿写前正文盖掉手改：当前盘文与
+    /// 替换后预期对不上 ⇒ 那一档进 stale 点名、盘上留手改版（可从快照网「上一版」找回）。
     #[test]
     fn undo_restores_after_intermediate_edits() {
         let root = temp_root("undomid");
@@ -887,11 +1285,26 @@ mod tests {
         // 替换后用户又手改（经网写——桥 writeTextFile 同一张网）
         crate::snapshots::write_with_snapshot(&root, &root.join("a.v"), b"three").unwrap();
         let u = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap();
-        assert_eq!(u["restored"], json!(1), "{u}");
-        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "one\n", "盖回＝替换前正文");
-        // 手改那版（three）留在快照网里——「上一版」退得回去（盖回这枪自己也走网）
+        assert_eq!(u["restored"], json!(0), "对账不符⛔ 盖回：{u}");
+        assert_eq!(u["failed"].as_array().unwrap().len(), 0, "{u}");
+        let stale = u["stale"].as_array().unwrap();
+        assert_eq!(stale.len(), 1, "点名被改过的档：{u}");
+        assert_eq!(stale[0]["file"], json!("a.v"));
+        assert!(
+            stale[0]["reason"]
+                .as_str()
+                .unwrap_or("")
+                .contains("替换后又被改过"),
+            "{u}"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("a.v")).unwrap(),
+            "three",
+            "手改版留在盘上（⛔ 被 before 吞掉）"
+        );
+        // 手改那版在快照网里——「上一版」退得回去
         let idx = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
-        assert!(idx.contains("a.v"), "盖回那枪走了网（手改版在槽里可退）");
+        assert!(idx.contains("a.v"), "手改版在槽里可退");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -929,7 +1342,11 @@ mod tests {
         assert!(stale.contains("NOT_FOUND"), "旧批已让位：{stale}");
         let u = undo_replace_batch(&root, &json!({ "batchId": id2 })).unwrap();
         assert_eq!(u["restored"], json!(1), "{u}");
-        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "one\n", "新批盖回＝它自己的写前正文（one），⛔ 顶成更早的 alpha");
+        assert_eq!(
+            fs::read_to_string(root.join("a.v")).unwrap(),
+            "one\n",
+            "新批盖回＝它自己的写前正文（one），⛔ 顶成更早的 alpha"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -950,16 +1367,38 @@ mod tests {
         let failed = u["failed"].as_array().unwrap();
         assert_eq!(failed.len(), 1, "失败的逐颗带档名：{u}");
         assert_eq!(failed[0]["file"], json!("b.v"));
-        assert!(failed[0]["reason"].as_str().unwrap_or("").contains("b.v"), "原因带档名：{u}");
-        assert!(crate::snapshots::undo_bundle_dir(&root, id).exists(), "部分失败 ⇒ 包留下可重试");
-        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "foo\n", "没失败的那颗已盖回");
-        // 重试：障碍撤掉 ⇒ 全包重盖（已盖回的幂等）⇒ 全清 ⇒ 出账
+        assert!(
+            failed[0]["reason"].as_str().unwrap_or("").contains("b.v"),
+            "原因带档名：{u}"
+        );
+        assert!(
+            crate::snapshots::undo_bundle_dir(&root, id).exists(),
+            "部分失败 ⇒ 包留下可重试"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("a.v")).unwrap(),
+            "foo\n",
+            "没失败的那颗已盖回"
+        );
+        // 重试：障碍撤掉（目录摘掉、原写前档放回）⇒ 全包重盖（已盖回的幂等）⇒ 全清 ⇒ 出账
         fs::remove_dir(root.join("b.v")).unwrap();
+        put(&root, "b.v", b"foo\n");
         let u2 = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap();
-        assert_eq!(u2["restored"], json!(2), "重试＝全包重盖（已盖回的幂等重盖）：{u2}");
+        assert_eq!(
+            u2["restored"],
+            json!(2),
+            "重试＝全包重盖（已盖回的幂等重盖）：{u2}"
+        );
         assert_eq!(u2["failed"].as_array().unwrap().len(), 0, "{u2}");
-        assert_eq!(fs::read_to_string(root.join("b.v")).unwrap(), "foo\n", "重试后全量盖回");
-        assert!(!crate::snapshots::undo_bundle_dir(&root, id).exists(), "全清 ⇒ 出账");
+        assert_eq!(
+            fs::read_to_string(root.join("b.v")).unwrap(),
+            "foo\n",
+            "重试后全量盖回"
+        );
+        assert!(
+            !crate::snapshots::undo_bundle_dir(&root, id).exists(),
+            "全清 ⇒ 出账"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -967,6 +1406,56 @@ mod tests {
     /// 旧形谁都不等——undo 读包盖回到一半，起批的清树把包端掉＝撕裂撤销）；批放柄 ⇒ 撤销
     /// 照常全量盖回。反向自证：摘掉 undo 入口那颗锁（M-G3c）＝撤销立刻过＝recv_timeout
     /// 拿到 Ok＝本格红。
+    /// 84-1：旧包/半截包没有「替换后指纹」⇒ 无法对账，一律拒绝覆盖（⛔ 拿缺证据当放行）。
+    #[test]
+    fn undo_refuses_bundle_without_after_fingerprint() {
+        let root = temp_root("undoexpect");
+        put(&root, "a.v", b"replaced\n");
+        let b = crate::snapshots::begin_undo_batch(&root).unwrap();
+        let bid = b.id;
+        crate::snapshots::write_undo_bundle(&root, bid, "a.v", b"original\n").unwrap();
+        drop(b);
+        let u = undo_replace_batch(&root, &json!({ "batchId": bid })).unwrap();
+        assert_eq!(u["restored"], json!(0), "{u}");
+        assert_eq!(u["failed"].as_array().unwrap().len(), 0, "{u}");
+        let stale = u["stale"].as_array().unwrap();
+        assert_eq!(stale.len(), 1, "{u}");
+        assert!(
+            stale[0]["reason"]
+                .as_str()
+                .unwrap_or("")
+                .contains("缺少替换后指纹"),
+            "{u}"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("a.v")).unwrap(),
+            "replaced\n",
+            "无证据⛔ 盖回"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 84-1：撤销包的「替换后指纹」跟着批走——新批顶旧包时一起清，⛔ 留成跨批幽灵。
+    #[test]
+    fn undo_expect_fingerprints_are_cleared_with_the_batch() {
+        let root = temp_root("undoexpectclean");
+        let b1 = crate::snapshots::begin_undo_batch(&root).unwrap();
+        let id1 = b1.id;
+        crate::snapshots::write_undo_bundle(&root, id1, "a.v", b"old\n").unwrap();
+        crate::snapshots::write_undo_batch_expect(&root, id1, "a.v", b"new\n").unwrap();
+        assert!(crate::snapshots::undo_batch_expect_dir(&root, id1)
+            .join("a.v")
+            .is_file());
+        drop(b1);
+        let b2 = crate::snapshots::begin_undo_batch(&root).unwrap();
+        assert!(
+            !crate::snapshots::undo_batch_expect_dir(&root, id1).exists(),
+            "旧批指纹随包让位"
+        );
+        drop(b2);
+        let _ = fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn undo_waits_for_the_in_flight_batch() {
         let root = temp_root("undowaits");
@@ -974,19 +1463,34 @@ mod tests {
         let b = crate::snapshots::begin_undo_batch(&root).unwrap();
         let bid = b.id;
         crate::snapshots::write_undo_bundle(&root, bid, "a.v", b"pre\n").unwrap();
+        crate::snapshots::write_undo_batch_expect(&root, bid, "a.v", b"post\n").unwrap();
         let (tx, rx) = std::sync::mpsc::channel::<Value>();
         let r2 = root.clone();
         std::thread::spawn(move || {
             let u = undo_replace_batch(&r2, &json!({ "batchId": bid }));
             tx.send(u.expect("批放柄后撤销必须过得去")).unwrap();
         });
-        assert!(matches!(rx.recv_timeout(std::time::Duration::from_millis(500)), Err(std::sync::mpsc::RecvTimeoutError::Timeout)),
-            "在飞批持柄期间 undo 必须等（G3）");
-        assert!(crate::snapshots::undo_bundle_dir(&root, bid).join("a.v").is_file(), "包在飞——⛔ 被中途出账");
-        drop(b);   // 放柄 ⇒ 撤销过闸
+        assert!(
+            matches!(
+                rx.recv_timeout(std::time::Duration::from_millis(500)),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            ),
+            "在飞批持柄期间 undo 必须等（G3）"
+        );
+        assert!(
+            crate::snapshots::undo_bundle_dir(&root, bid)
+                .join("a.v")
+                .is_file(),
+            "包在飞——⛔ 被中途出账"
+        );
+        drop(b); // 放柄 ⇒ 撤销过闸
         let u = rx.recv().unwrap();
         assert_eq!(u["restored"], json!(1), "{u}");
-        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "pre\n", "放柄后照常盖回写前正文");
+        assert_eq!(
+            fs::read_to_string(root.join("a.v")).unwrap(),
+            "pre\n",
+            "放柄后照常盖回写前正文"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -1001,16 +1505,24 @@ mod tests {
         let b = crate::snapshots::begin_undo_batch(&root).unwrap();
         let bid = b.id;
         crate::snapshots::write_undo_bundle(&root, bid, "good.v", b"original\n").unwrap();
+        crate::snapshots::write_undo_batch_expect(&root, bid, "good.v", b"replaced\n").unwrap();
         // а＝西里尔小写 a（U+0430）＋拉丁 bc——肉眼全等于 abc.v（同形欺骗）
         crate::snapshots::write_undo_bundle(&root, bid, "\u{0430}bc.v", b"EVIL\n").unwrap();
-        drop(b);   // ⛔ 同线程持柄再进撤销临界区＝死锁
+        drop(b); // ⛔ 同线程持柄再进撤销临界区＝死锁
         let u = undo_replace_batch(&root, &json!({ "batchId": bid })).unwrap();
         assert_eq!(u["restored"], json!(1), "合法档照回: {u}");
-        assert_eq!(fs::read_to_string(root.join("good.v")).unwrap(), "original\n", "合法档盖回写前正文");
+        assert_eq!(
+            fs::read_to_string(root.join("good.v")).unwrap(),
+            "original\n",
+            "合法档盖回写前正文"
+        );
         let failed = u["failed"].as_array().unwrap();
         assert_eq!(failed.len(), 1, "坏档恰一颗进 failed: {u}");
         assert_eq!(failed[0]["file"], json!("\u{0430}bc.v"), "{u}");
-        assert!(failed[0]["reason"].as_str().unwrap_or("").contains("混写"), "reason 点名混写: {u}");
+        assert!(
+            failed[0]["reason"].as_str().unwrap_or("").contains("混写"),
+            "reason 点名混写: {u}"
+        );
         assert!(!root.join("\u{0430}bc.v").exists(), "EVIL ⛔ 落进工程");
         let _ = fs::remove_dir_all(&root);
     }
@@ -1024,11 +1536,20 @@ mod tests {
     #[test]
     fn undo_refuses_link_escape_targets_from_a_tampered_bundle() {
         let root = temp_root("undojunc");
-        let out_dir = std::env::temp_dir().join(format!("vv-undojunc-out-{}-{}", std::process::id(), crate::audit::trace_id()));
+        let out_dir = std::env::temp_dir().join(format!(
+            "vv-undojunc-out-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
         fs::create_dir_all(&out_dir).unwrap();
         put(&root, "good.v", b"replaced\n");
         // 根内 junction 指根外（mcpserver.test.rs junction 案同款注入）
-        let st = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(root.join("esc")).arg(&out_dir).status().expect("mklink 起不了");
+        let st = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(root.join("esc"))
+            .arg(&out_dir)
+            .status()
+            .expect("mklink 起不了");
         if !st.success() {
             eprintln!("[vv-host] mklink /J 失败——这台机器连 junction 都不让建，本格 skip");
             let _ = fs::remove_dir_all(&root);
@@ -1040,17 +1561,29 @@ mod tests {
         let b = crate::snapshots::begin_undo_batch(&root).unwrap();
         let bid = b.id;
         crate::snapshots::write_undo_bundle(&root, bid, "good.v", b"original\n").unwrap();
+        crate::snapshots::write_undo_batch_expect(&root, bid, "good.v", b"replaced\n").unwrap();
         crate::snapshots::write_undo_bundle(&root, bid, "esc/hijack.v", b"EVIL\n").unwrap();
-        drop(b);   // ⛔ 同线程持柄再进撤销临界区＝死锁
+        drop(b); // ⛔ 同线程持柄再进撤销临界区＝死锁
         let u = undo_replace_batch(&root, &json!({ "batchId": bid })).unwrap();
         assert_eq!(u["restored"], json!(1), "合法档照回: {u}");
-        assert_eq!(fs::read_to_string(root.join("good.v")).unwrap(), "original\n", "合法档盖回写前正文");
+        assert_eq!(
+            fs::read_to_string(root.join("good.v")).unwrap(),
+            "original\n",
+            "合法档盖回写前正文"
+        );
         let failed = u["failed"].as_array().unwrap();
         assert_eq!(failed.len(), 1, "坏档恰一颗进 failed: {u}");
         assert_eq!(failed[0]["file"], json!("esc/hijack.v"), "{u}");
-        assert!(failed[0]["reason"].as_str().unwrap_or("").contains("链接"), "reason 点名链接逃逸: {u}");
-        assert_eq!(fs::read(out_dir.join("hijack.v")).unwrap(), b"SENTINEL\n", "根外一字节 不能动（junction 那枪被拒）");
-        let _ = fs::remove_dir_all(&root);   // junction 本体 remove_dir_all 只摘链接 ⛔ 跟进去
+        assert!(
+            failed[0]["reason"].as_str().unwrap_or("").contains("链接"),
+            "reason 点名链接逃逸: {u}"
+        );
+        assert_eq!(
+            fs::read(out_dir.join("hijack.v")).unwrap(),
+            b"SENTINEL\n",
+            "根外一字节 不能动（junction 那枪被拒）"
+        );
+        let _ = fs::remove_dir_all(&root); // junction 本体 remove_dir_all 只摘链接 ⛔ 跟进去
         let _ = fs::remove_dir_all(&out_dir);
     }
 
@@ -1059,7 +1592,11 @@ mod tests {
         let root = temp_root("literal");
         put(&root, "a.v", b"axb a.b\n");
         let r = search_at(&root, &q("a.b", json!({}))).unwrap();
-        assert_eq!(file_hits(&r, "a.v"), vec![(1, 5, 3)], "字面量档 `.` 只认字面点，⛔ 通配");
+        assert_eq!(
+            file_hits(&r, "a.v"),
+            vec![(1, 5, 3)],
+            "字面量档 `.` 只认字面点，⛔ 通配"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -1070,7 +1607,10 @@ mod tests {
         let r = search_at(&root, &q("assign \\w+", json!({ "regex": true }))).unwrap();
         assert_eq!(file_hits(&r, "a.v"), vec![(1, 1, 8), (2, 1, 8)]);
         let bad = search_at(&root, &q("(", json!({ "regex": true }))).unwrap_err();
-        assert!(bad.starts_with("[API_BAD_REQUEST]"), "坏正则＝BAD_REQUEST，实到 {bad}");
+        assert!(
+            bad.starts_with("[API_BAD_REQUEST]"),
+            "坏正则＝BAD_REQUEST，实到 {bad}"
+        );
         // 同一颗坏串走字面量档是合法查询（⛔ 把模式错算到查询头上）。
         assert!(search_at(&root, &q("(", json!({}))).is_ok());
         let _ = fs::remove_dir_all(&root);
@@ -1081,17 +1621,27 @@ mod tests {
         let root = temp_root("word");
         put(&root, "a.v", b"wire wiring wire;\n");
         let r = search_at(&root, &q("wire", json!({ "wholeWord": true }))).unwrap();
-        assert_eq!(file_hits(&r, "a.v"), vec![(1, 1, 4), (1, 13, 4)], "`wiring` 不算全词");
+        assert_eq!(
+            file_hits(&r, "a.v"),
+            vec![(1, 1, 4), (1, 13, 4)],
+            "`wiring` 不算全词"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn match_cap_truncates_and_names_the_reason() {
         let root = temp_root("cap");
-        let body: Vec<u8> = (0..(SEARCH_MATCH_CAP + 50)).flat_map(|_| b"x\n".to_vec()).collect();
+        let body: Vec<u8> = (0..(SEARCH_MATCH_CAP + 50))
+            .flat_map(|_| b"x\n".to_vec())
+            .collect();
         put(&root, "big.v", &body);
         let r = search_at(&root, &q("x", json!({}))).unwrap();
-        assert_eq!(r["matchCount"].as_u64().unwrap() as usize, SEARCH_MATCH_CAP, "命中帽咬死在 {SEARCH_MATCH_CAP}");
+        assert_eq!(
+            r["matchCount"].as_u64().unwrap() as usize,
+            SEARCH_MATCH_CAP,
+            "命中帽咬死在 {SEARCH_MATCH_CAP}"
+        );
         assert_eq!(r["truncated"].as_bool().unwrap(), true);
         assert_eq!(r["truncatedReason"], json!("match"));
         let _ = fs::remove_dir_all(&root);
@@ -1104,7 +1654,11 @@ mod tests {
             put(&root, &format!("f{i:04}.v"), b"x\n");
         }
         let r = search_at(&root, &q("x", json!({}))).unwrap();
-        assert_eq!(r["results"].as_array().unwrap().len(), SEARCH_FILE_CAP, "含命中档数帽");
+        assert_eq!(
+            r["results"].as_array().unwrap().len(),
+            SEARCH_FILE_CAP,
+            "含命中档数帽"
+        );
         assert_eq!(r["truncatedReason"], json!("file"));
         let _ = fs::remove_dir_all(&root);
     }
@@ -1117,10 +1671,18 @@ mod tests {
         put(&root, "target/x.v", b"needle\n");
         put(&root, ".env", b"needle\n");
         put(&root, "bin.dat", b"\x00needle\n");
-        put(&root, "huge.v", &[b'a'; (SEARCH_FILE_BYTES_CAP as usize) + 1]);
+        put(
+            &root,
+            "huge.v",
+            &[b'a'; (SEARCH_FILE_BYTES_CAP as usize) + 1],
+        );
         put(&root, "src/ok.v", b"needle\n");
         let r = search_at(&root, &q("needle", json!({}))).unwrap();
-        assert_eq!(r["results"].as_array().unwrap().len(), 1, "只有 src/ok.v 在场");
+        assert_eq!(
+            r["results"].as_array().unwrap().len(),
+            1,
+            "只有 src/ok.v 在场"
+        );
         assert_eq!(r["results"][0]["file"], json!("src/ok.v"));
         let _ = fs::remove_dir_all(&root);
     }
@@ -1128,15 +1690,35 @@ mod tests {
     #[test]
     fn depth_cap_like_scan_in() {
         let root = temp_root("depth");
-        let deep = (0..=SEARCH_DEPTH as usize).map(|_| "d".to_string()).collect::<Vec<_>>().join("/");
+        let deep = (0..=SEARCH_DEPTH as usize)
+            .map(|_| "d".to_string())
+            .collect::<Vec<_>>()
+            .join("/");
         put(&root, &format!("{deep}/x.v"), b"needle\n");
         put(&root, "d/x.v", b"needle\n");
         let r = search_at(&root, &q("needle", json!({}))).unwrap();
-        let files: Vec<&str> = r["results"].as_array().unwrap().iter().map(|f| f["file"].as_str().unwrap()).collect();
-        assert_eq!(files, vec!["d/x.v"], "越深的那颗⛔ 进射程（SEARCH_DEPTH 同 SCAN_DEPTH）");
+        let files: Vec<&str> = r["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["file"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            files,
+            vec!["d/x.v"],
+            "越深的那颗⛔ 进射程（SEARCH_DEPTH 同 SCAN_DEPTH）"
+        );
         // 审查 P5：深度帽咬下必须诚实点名（本测试旧形只钉结果集＝把静默钉成期望）。
-        assert_eq!(r["truncated"].as_bool().unwrap(), true, "深树有射程外内容＝truncated 必须真");
-        assert_eq!(r["truncatedReason"], json!("scan"), "深度帽归 scan 一族（走树收集阶段的截断）");
+        assert_eq!(
+            r["truncated"].as_bool().unwrap(),
+            true,
+            "深树有射程外内容＝truncated 必须真"
+        );
+        assert_eq!(
+            r["truncatedReason"],
+            json!("scan"),
+            "深度帽归 scan 一族（走树收集阶段的截断）"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -1144,30 +1726,51 @@ mod tests {
     fn empty_and_oversize_query_refused() {
         let root = temp_root("badargs");
         let e1 = search_at(&root, &q("", json!({}))).unwrap_err();
-        assert!(e1.starts_with("[API_BAD_ARGS]"), "空查询＝BAD_ARGS，实到 {e1}");
+        assert!(
+            e1.starts_with("[API_BAD_ARGS]"),
+            "空查询＝BAD_ARGS，实到 {e1}"
+        );
         let long = "あ".repeat(SEARCH_QUERY_MAX_CHARS + 1);
         let e2 = search_at(&root, &q(&long, json!({}))).unwrap_err();
-        assert!(e2.starts_with("[API_BAD_ARGS]"), "超长度帽＝BAD_ARGS，实到 {e2}");
+        assert!(
+            e2.starts_with("[API_BAD_ARGS]"),
+            "超长度帽＝BAD_ARGS，实到 {e2}"
+        );
         let e3 = search_at(&root, &search_at_missing_query()).unwrap_err();
-        assert!(e3.starts_with("[API_BAD_ARGS]"), "缺 query＝BAD_ARGS（不凭空缺着），实到 {e3}");
+        assert!(
+            e3.starts_with("[API_BAD_ARGS]"),
+            "缺 query＝BAD_ARGS（不凭空缺着），实到 {e3}"
+        );
         let e4 = search_at(&root, &q("x", json!({ "caseSensitive": "yes" }))).unwrap_err();
-        assert!(e4.starts_with("[API_BAD_ARGS]"), "坏布尔类型当场拒，实到 {e4}");
+        assert!(
+            e4.starts_with("[API_BAD_ARGS]"),
+            "坏布尔类型当场拒，实到 {e4}"
+        );
         let _ = fs::remove_dir_all(&root);
     }
-    fn search_at_missing_query() -> Value { json!({}) }
+    fn search_at_missing_query() -> Value {
+        json!({})
+    }
 
     #[test]
     fn unicode_columns_are_char_based_and_line_text_capped() {
         let root = temp_root("unicode");
         put(&root, "a.v", "注释 wire 中文\n".as_bytes());
         let r = search_at(&root, &q("wire", json!({}))).unwrap();
-        assert_eq!(file_hits(&r, "a.v"), vec![(1, 4, 4)], "列＝字符列（⛔ 字节列——中文 3 字节/字）");
+        assert_eq!(
+            file_hits(&r, "a.v"),
+            vec![(1, 4, 4)],
+            "列＝字符列（⛔ 字节列——中文 3 字节/字）"
+        );
         // 超长行折帽＋textTruncated 真话。
         let long_line = format!("{}needle", "z".repeat(SEARCH_LINE_CHARS_CAP + 10));
         put(&root, "b.v", long_line.as_bytes());
         let r2 = search_at(&root, &q("needle", json!({}))).unwrap();
         let h = &r2["results"].as_array().unwrap()[0]["hits"][0];
-        assert_eq!(h["text"].as_str().unwrap().chars().count(), SEARCH_LINE_CHARS_CAP);
+        assert_eq!(
+            h["text"].as_str().unwrap().chars().count(),
+            SEARCH_LINE_CHARS_CAP
+        );
         assert_eq!(h["textTruncated"].as_bool().unwrap(), true);
         let _ = fs::remove_dir_all(&root);
     }
@@ -1180,7 +1783,11 @@ mod tests {
         assert_eq!(r["results"].as_array().unwrap().len(), 0);
         assert_eq!(r["matchCount"].as_u64().unwrap(), 0);
         assert_eq!(r["truncated"].as_bool().unwrap(), false);
-        assert_eq!(r["truncatedReason"], json!(null), "没搜完与没命中是两回事（⛔ 把帽折成空结果）");
+        assert_eq!(
+            r["truncatedReason"],
+            json!(null),
+            "没搜完与没命中是两回事（⛔ 把帽折成空结果）"
+        );
         assert!(r["scannedFiles"].as_u64().unwrap() >= 1);
         let _ = fs::remove_dir_all(&root);
     }
@@ -1191,7 +1798,11 @@ mod tests {
         let body = "a ".repeat(SEARCH_LINE_MATCHES_CAP + 10);
         put(&root, "a.v", body.as_bytes());
         let r = search_at(&root, &q("a", json!({}))).unwrap();
-        assert_eq!(file_hits(&r, "a.v").len(), SEARCH_LINE_MATCHES_CAP, "单行范围帽");
+        assert_eq!(
+            file_hits(&r, "a.v").len(),
+            SEARCH_LINE_MATCHES_CAP,
+            "单行范围帽"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 }

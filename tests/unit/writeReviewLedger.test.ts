@@ -185,6 +185,15 @@ describe('R585 ⑤ TTL 与账帽', () => {
     expect(claimWriteReview([`${ROOT}/f0.v`], 'tc-0'), '最老那批该被挤出去').toBeNull();
     expect(claimWriteReview([`${ROOT}/f${WRITE_REVIEW_CAP + 19}.v`], 'tc-last')).not.toBeNull();
   });
+  it('89-1 超帽先裁未认领槽：先出卡已认领的审阅面⛔ 被 slice(-64) 裁掉', () => {
+    for (let i = 0; i < WRITE_REVIEW_CAP; i++) {
+      pushWriteReview(reviewOf({ traceId: `tr-${i}`, rel: `f${i}.v`, uri: `${ROOT}/f${i}.v`, new: `n${i}` }), T0 + i);
+    }
+    expect(claimWriteReview([`${ROOT}/f0.v`], 'card-0'), '最老槽先被卡认领').not.toBeNull();
+    pushWriteReview(reviewOf({ traceId: 'tr-new', rel: 'new.v', uri: `${ROOT}/new.v`, new: 'n-new' }), T0 + WRITE_REVIEW_CAP);
+    expect(claimWriteReview([`${ROOT}/f0.v`], 'card-0'), '同卡重渲染还能认回同一份').not.toBeNull();
+    expect(claimWriteReview([`${ROOT}/f1.v`], 'card-1'), '该裁的是最老未认领槽').toBeNull();
+  });
 });
 
 describe('R585 ⑥ 订阅面（推送晚于卡到位那一族要能翻新）', () => {

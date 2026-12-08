@@ -46,14 +46,23 @@ describe('B63 ①：档读写', () => {
     setKeybindingOverride('a.b', 'Mod+Q');
     setKeybindingOverride('c.d', 'Alt+F2');
     expect(readUserKeymap()).toEqual({ 'a.b': 'Mod+Q', 'c.d': 'Alt+F2' });
-    expect(clearKeybindingOverride('a.b')).toBe(true);
-    expect(clearKeybindingOverride('a.b')).toBe(false);   // 没覆盖＝照实回执
+    expect(clearKeybindingOverride('a.b')).toBe('ok');
+    expect(clearKeybindingOverride('a.b')).toBe('none');   // 没覆盖＝照实回执
     expect(readUserKeymap()).toEqual({ 'c.d': 'Alt+F2' });
     clearAllKeybindingOverrides();
     expect(readUserKeymap()).toEqual({});
     ((globalThis as Record<string, unknown>).localStorage as { _map: Map<string, string> })._map.set(USER_KEYMAP_KEY, '{oops');
     resetUserKeymapCacheForTest();   // R500：直种＝旁路写——复位后才真走「坏档解析」那条路
     expect(readUserKeymap()).toEqual({});   // 坏档＝空表兜底
+  });
+  it('49-1：写盘失败回执＝unpersisted，缓存/档都不提交（⛔ 本会话与重载两幅面孔）', () => {
+    setKeybindingOverride('a.b', 'Mod+Q');
+    const ls = (globalThis as Record<string, unknown>).localStorage as { setItem: (k: string, v: string) => void };
+    ls.setItem = () => { throw new Error('quota'); };
+    expect(setKeybindingOverride('c.d', 'Alt+F2')).toBe('unpersisted');
+    expect(clearKeybindingOverride('a.b')).toBe('unpersisted');
+    expect(clearAllKeybindingOverrides()).toBe('unpersisted');
+    expect(readUserKeymap(), '失败不换缓存').toEqual({ 'a.b': 'Mod+Q' });
   });
 });
 
@@ -73,7 +82,7 @@ describe('R500（H-2）：档缓存——只写路径失效（⛔ 每键同步�
     setKeybindingOverride('a', 'Mod+1');
     setKeybindingOverride('b', 'Mod+2');
     expect(readUserKeymap()).toEqual({ a: 'Mod+1', b: 'Mod+2' });
-    expect(clearKeybindingOverride('a')).toBe(true);
+    expect(clearKeybindingOverride('a')).toBe('ok');
     expect(readUserKeymap()).toEqual({ b: 'Mod+2' });
     clearAllKeybindingOverrides();
     expect(readUserKeymap()).toEqual({});
@@ -170,6 +179,7 @@ describe('B63 ⑤：页投影钉', () => {
     expect(view).toContain('data-workbench-keybindings-lock');
     expect(view).toContain('conflictsWith(effectiveEntries, acc, platform, captureFor)');
     expect(view).toContain('setKeybindingOverride(captureFor, acc);');
+    expect(view).toContain("clearAllKeybindingOverrides() === 'unpersisted'");
     expect(view).toContain("window.addEventListener('keydown', onKey, true);");
     const reg = readFile('src/app/commands/registry.ts');
     // R666k（c8）形：覆盖单串赢全场；无覆盖＝主＋次双串全试（override 语义不漂）。

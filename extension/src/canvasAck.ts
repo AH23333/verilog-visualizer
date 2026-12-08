@@ -14,6 +14,10 @@ import { ToolError } from './toolRegistry';
  *  超时臂必须吃它（⛔ 折回字面量＝常数成死码）。 */
 export const ACK_TIMEOUT_MS = 5000;
 
+/** UI-111：copyToSandbox 含“等待编译出图（画布预算 25s）＋收集＋落盘”，5s 帽会先报超时、
+ *  后台却继续写。该工具单独用更长的端到端帽；与桌面 `COPY_ACK_TIMEOUT_MS` 同数。 */
+export const COPY_ACK_TIMEOUT_MS = 30000;
+
 /** 等到回执后的本体：信封三件套（vvh/op/id）剥掉——调用方只关心 ok 与 payload。 */
 export interface CanvasAckBody {
   ok: boolean;
@@ -34,14 +38,14 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 /** 等待侧开桌。⚠ 调用次序是这颗表的正确性本体：`waitForCanvasAck` → push（见档头）。
  *  到帽没人回＝ToolError TOOL_TIMEOUT（调用方拿得到下落）；超时顺手销账（⛔ 僵尸等待者
  *  占位——下一轮同 id 的等待者会被旧条目挤掉）。 */
-export function waitForCanvasAck(id: string): Promise<CanvasAckBody> {
+export function waitForCanvasAck(id: string, timeoutMs = ACK_TIMEOUT_MS): Promise<CanvasAckBody> {
   return new Promise<CanvasAckBody>((resolve, reject) => {
     const timer = setTimeout(() => {
       waiters.delete(id);
       reject(new ToolError('TOOL_TIMEOUT',
-        `画布回执等待超时：${id} 在 ${ACK_TIMEOUT_MS}ms 内没等到回执（画布没开/不在点名那类？）`,
+        `画布回执等待超时：${id} 在 ${timeoutMs}ms 内没等到回执（画布没开/不在点名那类？）`,
         '', '先确认画布开着（compile.compileAndShow 或打开 .djs 文档）；canvas 点名的类要与在屏画布一致'));
-    }, ACK_TIMEOUT_MS);
+    }, timeoutMs);
     waiters.set(id, { resolve, timer });
   });
 }

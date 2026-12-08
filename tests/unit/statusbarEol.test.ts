@@ -32,6 +32,17 @@ describe('B17 ①：台账三臂', () => {
     register();
     expect(currentFocusSelectionLength()).toBe(5);
   });
+  it('75-1：大选区走原始长度臂（⛔ 被 2000 正文帽截断）', () => {
+    registerSourceEditor('src:big.v', {
+      path: () => 'big.v',
+      selection: () => ({ startLine: 1, endLine: 999, text: 'x'.repeat(2000), truncated: true }),
+      selectionLength: () => 12345,
+    });
+    setActiveSourcePanel('src:big.v');
+    expect(currentFocusSelectionLength()).toBe(12345);
+    unregisterSourceEditor('src:big.v');
+    setActiveSourcePanel('');
+  });
   it('insertSpaces/eol 现读＋setEol 派到臂', () => {
     const calls = register();
     expect(currentFocusInsertSpaces()).toBe(false);
@@ -63,7 +74,7 @@ describe('B17 ③：流程与注册钉', () => {
   it('EOL 快选⛔ 记档（文档属性不是偏好——⛔ 长出全局档）', () => {
     const ep = readFile('src/app/editorPrefs.ts');
     expect(ep).toContain('export async function pickEolInteractive');
-    expect(ep).toContain('setFocusEol(sel.id as \'LF\' | \'CRLF\')');
+    expect(ep).toContain("setFocusEol(sel.id as 'LF' | 'CRLF', targetId)");
     // 区段＝pickEolInteractive 函数体（起戳到下一节注释——B21 缩进单位段有自己的档〔insertSpaces 合法〕，⛔ 误伤）
     const start = ep.indexOf('export async function pickEolInteractive');
     const seg = ep.slice(start, ep.indexOf('// ── B21'));
@@ -76,6 +87,9 @@ describe('B17 ③：流程与注册钉', () => {
     expect(shell).toContain("e === '\\r\\n' ? 'CRLF' as const : 'LF' as const");
     expect(shell).toContain('monaco.editor.EndOfLineSequence.CRLF');
     expect(shell).toContain('monaco.editor.EndOfLineSequence.LF');
+    // 75-1：状态栏计数走原始长度臂（⛔ 从 2000 帽后的 selection().text 量）
+    expect(shell).toContain('selectionLength: () =>');
+    expect(shell).toContain('model.getValueLengthInRange(sel)');
   });
   it('i18n 键在册', () => {
     const en = readFile('src/i18n/en.ts');

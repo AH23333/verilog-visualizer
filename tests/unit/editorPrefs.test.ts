@@ -10,6 +10,7 @@ import {
   langLabel, readLangOverride, writeLangOverride,
   readTabSizePref, writeTabSizePref,
   pickLanguageInteractive, pickTabSizeInteractive,
+  pickEolInteractive, pickEncodingInteractive,
 } from '../../src/app/editorPrefs';
 import {
   registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel,
@@ -142,6 +143,62 @@ describe('B2b/B2c ②：快选流程（quickInput 单例 headless 驱动）', ()
     await p2;
     expect(calls).toEqual([8]);
     unregisterSourceEditor('src:l3');
+  });
+
+  // UI-144：确认前活动格被宿主换走，修改必须落在打开快选时那颗，⛔ 改到新活动格。
+  it('UI-144：语言/行尾/编码确认前换走活动格，仍只改原目标格', async () => {
+    useStorage();
+    const a: string[] = [];
+    const b: string[] = [];
+    registerSourceEditor('src:a', {
+      path: () => 'a.v', selection: () => null,
+      language: () => 'verilog', setLanguage: (l) => { a.push(`lang:${l}`); },
+      eol: () => 'LF', setEol: (e) => { a.push(`eol:${e}`); },
+      encoding: () => 'utf-8', setEncoding: (e) => { a.push(`enc:${e}`); },
+    });
+    registerSourceEditor('src:b', {
+      path: () => 'b.v', selection: () => null,
+      language: () => 'verilog', setLanguage: (l) => { b.push(`lang:${l}`); },
+      eol: () => 'LF', setEol: (e) => { b.push(`eol:${e}`); },
+      encoding: () => 'utf-8', setEncoding: (e) => { b.push(`enc:${e}`); },
+    });
+    // 语言：pick 打开后切到 B，再确认
+    setActiveSourcePanel('src:a');
+    const pLang = pickLanguageInteractive();
+    const rLang = getActiveRequest();
+    setActiveSourcePanel('src:b');
+    if (rLang) finishRequest(rLang, { id: 'systemverilog', label: 'SystemVerilog' });
+    await pLang;
+    expect(a).toEqual(['lang:systemverilog']);
+    expect(b).toEqual([]);
+    expect(readLangOverride('a.v')).toBe('systemverilog');
+    expect(readLangOverride('b.v')).toBeNull();
+    // 行尾：pick 后切到 B，再确认
+    setActiveSourcePanel('src:a');
+    const pEol = pickEolInteractive();
+    const rEolPick = getActiveRequest();
+    if (rEolPick) finishRequest(rEolPick, { id: 'CRLF', label: 'CRLF' });
+    await Promise.resolve();
+    const rEolConfirm = getActiveRequest();
+    setActiveSourcePanel('src:b');
+    if (rEolConfirm) finishRequest(rEolConfirm, true);
+    await pEol;
+    expect(a).toContain('eol:CRLF');
+    expect(b.filter((x) => x.startsWith('eol:'))).toEqual([]);
+    // 编码：同款
+    setActiveSourcePanel('src:a');
+    const pEnc = pickEncodingInteractive();
+    const rEncPick = getActiveRequest();
+    if (rEncPick) finishRequest(rEncPick, { id: 'utf-8-bom', label: 'UTF-8 with BOM' });
+    await Promise.resolve();
+    const rEncConfirm = getActiveRequest();
+    setActiveSourcePanel('src:b');
+    if (rEncConfirm) finishRequest(rEncConfirm, true);
+    await pEnc;
+    expect(a).toContain('enc:utf-8-bom');
+    expect(b.filter((x) => x.startsWith('enc:'))).toEqual([]);
+    unregisterSourceEditor('src:a');
+    unregisterSourceEditor('src:b');
   });
 });
 

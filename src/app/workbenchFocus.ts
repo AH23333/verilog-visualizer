@@ -42,6 +42,10 @@ export interface SourceEditorEntry {
   path: () => string;
   /** 现问选区（Monaco getSelection 的读数折成 FocusSelection；空选区/问不出＝null）。 */
   selection: () => FocusSelection | null;
+  /** B17/75-1：现读选区**原始**字符数（⛔ 吃 selection().text.length——那颗已被
+   *  FOCUS_SELECTION_CAP 截断，状态栏「选中 N」会封顶在 2000）。臂缺席 ⇒ 回退
+   *  selection().text.length（旧假件兼容）。 */
+  selectionLength?: () => number | null;
   /** B1：现读光标（Monaco getPosition 折成 1 基行列；问不出＝null）。 */
   cursor?: () => { line: number; column: number } | null;
   /** B1：现读行数（getLineCount；问不出＝null——Go to Line 的范围提示照实缺席，⛔ 编一颗）。 */
@@ -88,6 +92,8 @@ export interface SourceEditorEntry {
   focus?: () => void;
   /** B6a：现读全文（Monaco model getValue；问不出＝null——大纲解析的真源）。 */
   text?: () => string | null;
+  /** UI-38：脏缓冲紧急快照（错误边界卸载整棵树前同步取走；干净/问不出＝null）。 */
+  dirtySnapshot?: () => { path: string; content: string } | null;
   /** B6a：现读模型版本号（大纲解析的 memo 键；问不出＝null）。 */
   version?: () => number | null;
   /** B7b：现读渲染选项（wordWrap/minimap/fontSize——Monaco resolved options；问不出＝null）。 */
@@ -127,6 +133,18 @@ export function unregisterSourceEditor(id: string): void {
   // Monaco 重建是 cleanup→异步 register；活动身份不随注销清，免得注册晚一拍就被判成关格。
   // 在册缺席本身已让 currentFocus/revealInFocus 诚实返回空；真正换源码格由活动格事件改账。
   notifyFocus();   // B1：活动格被关＝Ln/Col 读数当场撤（⛔ 留在栏上装还活着）
+}
+
+/** UI-38：错误边界卸载整棵 IDE 前，同步取走所有脏缓冲（含未打开的后续编辑）。 */
+export function dirtySourceSnapshots(): Array<{ path: string; content: string }> {
+  const out: Array<{ path: string; content: string }> = [];
+  for (const entry of editors.values()) {
+    try {
+      const snap = entry.dirtySnapshot?.();
+      if (snap && snap.path) out.push(snap);
+    } catch { /* 单格取不出＝不阻断其余格保命 */ }
+  }
+  return out;
 }
 
 /** B1：订阅焦点变化（状态栏件的 useSyncExternalStore 出向那半）；交回退订闭包。 */
@@ -190,9 +208,14 @@ export function currentFocusLanguage(): string | null {
   return ed?.language?.() ?? null;
 }
 
+/** UI-144：捕获当前源码格的稳定 id（弹窗期间活动格可能被宿主换走；确认时按这颗落刀）。 */
+export function currentFocusPanelId(): string {
+  return activeId;
+}
+
 /** B2b：切活动源码格语言模式（有臂才动并回 true——⛔ 无声失败）。 */
-export function setFocusLanguage(lang: string): boolean {
-  const ed = activeId ? editors.get(activeId) : undefined;
+export function setFocusLanguage(lang: string, panelId = activeId): boolean {
+  const ed = panelId ? editors.get(panelId) : undefined;
   if (!ed?.setLanguage) return false;
   ed.setLanguage(lang);
   return true;
@@ -205,16 +228,20 @@ export function currentFocusTabSize(): number | null {
 }
 
 /** B2c：切活动源码格缩进宽度（有臂才动并回 true——⛔ 无声失败）。 */
-export function setFocusTabSize(n: number): boolean {
-  const ed = activeId ? editors.get(activeId) : undefined;
+export function setFocusTabSize(n: number, panelId = activeId): boolean {
+  const ed = panelId ? editors.get(panelId) : undefined;
   if (!ed?.setTabSize) return false;
   ed.setTabSize(n);
   return true;
 }
 
-/** B17：现问活动源码格选中字符数（无源码格/空选区 ⇒ 0——「(N selected)」的隐现判据与读数同源）。 */
+/** B17：现问活动源码格选中字符数（无源码格/空选区 ⇒ 0——「(N selected)」的隐现判据与读数同源）。
+ *  75-1：优先走 `selectionLength` 原始长度臂（状态栏 ⛔ 被 2000 正文帽截断）；
+ *  臂缺席的旧假件/旧注册点才回退 `selection().text.length`。 */
 export function currentFocusSelectionLength(): number {
   const ed = activeId ? editors.get(activeId) : undefined;
+  const raw = ed?.selectionLength?.();
+  if (raw !== null && raw !== undefined) return raw;
   return ed?.selection()?.text.length ?? 0;
 }
 
@@ -225,8 +252,8 @@ export function currentFocusInsertSpaces(): boolean | null {
 }
 
 /** B21：切活动源码格缩进单位（有臂才动并回 true——⛔ 无声失败）。 */
-export function setFocusInsertSpaces(on: boolean): boolean {
-  const ed = activeId ? editors.get(activeId) : undefined;
+export function setFocusInsertSpaces(on: boolean, panelId = activeId): boolean {
+  const ed = panelId ? editors.get(panelId) : undefined;
   if (!ed?.setInsertSpaces) return false;
   ed.setInsertSpaces(on);
   return true;
@@ -239,8 +266,8 @@ export function currentFocusEol(): 'LF' | 'CRLF' | null {
 }
 
 /** B17：切活动源码格行尾序列（有臂才动并回 true——⛔ 无声失败）。 */
-export function setFocusEol(eol: 'LF' | 'CRLF'): boolean {
-  const ed = activeId ? editors.get(activeId) : undefined;
+export function setFocusEol(eol: 'LF' | 'CRLF', panelId = activeId): boolean {
+  const ed = panelId ? editors.get(panelId) : undefined;
   if (!ed?.setEol) return false;
   ed.setEol(eol);
   return true;
@@ -253,8 +280,8 @@ export function currentFocusEncoding(): FileEncoding | null {
 }
 
 /** B73：切活动源码格文件编码（有臂才动并回 true——⛔ 无声失败）。 */
-export function setFocusEncoding(enc: FileEncoding): boolean {
-  const ed = activeId ? editors.get(activeId) : undefined;
+export function setFocusEncoding(enc: FileEncoding, panelId = activeId): boolean {
+  const ed = panelId ? editors.get(panelId) : undefined;
   if (!ed?.setEncoding) return false;
   ed.setEncoding(enc);
   return true;
@@ -325,12 +352,23 @@ export function focusActiveEditor(fallbackPath?: string): boolean {
 export interface FocusDocument { path: string; text: string; version: number | null }
 /** 现问活动源码格全文（无源码格/无 text 臂 ⇒ null 照实缺席）。 */
 export function currentFocusDocument(): FocusDocument | null {
+  return currentFocusDocumentSince(null);
+}
+
+/** 85-1：同一份文档的**版本感知**现读——调用方递上回账，版本与路径都没变＝原样复用
+ *  （⛔ 再走 text() 的 Monaco getValue 全文拷贝）。大纲节每敲一键/挪一次光标都会被
+ *  focus 广播叫醒；旧形先 getValue 再进 outlineRowsMemo，memo 只挡解析不挡拷贝。
+ *  version 缺席（null）＝无法判同版，照旧现读全文（诚实降级，⛔ 拿旧文冒充新文）。 */
+export function currentFocusDocumentSince(cached: FocusDocument | null): FocusDocument | null {
   const ed = activeId ? editors.get(activeId) : undefined;
   if (!ed?.text) return null;
   const path = ed.path();
+  if (!path) return null;
+  const version = ed.version?.() ?? null;
+  if (cached && version !== null && cached.path === path && cached.version === version) return cached;
   const text = ed.text();
-  if (!path || text === null) return null;
-  return { path, text, version: ed.version?.() ?? null };
+  if (text === null) return null;
+  return { path, text, version };
 }
 
 /** B7b：现读活动源码格渲染选项（臂缺席 ⇒ null）。 */

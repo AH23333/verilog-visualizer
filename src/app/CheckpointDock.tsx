@@ -29,7 +29,7 @@ import { errorText } from './errorText';
 type Mode = 'session' | 'code' | 'both';
 type Runtime = ReturnType<typeof useLocalRuntime>;
 type CheckpointBinding = Pick<AiThreadSessionBinding, 'sessionMode' | 'ocSessionId'> & { localThreadId: string };
-type PendingRewind = { id: number; mode: Mode; timer: ReturnType<typeof setTimeout>; binding: CheckpointBinding };
+type PendingRewind = { id: number; mode: Mode; timer: ReturnType<typeof setTimeout>; finalTimer?: ReturnType<typeof setTimeout>; timedOut?: boolean; binding: CheckpointBinding };
 
 export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { runtime: Runtime; onBusyChange(busy: boolean): void; blocked?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -111,25 +111,34 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
         // 后续回滚 userOrdinal 对账错位）。
         if (typeof e.cpId === 'number' && e.cpId !== p.id) return;
         clearTimeout(p.timer);
+        if (p.finalTimer) clearTimeout(p.finalTimer);
         pending.current = null;
         setBusyId(null);
         onBusyChange(false);
         // 会话档：线程真截枝（模型记住的与屏幕看见的必须同一段——⛔ 两张皮）
-        let screenCut = true;
-        if (typeof e.userOrdinal === 'number' && e.userOrdinal >= 1) {
-          const out: TruncateOut = truncateAtUserOrdinal(runtime.thread.export(), e.userOrdinal);
-          if (out.cut) {
-            runtime.thread.import(out.repo);
-            // 批②第三块：截枝穿透到盘上——runtime 会不会为我们的 import 补发 history delete
-            // 属它的内部裁量⛔ 赌；全量重写一遍存档（赌输了＝刷新后剪掉的消息回魂）。
-            // R497 36§1：saveNow async 化——void 前缀＝有意漂浮（root 解析完自会落盘）。
-            void aiThreadStorage.saveNow(out.repo);
-          } else {
-            screenCut = false;
+        const ordinalKnown = typeof e.userOrdinal === 'number' && e.userOrdinal >= 1;
+        let screenCut = false;
+        if (ordinalKnown) {
+          try {
+            const out: TruncateOut = truncateAtUserOrdinal(runtime.thread.export(), e.userOrdinal!);
+            if (out.cut) {
+              screenCut = true;
+              runtime.thread.import(out.repo);
+              // 批②第三块：截枝穿透到盘上——runtime 会不会为我们的 import 补发 history delete
+              // 属它的内部裁量⛔ 赌；全量重写一遍存档（赌输了＝刷新后剪掉的消息回魂）。
+              // R497 36§1：saveNow async 化——void 前缀＝有意漂浮（root 解析完自会落盘）。
+              void aiThreadStorage.saveNow(out.repo);
+            }
+          } catch (err) {
+            // 本地截枝失败不能把整个完成事件处理器炸掉——否则 busy 永远不放、迟到结果也接不住。
+            holdNote(`⚠ ${t('本地会话截枝失败：{msg}', { msg: errorText(err).slice(0, 200) })}`);
           }
         }
         if (e.codeError) {
           holdNote(`⚠ ${t('会话已回退，但代码文件没恢复：{msg}', { msg: e.codeError.slice(0, 200) })}`);
+        } else if (!ordinalKnown) {
+          // UI-85：旧 sidecar/异常事件没带 userOrdinal——本地线程没截枝，不能报“成功”。
+          holdNote(t('⚠ 服务端会话已回退，但完成事件没有带本地截枝位置；本地历史没有改动。可重试或重新打开面板核对。'));
         } else if (!screenCut) {
           holdNote(`⚠ ${t('服务端会话已回退，但本地会话找不到第 {n} 条用户消息，历史没有改动；代码文件已按返回结果处理。', { n: e.userOrdinal ?? 0 })}`);
         } else if (e.code) {
@@ -142,6 +151,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
         void pull();
       } else if (e.type === 'error' && e.context === 'revert') {
         clearTimeout(p.timer);
+        if (p.finalTimer) clearTimeout(p.finalTimer);
         pending.current = null;
         setBusyId(null);
         onBusyChange(false);
@@ -186,7 +196,16 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
             holdNote(`⚠ ${t('会话回滚 15 秒还没完成——还在等（回滚慢不代表失败，完成后会自动更新）。')}`);
           }
         }, 15000);
-        request = { id, mode, timer, binding };
+        // UI-24：最终超时——事件彻底丢失时不能永久占着 checkpointBusy；到点释放 UI 互斥，
+        // 留 pending 继续接迟到的 rewound（迟到的结果仍会截枝，不会白等）。
+        const finalTimer = setTimeout(() => {
+          if (pending.current !== request || !request) return;
+          request.timedOut = true;
+          setBusyId(null);
+          onBusyChange(false);
+          holdNote(`⚠ ${t('会话回滚超过 2 分钟仍未收到完成事件——结果未确认，可重试；若完成事件稍后到达会自动更新。')}`);
+        }, 120000);
+        request = { id, mode, timer, finalTimer, binding };
         pending.current = request;
       }
       const msg = await desktopInvoke<string>('agent_oc_rewind', {
@@ -210,6 +229,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
     } catch (e) {
       if (request) {
         clearTimeout(request.timer);
+        if (request.finalTimer) clearTimeout(request.finalTimer);
         if (pending.current === request) pending.current = null;
       }
       setBusyId(null);

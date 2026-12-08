@@ -163,7 +163,7 @@ describe('R592 B) 接线源码钉（⛔ DOM，只问落字）', () => {
     // 落盘那颗仍是用户的数：写 localStorage 那一行⛔ 引用 sideFit（引到＝把窄窗博弈固化进档）。
     expect(lineOf(shell, 'localStorage.setItem(SIDE_WIDTH_KEY'), '封顶值被写进档＝窄窗回来后用户的 300 悄悄变小').not.toContain('sideFit');
     expect(shell, '读档仍吃 clampSide（夹紧主人单一）').toContain('setSideWidth(clampSide(v));');
-    expect(shell, '拖拽实时夹紧那颗主人⛔ 被换成两份数').toContain('clampSide(sideRight ? window.innerWidth - e.clientX : e.clientX - 48)');
+    expect(shell, '拖拽实时夹紧那颗主人⛔ 被换成两份数').toContain('st.nextW = clampSide(st.startW + delta);');
   });
 
   it('量的拍子齐：挂载＋首帧一拍＋resize（带摘）＋坞增删／侧栏开合／视图换档', () => {

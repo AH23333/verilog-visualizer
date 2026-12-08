@@ -11,7 +11,7 @@
  *     B65 同款诚实注）。
  */
 import { t } from '../i18n';
-import { bridgeWriteTextFile, bridgeUndoReplaceBatch } from '../lib/host/desktop';
+import { bridgeReadAnyText, bridgeWriteTextFile, bridgeUndoReplaceBatch } from '../lib/host/desktop';
 import { showNotice } from './notice';
 
 /** 替换开关三颗（与 desktop.ts SearchOptions 同形——⛔ import desktop〔模块级副作用〕）。 */
@@ -44,7 +44,9 @@ export function replaceOne(text: string, line: number, col: number, len: number,
 }
 
 /* ── 撤销台账（一层——只留最近一批，照实注；⛔ React state 第二颗真源）── */
-export interface ReplaceUndoEntry { path: string; before: string }
+/** `before`＝替换前全文；`after`＝替换后预期全文（84-1：撤销前现读盘文对账——用户
+ *  替换后又改过，就⛔ 再拿 before 盖回去把新改动吞掉）。 */
+export interface ReplaceUndoEntry { path: string; before: string; after: string }
 /** R501（wb37 §1 修法 2）：批次分两形——
  *  · `local`＝单个替换：那一档写前正文前端现读现记（一档精读——无展示列帽问题）；
  *  · `host`＝全部替换：宿主撤销包的批次引用（batchId——写前字节逐档在 .vv/undo-batch/&lt;id&gt;，
@@ -104,13 +106,21 @@ export async function undoLastReplace(): Promise<void> {
   if (batch.kind === 'host') {
     try {
       const r = await bridgeUndoReplaceBatch(batch.batchId);
+      const stale = r.stale ?? [];
       if (r.failed.length === 0) {
         lastUndo = null;
         undoRetries = 0;
-        showNotice(t('已撤销：{f} 个文件盖回替换前的内容', { f: r.restored }), { severity: 'info' });
+        const parts = [t('已撤销：{f} 个文件盖回替换前的内容', { f: r.restored })];
+        if (stale.length > 0) {
+          parts.push(t('{f} 个文件在替换后又有新改动，未盖回（可从「上一版」找回）。', { f: stale.length }));
+        }
+        showNotice(parts.join('；'), { severity: stale.length > 0 ? 'warn' : 'info' });
       } else {
         undoRetries += 1;
         const parts = [t('已撤销：{f} 个文件盖回替换前的内容', { f: r.restored })];
+        if (stale.length > 0) {
+          parts.push(t('{f} 个文件在替换后又有新改动，未盖回（可从「上一版」找回）。', { f: stale.length }));
+        }
         parts.push(undoRetries >= 2
           ? t('{f} 个文件盖回仍失败（已连续失败 {n} 次）——可再试，或走各文件「上一版」逐档退。', { f: r.failed.length, n: undoRetries })
           : t('{f} 个文件盖回失败（留在撤销账里可重试）', { f: r.failed.length }));
@@ -125,13 +135,32 @@ export async function undoLastReplace(): Promise<void> {
     return;
   }
   const failed: ReplaceUndoEntry[] = [];
+  const stale: ReplaceUndoEntry[] = [];
   let done = 0;
   for (const e of batch.entries) {
-    try { await bridgeWriteTextFile(e.path, e.before, true); done += 1; }
-    catch { failed.push(e); }
+    let cur: string;
+    try {
+      // 84-1：先对账再盖回——替换后用户又改过（当前盘文≠after）＝拒绝覆盖，
+      //  那一档不进 failed（重试也不会变），只提示走「上一版」找回被换掉的新改动。
+      cur = (await bridgeReadAnyText(e.path)).content;
+    } catch {
+      // 读不到当前内容（删除/改名/占权）同样不算「可安全盖回」——归 stale，⛔ 复活已删档。
+      stale.push(e);
+      continue;
+    }
+    if (cur !== e.after) { stale.push(e); continue; }
+    try {
+      await bridgeWriteTextFile(e.path, e.before, true);
+      done += 1;
+    } catch {
+      failed.push(e);
+    }
   }
   lastUndo = failed.length > 0 ? { ...batch, entries: failed } : null;
   const parts = [t('已撤销：{f} 个文件盖回替换前的内容', { f: done })];
+  if (stale.length > 0) {
+    parts.push(t('{f} 个文件在替换后又有新改动，未盖回（可从「上一版」找回）。', { f: stale.length }));
+  }
   if (failed.length > 0) {
     // R500（wb37§2.2）：持续失败的重试收敛——第 2 次起带计数＋「上一版」逃生路（⛔ 每次复读同一句）。
     undoRetries += 1;
@@ -139,5 +168,5 @@ export async function undoLastReplace(): Promise<void> {
       ? t('{f} 个文件盖回仍失败（已连续失败 {n} 次）——可再试，或走各文件「上一版」逐档退。', { f: failed.length, n: undoRetries })
       : t('{f} 个文件盖回失败（留在撤销账里可重试）', { f: failed.length }));
   } else { undoRetries = 0; }
-  showNotice(parts.join('；'), { severity: failed.length > 0 ? 'warn' : 'info' });
+  showNotice(parts.join('；'), { severity: stale.length > 0 || failed.length > 0 ? 'warn' : 'info' });
 }

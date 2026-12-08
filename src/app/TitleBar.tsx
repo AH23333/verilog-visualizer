@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';   // R380：真拖拽（startDragging——VS Code 同款抓哪儿都能拖）
 
 import { t } from '../i18n';
-import { bridgeStatus, desktopInvoke, isDesktopShell, type ShellStatus } from '../lib/host/desktop';
+import { bridgeStatus, isDesktopShell, type ShellStatus } from '../lib/host/desktop';
 // R667e（c27）：菜单项执行完的还焦兜底——活动源码格有主时回格（⛔ 落 body）。
 import { focusActiveEditor } from './workbenchFocus';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
@@ -390,7 +390,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   };
   const onBarDoubleClick = (e: React.MouseEvent<HTMLDivElement>): void => {
     if (!dragGap(e.target)) return;
-    desktopInvoke('vvh_window_control', { op: 'maximize' });
+    ctx.windowControl('maximize');
   };
   const windowTitle = formatWindowTitle(activeTitle, activeDirty, rootPath ? projectBasename(rootPath) : 'Verilog Visualizer');
   return (
@@ -419,11 +419,11 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
             从 AI 面板一路 Tab 会走到「最小化 → 最大化 → 关闭」，回车即关程序＝键盘路径上的破坏性动作。
             Windows 惯例＝标题栏按钮由鼠标与系统快捷键（Alt+F4／Win）负责；⛔ 顺手 aria-hidden（读屏照常念）。 */}
         <button type="button" className="tb-win-btn" data-titlebar-minimize tabIndex={-1} title={t('最小化')} aria-label={t('最小化')}
-          onClick={() => desktopInvoke('vvh_window_control', { op: 'minimize' })}><span className="codicon codicon-chrome-minimize" aria-hidden="true" /></button>
+          onClick={() => ctx.windowControl('minimize')}><span className="codicon codicon-chrome-minimize" aria-hidden="true" /></button>
         <button type="button" className="tb-win-btn" data-titlebar-maximize tabIndex={-1} title={t('最大化/还原')} aria-label={t('最大化/还原')}
-          onClick={() => desktopInvoke('vvh_window_control', { op: 'maximize' })}><span className={`codicon codicon-${maximized ? 'chrome-restore' : 'chrome-maximize'}`} aria-hidden="true" /></button>
+          onClick={() => ctx.windowControl('maximize')}><span className={`codicon codicon-${maximized ? 'chrome-restore' : 'chrome-maximize'}`} aria-hidden="true" /></button>
         <button type="button" className="tb-win-btn tb-win-close" data-titlebar-close tabIndex={-1} title={t('关闭')} aria-label={t('关闭')}
-          onClick={() => desktopInvoke('vvh_window_control', { op: 'close' })}><span className="codicon codicon-chrome-close" aria-hidden="true" /></button>
+          onClick={() => ctx.windowControl('close')}><span className="codicon codicon-chrome-close" aria-hidden="true" /></button>
       </div>
     </div>
   );

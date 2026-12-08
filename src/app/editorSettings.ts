@@ -103,13 +103,119 @@ export function readEditorSettings(text: string): EditorSettingsShape {
 
 /* ── 写（保形——只动那颗键，注释/尾逗号/换行风格 ⛔ 动） ─────────────────────── */
 
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** JSONC 空白＋注释跳读（返回下一颗有效字符下标）。 */
+function skipJsoncSpace(text: string, i: number): number {
+  while (i < text.length) {
+    const c = text[i];
+    if (c === ' ' || c === '\t' || c === '\n' || c === '\r') { i += 1; continue; }
+    if (c === '/' && text[i + 1] === '/') {
+      i += 2;
+      while (i < text.length && text[i] !== '\n') i += 1;
+      continue;
+    }
+    if (c === '/' && text[i + 1] === '*') {
+      i += 2;
+      while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) i += 1;
+      i = Math.min(text.length, i + 2);
+      continue;
+    }
+    break;
+  }
+  return i;
+}
+
+/** 从 `"` 起扫过一颗 JSON 字符串（含转义），返回收引号后一位；坏串＝-1。 */
+function scanJsonString(text: string, i: number): number {
+  let j = i + 1;
+  while (j < text.length) {
+    if (text[j] === '\\') { j += 2; continue; }
+    if (text[j] === '"') return j + 1;
+    j += 1;
+  }
+  return -1;
+}
+
+/** 从值起点扫到值终点（字符串/对象/数组/数字/字面量——注释与嵌套跳过），坏形＝-1。 */
+function scanJsonValue(text: string, i: number): number {
+  if (i >= text.length) return -1;
+  if (text[i] === '"') return scanJsonString(text, i);
+  if (text[i] === '{' || text[i] === '[') {
+    let depth = 0;
+    let j = i;
+    while (j < text.length) {
+      const c = text[j];
+      if (c === '"') {
+        const end = scanJsonString(text, j);
+        if (end < 0) return -1;
+        j = end;
+        continue;
+      }
+      if (c === '/' && text[j + 1] === '/') {
+        j += 2;
+        while (j < text.length && text[j] !== '\n') j += 1;
+        continue;
+      }
+      if (c === '/' && text[j + 1] === '*') {
+        j += 2;
+        while (j < text.length && !(text[j] === '*' && text[j + 1] === '/')) j += 1;
+        j = Math.min(text.length, j + 2);
+        continue;
+      }
+      if (c === '{' || c === '[') depth += 1;
+      else if (c === '}' || c === ']') {
+        depth -= 1;
+        if (depth === 0) return j + 1;
+      }
+      j += 1;
+    }
+    return -1;
+  }
+  let j = i;
+  while (j < text.length) {
+    const c = text[j];
+    if (c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === ',' || c === '}' || c === ']') break;
+    if (c === '/' && (text[j + 1] === '/' || text[j + 1] === '*')) break;
+    j += 1;
+  }
+  return j > i ? j : -1;
+}
+
+/** 顶层（根对象 depth 1）同名键的**最后一个**有效值区间；注释里的同名键/嵌套键⛔ 算。
+ *  重复键按 JSON 语义后者生效——改前者会被后者覆盖，所以取最后一个。 */
+function findTopLevelJsonValueSpan(text: string, key: string): { start: number; end: number } | null {
+  let i = skipJsoncSpace(text, 0);
+  if (text[i] !== '{') return null;
+  i += 1;
+  let found: { start: number; end: number } | null = null;
+  while (i < text.length) {
+    i = skipJsoncSpace(text, i);
+    if (i >= text.length || text[i] === '}') break;
+    if (text[i] !== '"') return found;
+    const keyEnd = scanJsonString(text, i);
+    if (keyEnd < 0) return found;
+    let rawKey: string;
+    try { rawKey = JSON.parse(text.slice(i, keyEnd)) as string; }
+    catch { return found; }
+    i = skipJsoncSpace(text, keyEnd);
+    if (text[i] !== ':') return found;
+    const valueStart = skipJsoncSpace(text, i + 1);
+    const valueEnd = scanJsonValue(text, valueStart);
+    if (valueEnd < 0) return found;
+    if (rawKey === key) found = { start: valueStart, end: valueEnd };
+    i = skipJsoncSpace(text, valueEnd);
+    if (text[i] === ',') { i += 1; continue; }
+    if (text[i] === '}') break;
+    return found;
+  }
+  return found;
+}
 
 /** 把顶层键写成 JSON 值（windowOpenMode.setTopLevelJsonString 的任意值推广——字符串/数字/布尔/null）。
- *  已在（顶层平名＋合法 JSON 值）＝只替换值那颗；不在＝插到第一个 `{` 之后（空档⛔ 带尾逗号）。 */
+ *  已在（顶层平名＋合法 JSON 值）＝只替换值那颗；不在＝插到第一个 `{` 之后（空档⛔ 带尾逗号）。
+ *  77-1：命中按 JSONC 词法扫描（注释/字符串里的同名键 ⛔ 算——旧正则会把注释行改成值）。 */
 export function setTopLevelJsonValue(text: string, key: string, value: unknown): string {
-  const hit = new RegExp('("' + esc(key) + '"\\s*:\\s*)("(?:[^"\\\\]|\\\\.)*"|-?\\d+(?:\\.\\d+)?|true|false|null)').exec(text);
-  if (hit) return text.slice(0, hit.index) + hit[1] + JSON.stringify(value) + text.slice(hit.index + hit[0].length);
+  const hit = findTopLevelJsonValueSpan(text, key);
+  if (hit) return text.slice(0, hit.start) + JSON.stringify(value) + text.slice(hit.end);
   const open = text.indexOf('{');
   const json = JSON.stringify(key) + ': ' + JSON.stringify(value);
   if (open < 0) return '{\n  ' + json + '\n}\n';

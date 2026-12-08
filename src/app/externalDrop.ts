@@ -39,6 +39,19 @@ export interface DropDirPeek { files: { name: string }[]; dirs: { name: string }
  *  childrenOf 探同名（文件/目录都算，Windows 大小写不敏感同判）；truncated＝探测面不全＝照拒
  *  （探测不出缺席就不落笔）。拒单都由 copyOsFilesIntoProject 收进 failed 汇报，当面说。
  *  两区（资源管理器树／编辑器区）共用这一颗工厂——⛔ 各抄一份。 */
+/** 同一目标路径的 .djs 落笔串行闸（65-1）：两次独立 drop 的 childrenOf 预检可能都读到“缺席”，
+ *  随后双双 writeTextFile 互相覆盖。按规范化目标路径排队，后一颗在**前一颗落盘后**重探再写。 */
+const dropPathQueues = new Map<string, Promise<unknown>>();
+function serializedDropPath<T>(rel: string, run: () => Promise<T>): Promise<T> {
+  const key = rel.replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase();
+  const prev = dropPathQueues.get(key) ?? Promise.resolve();
+  const next = prev.catch(() => { /* 前一颗失败不挡后一颗（逐颗独立语义） */ }).then(run);
+  dropPathQueues.set(key, next);
+  return next.finally(() => {
+    if (dropPathQueues.get(key) === next) dropPathQueues.delete(key);
+  });
+}
+
 export function makeDropWriter(
   createFile: (rel: string, content: string) => Promise<{ path: string }>,
   writeTextFile: (rel: string, content: string) => Promise<{ path: string }>,
@@ -48,13 +61,15 @@ export function makeDropWriter(
     const slash = rel.lastIndexOf('/');
     const name = rel.slice(slash + 1);
     if (!name.toLowerCase().endsWith('.djs')) return createFile(rel, content);
-    const dir = slash < 0 ? '' : rel.slice(0, slash);
-    const list = await childrenOf(dir);
-    const lower = name.toLowerCase();
-    const clash = [...list.files, ...list.dirs].some((e) => e.name.toLowerCase() === lower);
-    if (clash) throw new Error(`${rel} 已在盘上——拖入 不会静默顶掉（要盖它请先打开它再存）`);
-    if (list.truncated) throw new Error(`${rel} 的目标目录超清单帽——探测不出缺席，拒落笔（不会静默顶掉）`);
-    return writeTextFile(rel, content);
+    return serializedDropPath(rel, async () => {
+      const dir = slash < 0 ? '' : rel.slice(0, slash);
+      const list = await childrenOf(dir);
+      const lower = name.toLowerCase();
+      const clash = [...list.files, ...list.dirs].some((e) => e.name.toLowerCase() === lower);
+      if (clash) throw new Error(`${rel} 已在盘上——拖入 不会静默顶掉（要盖它请先打开它再存）`);
+      if (list.truncated) throw new Error(`${rel} 的目标目录超清单帽——探测不出缺席，拒落笔（不会静默顶掉）`);
+      return writeTextFile(rel, content);
+    });
   };
 }
 

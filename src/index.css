@@ -171,6 +171,16 @@ code, pre {
     'Courier New', monospace;
 }
 
+/* R1041：切主题时先把全局颜色过渡关掉。旧形 button/输入/列表行各自带 120–150ms 的
+   background/color/border transition，data-ide-theme 一翻＝成百上千个元素同时跑过渡，
+   主线程一路重绘（用户体感「切主题很卡」）。只关两帧，主题落定即恢复。 */
+html.ide-theme-switching,
+html.ide-theme-switching *,
+html.ide-theme-switching *::before,
+html.ide-theme-switching *::after {
+  transition: none !important;
+}
+
 /* ============================================================
    Button base — refined
    ============================================================ */

@@ -157,7 +157,7 @@ describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内
     expect(f1.content, '首帧空壳照落（发话后助手消息立刻在线程里）').toEqual([]);
     expect(rpcMock, 'host.run 照调（采集炸＝照发不带，⛔ 拦发话）').toHaveBeenCalledTimes(1);
     expect(rpcMock.mock.calls[0]?.[1], 'context 缺席＝「没采」与「采了但空」分得开（⛔ 带空壳）').not.toHaveProperty('context');
-    pushAgentEvent({ sessionId: sidOf(0), type: 'done' });
+    pushAgentEvent({ sessionId: sidOf(0), type: 'done', exitCode: 0 });
     const fin = await drainComplete(gen);
     expect(fin.status?.type, '「（这轮没有输出。）」complete 收口——正常路零回归').toBe('complete');
     expect(fin.content?.[0]).toMatchObject({ type: 'text' });
@@ -244,7 +244,7 @@ describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内
     pushAgentEvent({ sessionId: sid, type: 'text', text: 'hello' });
     const f2 = await nextFrame(gen);
     expect(f2.content, 'text 事件并入块（NDJSON 翻译真链）').toEqual([{ type: 'text', text: 'hello' }]);
-    pushAgentEvent({ sessionId: sid, type: 'done' });
+    pushAgentEvent({ sessionId: sid, type: 'done', exitCode: 0 });
     const fin = await drainComplete(gen);
     expect(fin.status?.type).toBe('complete');
     expect(fin.content).toEqual([{ type: 'text', text: 'hello' }]);
@@ -265,7 +265,7 @@ describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内
     pushAgentEvent({ sessionId: sid, type: 'text', message: 'R102_MESSAGE_ONLY' } as AgentEvent);
     const unchanged = await nextFrame(gen);
     expect(unchanged.content, 'message-only 不是 text 事件的正文契约').toEqual(visible.content);
-    pushAgentEvent({ sessionId: sid, type: 'done' });
+    pushAgentEvent({ sessionId: sid, type: 'done', exitCode: 0 });
     const fin = await drainComplete(gen);
     expect(fin.content).toEqual(visible.content);
   });

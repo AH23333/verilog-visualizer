@@ -22,7 +22,7 @@ describe('ideOpenDock：宿主开格推送 → ideBus 换格', () => {
     host.dispatchEvent(new MessageEvent('message', { data: {
       vvh: 'doc', op: 'init', docName: 'counter/counter_qdbg.djs', content: '{"cells":[]}',
     } }));
-    expect(got).toEqual([{ kind: 'doc', path: 'counter/counter_qdbg.djs', name: 'counter/counter_qdbg.djs' }]);
+    expect(got).toEqual([{ kind: 'doc', path: 'counter/counter_qdbg.djs', name: 'counter/counter_qdbg.djs', focus: false, fromHostInit: true }]);
     host.dispatchEvent(new MessageEvent('message', { data: { vvh: 'doc', op: 'init', content: '{}' } }));
     host.dispatchEvent(new MessageEvent('message', { data: { vvh: 'doc', op: 'revert', docName: 'other.djs' } }));
     host.dispatchEvent(new MessageEvent('message', { data: { vvh: 'push', op: 'init', docName: 'other.djs' } }));

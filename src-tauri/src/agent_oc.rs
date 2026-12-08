@@ -401,10 +401,7 @@ fn thread_event_matches(ack: &OcThreadMutationAck, e: &Value) -> bool {
 }
 
 fn settle_thread_mutation_ack(pid: u32, root: &Path, e: &Value) {
-    let request_id = e
-        .get("requestId")
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
+    let request_id = e.get("requestId").and_then(|v| v.as_str()).unwrap_or("");
     let Some(ack) = thread_ack_take(request_id, pid) else {
         return;
     };
@@ -508,10 +505,9 @@ fn settle_thread_mutation_ack(pid: u32, root: &Path, e: &Value) {
         );
         return;
     }
-    if let Err(err) = crate::agent_checkpoint::delete_checkpoints_for_session(
-        root,
-        &ack.identity.oc_session_id,
-    ) {
+    if let Err(err) =
+        crate::agent_checkpoint::delete_checkpoints_for_session(root, &ack.identity.oc_session_id)
+    {
         thread_ack_send(
             &ack,
             OcThreadMutationResult {
@@ -532,9 +528,7 @@ fn settle_thread_mutation_ack(pid: u32, root: &Path, e: &Value) {
                 .unwrap_or_else(|p| p.into_inner())
                 .clone();
             if current == ack.identity.oc_session_id {
-                *s.oc_session
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner()) = String::new();
+                *s.oc_session.lock().unwrap_or_else(|p| p.into_inner()) = String::new();
                 s.prompt_counts
                     .lock()
                     .unwrap_or_else(|p| p.into_inner())
@@ -708,7 +702,11 @@ pub fn sidecar_script_in(
 pub fn should_forward(event_type: &str) -> bool {
     !matches!(
         event_type,
-        "ready" | "session-ready" | "abort-ack" | "abort-failed" | "thread-fork-ack"
+        "ready"
+            | "session-ready"
+            | "abort-ack"
+            | "abort-failed"
+            | "thread-fork-ack"
             | "thread-delete-ack"
     )
 }
@@ -991,21 +989,21 @@ fn spawn_sidecar(
                         if !new_session.is_empty() {
                             if let Ok(mut g) = OC.lock() {
                                 if let Some(s) = g.as_mut() {
-                                    let current_session = s
-                                        .oc_session
-                                        .lock()
-                                        .unwrap_or_else(|p| p.into_inner());
+                                    let current_session =
+                                        s.oc_session.lock().unwrap_or_else(|p| p.into_inner());
                                     if s.child.id() == pid
                                         && branched_session_matches(&current_session, &old_session)
                                     {
                                         drop(current_session);
-                                        *s.oc_session
-                                            .lock()
-                                            .unwrap_or_else(|p| p.into_inner()) = new_session.clone();
+                                        *s.oc_session.lock().unwrap_or_else(|p| p.into_inner()) =
+                                            new_session.clone();
                                         s.prompt_counts
                                             .lock()
                                             .unwrap_or_else(|p| p.into_inner())
-                                            .insert(new_session.clone(), user_ord.saturating_sub(1));
+                                            .insert(
+                                                new_session.clone(),
+                                                user_ord.saturating_sub(1),
+                                            );
                                     }
                                 }
                             }
@@ -1037,24 +1035,28 @@ fn spawn_sidecar(
                             hit
                         };
                         if let Some(p) = pend {
-                            match crate::agent_checkpoint::restore_from_tree(&p.root, &p.tree) {
-                                Ok(rep) => {
-                                    e["code"] = serde_json::json!({ "restored": rep.restored, "removed": rep.removed });
-                                    // R20（zcode-found 15 号档）：both 档＝代码面真回滚 ⇒ `.vv/undo-edit`
-                                    // 撤销包台账一并清——包在 .vv 里双道排除（is_vv_internal），rewind 后
-                                    // 原样留盘＝stale 判据「包不在」说谎，回滚态×撤销态杂交盘面。
-                                    // session 档（T0 盖回现文）代码面净不动＝包仍连贯，不清。
-                                    if p.rewinds_code {
-                                        crate::snapshots::consume_undo_edit(&p.root);
+                            // R669：空树＝非 git 工程的“仅会话”——OpenCode 没有文件快照可还原，
+                            // revert 只退消息，代码面本来就没动。⛔ 再调 restore_from_tree("") 报假失败。
+                            if !p.tree.is_empty() {
+                                match crate::agent_checkpoint::restore_from_tree(&p.root, &p.tree) {
+                                    Ok(rep) => {
+                                        e["code"] = serde_json::json!({ "restored": rep.restored, "removed": rep.removed });
+                                        // R20（zcode-found 15 号档）：both 档＝代码面真回滚 ⇒ `.vv/undo-edit`
+                                        // 撤销包台账一并清——包在 .vv 里双道排除（is_vv_internal），rewind 后
+                                        // 原样留盘＝stale 判据「包不在」说谎，回滚态×撤销态杂交盘面。
+                                        // session 档（T0 盖回现文）代码面净不动＝包仍连贯，不清。
+                                        if p.rewinds_code {
+                                            crate::snapshots::consume_undo_edit(&p.root);
+                                        }
                                     }
-                                }
-                                Err(err) => {
-                                    // R19（15 号档·回滚面）：⛔ 裸 err 透传——半盖既不是「没动成」
-                                    // 也不是「回滚完成」，且点头前现文的退路锚要点名（both＝保全名册项／
-                                    // session＝挂账树 T0）。
-                                    e["codeError"] = Value::String(reader_restore_error_face(
-                                        err, &p.safety, &p.tree,
-                                    ));
+                                    Err(err) => {
+                                        // R19（15 号档·回滚面）：⛔ 裸 err 透传——半盖既不是「没动成」
+                                        // 也不是「回滚完成」，且点头前现文的退路锚要点名（both＝保全名册项／
+                                        // session＝挂账树 T0）。
+                                        e["codeError"] = Value::String(reader_restore_error_face(
+                                            err, &p.safety, &p.tree,
+                                        ));
+                                    }
                                 }
                             }
                         }
@@ -1314,7 +1316,9 @@ fn host_approval_wait_line(session_id: &str, wait_id: &str, active: bool) -> Str
 fn sidecar_running_session() -> Result<Option<String>, String> {
     let session_id = {
         let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
-        let Some(sidecar) = guard.as_ref() else { return Ok(None) };
+        let Some(sidecar) = guard.as_ref() else {
+            return Ok(None);
+        };
         let session_id = sidecar
             .last_sid
             .lock()
@@ -1325,23 +1329,30 @@ fn sidecar_running_session() -> Result<Option<String>, String> {
     if session_id.is_empty() {
         return Ok(None);
     }
-    let runs = OC_ACTIVE_RUNS
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    let running = runs
-        .get(&session_id)
-        .is_some_and(|run| *run.phase.lock().unwrap_or_else(|p| p.into_inner()) == OcRunPhase::Running);
+    let runs = OC_ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner());
+    let running = runs.get(&session_id).is_some_and(|run| {
+        *run.phase.lock().unwrap_or_else(|p| p.into_inner()) == OcRunPhase::Running
+    });
     Ok(running.then_some(session_id))
 }
 
 pub(crate) fn begin_host_approval_wait(wait_id: &str) -> Result<Option<HostApprovalWait>, String> {
-    let Some(session_id) = sidecar_running_session()? else { return Ok(None) };
+    let Some(session_id) = sidecar_running_session()? else {
+        return Ok(None);
+    };
     write_running(&host_approval_wait_line(&session_id, wait_id, true))?;
-    Ok(Some(HostApprovalWait { session_id, wait_id: wait_id.to_string() }))
+    Ok(Some(HostApprovalWait {
+        session_id,
+        wait_id: wait_id.to_string(),
+    }))
 }
 
 pub(crate) fn end_host_approval_wait(wait: &HostApprovalWait) -> Result<(), String> {
-    write_running(&host_approval_wait_line(&wait.session_id, &wait.wait_id, false))
+    write_running(&host_approval_wait_line(
+        &wait.session_id,
+        &wait.wait_id,
+        false,
+    ))
 }
 
 /// 块⑤：context 注「最近改动」段（纯函数）：stat 空/缺席＝原样交回（段缺席＝诚实，⛔ 编「无改动」）。
@@ -1763,7 +1774,10 @@ pub fn agent_oc_abort(_app: AppHandle, session_id: String) -> Result<bool, Strin
 
 #[tauri::command]
 pub fn agent_oc_run_state(session_id: Option<String>) -> Result<&'static str, String> {
-    let wanted = session_id.as_deref().map(str::trim).filter(|id| !id.is_empty());
+    let wanted = session_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|id| !id.is_empty());
     if crate::agent::has_active_run(wanted) {
         return Ok("active");
     }
@@ -2020,7 +2034,9 @@ pub async fn agent_oc_branch(
     let oc_session_id = oc_session_id.trim();
     let session_id = session_id.trim();
     if local_thread_id.is_empty() || oc_session_id.is_empty() || session_id.is_empty() {
-        return Err("agent_oc_branch：localThreadId／ocSessionId／sessionId 均不能为空".to_string());
+        return Err(
+            "agent_oc_branch：localThreadId／ocSessionId／sessionId 均不能为空".to_string(),
+        );
     }
     if user_ordinal == 0 {
         return Err("agent_oc_branch：userOrdinal 必须大于 0".to_string());
@@ -2122,11 +2138,7 @@ fn thread_mutation_blocking(
             Err("整会话后端操作确认超时；结果可能尚未落定".to_string())
         }
         Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-            thread_ack_cancel(
-                &identity.request_id,
-                pid,
-                "整会话操作回执通道已断开",
-            );
+            thread_ack_cancel(&identity.request_id, pid, "整会话操作回执通道已断开");
             Err("整会话操作回执通道已断开".to_string())
         }
     };
@@ -2151,7 +2163,8 @@ pub async fn agent_oc_fork_thread(
     local_thread_id: String,
     oc_session_id: String,
 ) -> Result<OcThreadMutationResult, String> {
-    let identity = thread_mutation_identity(request_id, session_id, local_thread_id, oc_session_id)?;
+    let identity =
+        thread_mutation_identity(request_id, session_id, local_thread_id, oc_session_id)?;
     let root = thread_mutation_root(root)?;
     let line = format!(
         "{}\n",
@@ -2181,7 +2194,8 @@ pub async fn agent_oc_delete_thread(
     local_thread_id: String,
     oc_session_id: String,
 ) -> Result<OcThreadMutationResult, String> {
-    let identity = thread_mutation_identity(request_id, session_id, local_thread_id, oc_session_id)?;
+    let identity =
+        thread_mutation_identity(request_id, session_id, local_thread_id, oc_session_id)?;
     let root = thread_mutation_root(root)?;
     let line = format!(
         "{}\n",
@@ -2346,7 +2360,15 @@ pub async fn agent_oc_rewind(
     local_thread_id: Option<String>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        agent_oc_rewind_blocking(app, root, id, mode, session_mode, oc_session_id, local_thread_id)
+        agent_oc_rewind_blocking(
+            app,
+            root,
+            id,
+            mode,
+            session_mode,
+            oc_session_id,
+            local_thread_id,
+        )
     })
     .await
     .map_err(|e| format!("会话回滚任务没跑完：{e}"))?
@@ -2524,14 +2546,19 @@ fn agent_oc_rewind_blocking(
             let tree = if mode == "both" {
                 cp.sha.clone().unwrap_or_default()
             } else {
-                crate::agent_checkpoint::capture_tree(&root).map_err(|e| {
-                    rewind_fail(
-                        &root,
-                        &mode,
-                        id,
-                        format!("仅会话回滚要先兜住代码面（git 捕 T0），兜不住：{e}"),
-                    )
-                })?
+                // R669：非 git 工程交 None——OpenCode 的文件快照只在 git worktree 里采，
+                // 它没有可连带还原的文件面。旧形硬捕 T0，`fatal: not a git repository`
+                // 把“仅会话”整枪拦住（用户有 .vv/snapshots 却连会话都退不了）。
+                crate::agent_checkpoint::session_guard_tree(&root)
+                    .map_err(|e| {
+                        rewind_fail(
+                            &root,
+                            &mode,
+                            id,
+                            format!("仅会话回滚要先兜住代码面（git 捕 T0），兜不住：{e}"),
+                        )
+                    })?
+                    .unwrap_or_default()
             };
             // L5 批后填充步：认领占位在批前（tree 空串），真 tree 在此按 cp_id 对号单向补进；
             // 不符/None＝防御性重置完整值（挂账树⛔ 半颗、也⛔ 占着别人的位）。
@@ -2632,8 +2659,14 @@ mod tests {
             .expect("rewind 命令没了");
         let body = body.split("fn agent_oc_rewind_blocking").next().unwrap();
         let body = compact(body);
-        assert!(body.contains("tauri::async_runtime::spawn_blocking"), "回滚仍在 Tauri 主线程等审批");
-        assert!(body.contains("agent_oc_rewind_blocking("), "后台任务没接上回滚本体");
+        assert!(
+            body.contains("tauri::async_runtime::spawn_blocking"),
+            "回滚仍在 Tauri 主线程等审批"
+        );
+        assert!(
+            body.contains("agent_oc_rewind_blocking("),
+            "后台任务没接上回滚本体"
+        );
     }
 
     /// 源码钉（本机信任域③）：命令体里 rewind_gate 必须先于 shadow_commit——先批后动。
@@ -2982,16 +3015,31 @@ mod tests {
             "ok": true,
         });
         assert!(thread_event_matches(&ack, &event));
-        for field in ["type", "requestId", "sessionId", "localThreadId", "ocSessionId"] {
+        for field in [
+            "type",
+            "requestId",
+            "sessionId",
+            "localThreadId",
+            "ocSessionId",
+        ] {
             let mut wrong = event.clone();
             wrong[field] = serde_json::json!("wrong");
-            assert!(!thread_event_matches(&ack, &wrong), "{field} 错身份不得结算");
+            assert!(
+                !thread_event_matches(&ack, &wrong),
+                "{field} 错身份不得结算"
+            );
         }
 
         let request_id = identity.request_id.clone();
         thread_ack_insert(41, "thread-delete-ack", identity).unwrap();
-        assert!(thread_ack_take(&request_id, 42).is_none(), "别家 PID 不得摘回执");
-        assert!(thread_ack_take(&request_id, 41).is_some(), "owner PID 才能取回执");
+        assert!(
+            thread_ack_take(&request_id, 42).is_none(),
+            "别家 PID 不得摘回执"
+        );
+        assert!(
+            thread_ack_take(&request_id, 41).is_some(),
+            "owner PID 才能取回执"
+        );
     }
 
     #[test]
@@ -3058,7 +3106,10 @@ mod tests {
         assert!(branched_session_matches("ses-old", "ses-old"));
         assert!(!branched_session_matches("ses-new", "ses-old"));
         assert!(!branched_session_matches("ses-old", ""));
-        let production = include_str!("agent_oc.rs").split("mod tests").next().unwrap_or("");
+        let production = include_str!("agent_oc.rs")
+            .split("mod tests")
+            .next()
+            .unwrap_or("");
         assert!(production.contains("branched_session_matches(&current_session, &old_session)"));
     }
 
@@ -3680,14 +3731,24 @@ mod tests {
 
     #[test]
     fn host_approval_wait_line_carries_run_identity_and_explicit_state() {
-        let start: Value = serde_json::from_str(host_approval_wait_line("front-1", "wait-1", true).trim_end()).unwrap();
-        assert_eq!(start, serde_json::json!({
-            "cmd": "host-approval-wait", "sessionId": "front-1", "waitId": "wait-1", "active": true,
-        }));
-        let end: Value = serde_json::from_str(host_approval_wait_line("front-1", "wait-1", false).trim_end()).unwrap();
-        assert_eq!(end, serde_json::json!({
-            "cmd": "host-approval-wait", "sessionId": "front-1", "waitId": "wait-1", "active": false,
-        }));
+        let start: Value =
+            serde_json::from_str(host_approval_wait_line("front-1", "wait-1", true).trim_end())
+                .unwrap();
+        assert_eq!(
+            start,
+            serde_json::json!({
+                "cmd": "host-approval-wait", "sessionId": "front-1", "waitId": "wait-1", "active": true,
+            })
+        );
+        let end: Value =
+            serde_json::from_str(host_approval_wait_line("front-1", "wait-1", false).trim_end())
+                .unwrap();
+        assert_eq!(
+            end,
+            serde_json::json!({
+                "cmd": "host-approval-wait", "sessionId": "front-1", "waitId": "wait-1", "active": false,
+            })
+        );
     }
 
     /// R11（15 号档·竞态）功能尺：ordinal 预占的纯步——**读数＋进一＋last_sid 认领一次

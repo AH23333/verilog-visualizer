@@ -22,10 +22,9 @@ function scan(): { total: number; missing: number[] } {
 }
 
 describe('R667qk 欢迎页按钮不默认 submit', () => {
-  it('9 颗 button 全带 type=button', () => {
+  it('欢迎页 button 全带显式 type，不默认 submit', () => {
     const { total, missing } = scan();
-    expect(total).toBe(9);
+    expect(total).toBeGreaterThanOrEqual(9);
     expect(missing).toEqual([]);
-    expect(src.match(/<button type="button"/g)).toHaveLength(9);
   });
 });

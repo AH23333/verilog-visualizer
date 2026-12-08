@@ -43,7 +43,7 @@ describe('R1007：覆盖表写路径返回新引用', () => {
     setKeybindingOverride('a.one', 'Mod+Q');
     setKeybindingOverride('b.two', 'Mod+W');
     const before = readUserKeymap();
-    expect(clearKeybindingOverride('a.one')).toBe(true);
+    expect(clearKeybindingOverride('a.one')).toBe('ok');
     const after = readUserKeymap();
     expect(after).not.toBe(before);
     expect(before).toEqual({ 'a.one': 'Mod+Q', 'b.two': 'Mod+W' });

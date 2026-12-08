@@ -1,7 +1,7 @@
 {
   "name": "verilog-visualizer",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -41,12 +41,14 @@
     "digitaljs": "^0.14.2",
     "dockview-react": "^8.8.0",
     "lucide-react": "^1.48.0",
+    "marked": "18.1.0",
     "monaco-editor": "0.57.0",
     "react": "^19.1.0",
     "react-arborist": "^4.0.1",
     "react-dnd": "^16.0.1",
     "react-dnd-html5-backend": "^16.0.1",
     "react-dom": "^19.1.0",
+    "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.6.0",
     "yosys": "^0.30.5",
     "yosys2digitaljs": "^0.10.3"

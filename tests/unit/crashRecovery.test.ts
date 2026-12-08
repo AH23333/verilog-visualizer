@@ -130,7 +130,7 @@ describe('B76 ④：接线源码钉', () => {
     expect(shell).toContain('crashBootRef.current = true');
     expect(shell).toContain('planRestore(readJournal(root))');
     expect(shell).toContain('发现 {n} 个未保存的文件来自上次异常退出');
-    expect(shell).toContain('if (!ok) { clearJournal(root); return; }');
+    expect(shell).toContain('if (!ok) { clearJournal(root); clearForcedRecovery(root); return; }');
     expect(shell).toContain('stageRestore(entries);');
     expect(shell).toContain("requestIdeOpen({ kind: 'src', path: e.path });");
   });

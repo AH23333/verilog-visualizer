@@ -142,10 +142,12 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(rsCode.includes('app.set_menu'), '原生菜单（set_menu）回潮').toBe(false);
     expect(rsCode.includes('on_menu_event'), '菜单事件监听回潮——没有主人的事件').toBe(false);
     expect(rsCode.includes('SubmenuBuilder'), '原生菜单构建器残留（死 import/死码）').toBe(false);
-    // 前端只经 desktopInvoke 摸窗口控制（R166 纪律：⛔ 手摸 __TAURI__）。
-    expect(tb, '前端走 command 面（minimize）').toContain("desktopInvoke('vvh_window_control', { op: 'minimize' })");
-    expect(tb).toContain("desktopInvoke('vvh_window_control', { op: 'maximize' })");
-    expect(tb).toContain("desktopInvoke('vvh_window_control', { op: 'close' })");
+    // UI-01：三颗窗口钮统一走 ctx.windowControl（close 由 IdeShell 落脏格守卫），
+    // TitleBar 不再自己摸 desktopInvoke。
+    expect(tb, '前端走 ctx 窗口控制（minimize）').toContain("ctx.windowControl('minimize')");
+    expect(tb).toContain("ctx.windowControl('maximize')");
+    expect(tb).toContain("ctx.windowControl('close')");
+    expect(shell, 'close 落脏格守卫（⛔ 直呼宿主 close）').toContain("if (op === 'close') { void requestWindowClose(); return; }");
   });
 
   it('② 最近工程真存储（环形 10・去重提最前・滤消失）＋与 boot 单值档分档＋cargo 口径在场', () => {
@@ -325,9 +327,11 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell, 'pointer capture（拖出侧栏外也跟手）').toContain('e.currentTarget.setPointerCapture(e.pointerId);');
     // R466⑪ 改判：拖拽换手随位——左位＝宽＝光标−活动栏（48＝活动栏宽）；右位＝侧栏右缘贴窗缘，
     // 宽＝窗宽−光标。旧钉（恒 `clampSide(e.clientX - 48)`）随侧栏可换位退役，判据原地换代。
-    expect(shell, '拖拽实时夹紧（换手随位：左位减活动栏/右位贴窗缘）').toContain('clampSide(sideRight ? window.innerWidth - e.clientX : e.clientX - 48)');
-    expect(shell, '落盘最新值（回调版拿拖完的真值，⛔ 渲染快照）').toContain('setSideWidth((w) => {');
-    expect(shell).toContain('localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(w)));');
+    expect(shell, '拖拽实时夹紧（换手随位：左位右移加宽/右位左移加宽）').toContain('const delta = sideRight ? st.startX - e.clientX : e.clientX - st.startX;');
+    expect(shell, '拖拽实时夹紧（起点宽＋delta，⛔ 再算绝对几何）').toContain('st.nextW = clampSide(st.startW + delta);');
+    expect(shell, '拖拽期只改 CSS var（R1041：⛔ 每帧 setState）').toContain("rootRef.current?.style.setProperty('--ide-side', `${Math.round(st.nextW)}px`);");
+    expect(shell, '落盘最新值（松手提交真值，⛔ 渲染快照）').toContain('setSideWidth(finalW);');
+    expect(shell).toContain('localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(finalW)));');
     // R592／#30 改判（同上面 R466⑪ 那条先例：判据不变，字面随形换代）：下发的值换成**落位后**那颗——
     // 窄窗下外层侧栏按「宿主保底 239」封顶（`sideColumnFit`），而**用户的档⛔ 动**（`sideWidth` 仍是落盘正本，
     // 上面「读档夹紧／拖拽实时夹紧／落盘最新值」三钉原样守着）。旧字面（吃 sideWidth）在此退役＝⛔ 回潮。
@@ -420,7 +424,7 @@ expect(shell, 'R455：explorer 档只留①全量树一颗（src/doc 从堆叠�
     expect(ideCss, '首末贴角 label padding 8px（statusbarpart.css:87-95）').toContain('.ide-status-left span, .ide-status-right span { margin: 0; padding: 0 8px; }');
     expect(ideCss.includes('var(--ide-side, 240px)'), '旧侧栏默认 240px 回潮（VS Code 实测默认 300）').toBe(false);
     expect(shell, '主题档位键（app.html 先行脚本读同一颗——⛔ 白闪）').toContain("const THEME_KEY = 'vvh.ide.theme';");
-    expect(shell, '亮色档位挂 dataset（令牌表跟着走）').toContain('document.documentElement.dataset.ideTheme = \'light\';');
+    expect(shell, '亮色档位挂 dataset（令牌表跟着走）').toContain("html.dataset.ideTheme = 'light';");
     expect(shell, '切完即落盘（下次开窗不闪）').toContain('localStorage.setItem(THEME_KEY, next);');
     expect(appHtml, '先行脚本读同一颗档位键').toContain("localStorage.getItem('vvh.ide.theme')");
     // 图标＝codicons（app 壳四文件 ⛔ lucide）；窗口控制/主题/搜索都是真 codicon 类名。
@@ -438,7 +442,7 @@ expect(shell, 'R455：explorer 档只留①全量树一颗（src/doc 从堆叠�
     // mouseup」的顾虑不适用于它——那是指自己追 move 的写法）。
     expect(tb, '标题栏拖拽＝startDragging（抓交互件外任意点）').toContain('getCurrentWindow().startDragging()');
     expect(tb, '拖拽排除交互件（closest 门）').toContain("el.closest('button, .tb-menu, .tb-dropdown, [data-titlebar-command-center], a, input, select, textarea')");
-    expect(tb, '双击空白 toggle 最大化').toContain("desktopInvoke('vvh_window_control', { op: 'maximize' })");
+    expect(tb, '双击空白 toggle 最大化（经 ctx 守卫）').toContain("ctx.windowControl('maximize')");
     expect(tb, '菜单只有真功能（键带助记符避开共享词表「文件」）').toContain("menu('file', t('文件(F)'), fileMenu)");
     expect(tb, '查看菜单（真 toggle＋切换主题）').toContain("menu('view', t('查看(V)'), viewMenu)");
     // R381 改判：command center 从死 div 变真钮——点击开命令面板（R359「⛔ 假可点」的历史随 cmdk 落地翻案）。
@@ -515,6 +519,17 @@ describe('R367／#202：壳内画布/文档面板・事件总线・惰性全局�
     const dpBody = panelBody(dpStart);
     expect(dpBody, 'DocPanel effect 调 bridgeOpenDoc').toContain('bridgeOpenDoc(');
     expect(dpBody, 'DocPanel 失败错误句脸（失败落 state 上屏，⛔ 静默白格）').toMatch(/set\w*Err\(/);
+    // host.openDoc 对同一路径重开时 updateParameters({path}) 是同值，effect 不会重跑；
+    // nonce 是每次显式开档的重载信号（否则 DocApp 停在旧/空文档，sim.* 报 not ready）。
+    expect(dpBody, 'DocPanel 读 params.nonce（同路径重开也要重载）').toContain('openNonce');
+    expect(dpBody, 'DocPanel effect 依赖 path＋nonce').toMatch(/\}, \[path, openNonce\]\)/);
+    expect(shellCode, 'openDoc retarget 带 nonce（同路径重开也强制重载）').toContain('existing.api.updateParameters({ path, nonce: Date.now() })');
+    expect(shellCode, 'openDoc 新格 params 带 nonce（首次开档也走同一重载语义）').toContain('params: { path, nonce: Date.now() }');
+    // 2026-12-08 真机：宿主每次 init 都重新拨 nonce → DocPanel 重发 bridgeOpenDoc → init 刷屏，
+    // 脏文档每拍被当换档、点 X 也被下一拍重开。同路径 init 必须幂等；关格后的迟到 init 要吞。
+    expect(shellCode, '宿主 init 同路径幂等（⛔ 每次 init 都 retarget）').toContain('if (fromHostInit && currentPath === path) {');
+    expect(shellCode, '关格后的迟到 init 抑制（同路径 1.5s 窗）').toContain('docClosedRef.current');
+    expect(shellCode, 'onIdeOpen 把 fromHostInit 透传给 openDoc').toContain('openDoc(d.path, d.name, d.focus !== false, d.fromHostInit === true)');
   });
 
   it('⑦b 事件总线：ideBus.ts（IDE_OPEN_EVENT・requestIdeOpen・onIdeOpen・IdeOpenDetail 三档）＋壳主订阅', () => {
@@ -587,7 +602,7 @@ describe('R367／#202：壳内画布/文档面板・事件总线・惰性全局�
   it('⑦g 主题统一：IdeShell 同步 documentElement/body 的 vscode-dark/light 类＋body[data-ide-shell] 壳标记', () => {
     expect(shellCode, "主题类字面量 'vscode-dark' 在场").toContain("'vscode-dark'");
     expect(shellCode, "主题类字面量 'vscode-light' 在场").toContain("'vscode-light'");
-    expect(shellCode, 'documentElement 挂主题类（dockview 面板/子件跟壳主题走）').toContain('documentElement.classList');
+    expect(shellCode, 'documentElement 挂主题类（dockview 面板/子件跟壳主题走）').toContain('html.classList');
     expect(shellCode, 'body 也同步主题类（app.html 垫片同款口径——子件/样式认 body）').toContain('document.body.classList');
     expect(shellCode, '壳标记挂 body（挂载置 1——HomeLink/样式认壳：body[data-ide-shell]）').toMatch(/document\.body\.dataset\.ideShell\s*=\s*['"]1['"]/);
   });
@@ -1431,9 +1446,11 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
     expect(shellCode, '抓手＝可聚焦 separator').toContain('role="separator" aria-orientation="horizontal" aria-label={t(\'调整面板高度\')}');
     expect(shellCode, '方向键可调高').toContain('onKeyDown={onPanelResizeKeyDown}');
     expect(shellCode, 'delta 量法（起点高−dy——⛔ 再算面板在窗口里的绝对几何，那套几何一改版就漂）')
-      .toContain('setPanelHeight(clampPanel(st.h - (e.clientY - st.y)));');
-    expect(shellCode, '落盘最新值（回调版真值，照侧栏）').toContain('setPanelHeight((h) => {');
-    expect(shellCode).toContain('localStorage.setItem(PANEL_HEIGHT_KEY, String(Math.round(h)));');
+      .toContain('st.nextH = clampPanel(st.startH - (e.clientY - st.startY));');
+    expect(shellCode, '拖拽期只改 CSS var（R1041：⛔ 每帧 setState）')
+      .toContain("rootRef.current?.style.setProperty('--ide-panel-h', `${Math.round(st.nextH)}px`);");
+    expect(shellCode, '落盘最新值（松手提交真值）').toContain('setPanelHeight(finalH);');
+    expect(shellCode).toContain('localStorage.setItem(PANEL_HEIGHT_KEY, String(Math.round(finalH)));');
     expect(shellCode, '高度经 CSS var 下发').toContain("rootRef.current?.style.setProperty('--ide-panel-h', `${Math.round(panelHeight)}px`);");
     expect(ideCssCode, '面板高度吃同一颗 CSS var（默认 200）').toContain('height: var(--ide-panel-h, 200px);');
     expect(ideCssCode, '拖高抓手 row-resize').toContain('cursor: row-resize;');
@@ -1866,7 +1883,7 @@ describe('R407／I5：AI 面板归位 dockview 右坞（固定列退役——用
     // （editorPanelPosition：anchor 空但 AI 坞在场＝左建新组，⛔ 落进 320px 定宽组吞编辑 tab）。
     expect(shellCodeI5, '落位参数主人（editorPanelPosition）').toContain('const editorPanelPosition = (): { position: AddPanelPositionOptions } | null =>');
     expect(shellCodeI5, 'AI 坞在场兜底左建组（direction left）').toContain("referencePanel: AI_PANEL_ID, direction: 'left'");
-    expect((shellCodeI5.match(/\.\.\.\(pos \?\? \{\}\)/g) ?? []).length, 'canvas/doc/source/welcome/keybindings 五开格点全走落位主人（...(pos ?? {})）').toBe(5);
+    expect((shellCodeI5.match(/\.\.\.\(pos \?\? \{\}\)/g) ?? []).length, 'canvas/doc/source/welcome/keybindings/docs 六开格点全走落位主人（...(pos ?? {})）').toBe(6);
     // 开合真源＝面板在场（tick 只是强制重渲染的拍子——真值每渲染从 api 现读）。
     expect(shellCodeI5, 'auxOpen 从 api 现读派生').toContain('!!api?.getPanel(AI_PANEL_ID)');
     expect(shellCodeI5, '布局变化 tick（onDidLayoutChange，同帧合并）').toContain('const ev = api.onDidLayoutChange(bump);');
@@ -2674,7 +2691,7 @@ describe('R441／#205：工作台上下文上行（sys.ctxSnapshot 三面交真�
     expect(shell441, '布局腿').toContain('api.onDidLayoutChange(() => reporter.fire()),');
     expect(shell441, '起手推（onReady 后现场已在）').toContain('reporter.fire();');
     expect(shell441, '卸载＝stop（取消挂起＋推清槽——旧上下文留宿主＝过期假话）').toContain('reporter.stop();');
-    expect((shell441.match(/wbFireRef\.current\?\.\(\);/g) || []).length, '三点补拍（openCanvas existing 支/openDoc existing 支/改名 sweep——updateParameters/setTitle ⛅ dockview 事件）').toBe(3);
+    expect((shell441.match(/wbFireRef\.current\?\.\(\);/g) || []).length, '四点补拍（openCanvas existing 支/openDoc existing 支/help existing 支/改名 sweep——updateParameters/setTitle ⛅ dockview 事件）').toBe(4);
   });
 
   it('R441c 登记三处＋⛔ 进契约＋⛔ 进扩展 dispatch＋假宿主应答臂＋名册改口', () => {
@@ -2826,7 +2843,7 @@ describe('R466：交互四修（⑨注释拖动关编辑・⑩菜单定位/翻�
     // 应用面：.ide-body 换类＋数据锚（活闸/真机按它认位）。
     expect(shell466, 'ide-body 换类＋位置数据锚').toContain("data-side-location={sideRight ? 'right' : 'left'}");
     // 拖拽换手随位（旧钉已在 ⑤ 原地改判——这里钉右位臂在场）。
-    expect(shell466, '右位拖拽换算（窗宽−光标）').toContain('window.innerWidth - e.clientX');
+    expect(shell466, '右位拖拽换算（光标左移＝加宽）').toContain('st.startX - e.clientX');
     // 命令表：id 在册＋勾态吃 ctx.sideRight＋主人走 toggleSideLocation。
     expect(defs466, '命令在册').toContain("id: 'view.sidePanelLocation'");
     expect(defs466, '勾态判据').toContain('isChecked: (ctx) => !!ctx.sideRight');
@@ -2840,10 +2857,10 @@ describe('R466：交互四修（⑨注释拖动关编辑・⑩菜单定位/翻�
     expect(en466, 'en 键在场').toContain("'侧栏位置：切换左/右'");
   });
 
-  it('⑫ Ctrl+F 串台：判定件门控（paneHereRef）＋本格自管源（单例注册制退役）', () => {
-    // 门控：Ctrl+F 臂真吃 isCanvasFindKey（⛔ 组件里再写 if）；pane 信号＝就近代理。
+  it('⑫ Ctrl+F 串台：判定件门控（paneAllowed）＋本格自管源（单例注册制退役）', () => {
+    // 门控：Ctrl+F 臂真吃 isCanvasFindKey（⛔ 组件里再写 if）；pane 信号＝活动格＋落点代理。
     expect(sb, '判定件在引').toContain('isCanvasFindKey');
-    expect(sb, 'Ctrl+F 臂过门（本格不在台⛔ 接枪）').toContain('isCanvasFindKey({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: target?.tagName ?? null }, paneHereRef.current)');
+    expect(sb, 'Ctrl+F 臂过门（本格不在台⛔ 接枪）').toContain('isCanvasFindKey({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: target?.tagName ?? null }, paneAllowed)');
     expect(sb, 'pane 探针落点记账（pointerdown 捕获）').toContain("document.addEventListener('pointerdown', onPaneProbe, true)");
     expect(sb, 'pane 探针焦点记账（focusin——键盘切格也跟）').toContain("document.addEventListener('focusin', onPaneProbe, true)");
     expect(sb, '探针判定＝本格根包含落点').toContain('paneHereRef.current = paneRootRef.current.contains(t)');
@@ -3001,7 +3018,7 @@ describe('R466 A：UI chrome 三件套（①AI 球摘除・⑥设置入口重定
     expect(shellA, 'CanvasPanel 递 embedded').toContain("<CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} embedded compileNonce={nonce}");
     expect(shellA, 'CanvasPanel 空态文件快开走模块 ref（函数⛔ 进 params JSON）').toContain('onOpenSourcePicker={() => canvasOpenFilesRef.current?.()}');
     expect(shellA, '模块 ref 接现有文件快开主人').toContain("canvasOpenFilesRef.current = () => openPalette('files');");
-    expect(shellA, 'DocPanel 递 embedded').toContain('<DocApp embedded />');
+    expect(shellA, 'DocPanel 递 embedded + paneActive').toContain('<DocApp embedded paneActive={!!props.api.isActive} onDirtyChange={onDirtyChange} onSaveReady={onSaveReady} />');
     // 独立页两脸照旧：agent-entry 源钉仍在（tauriMirror ①-j 的字面钉——锚点纪律不破）；
     // settings-entry（活闸 boot marker，r164/r195/r245/r339/r92 的锚）住 SettingsDock 本体＝零碰。
     expect(canvasA, 'agent-entry 源钉仍在（tauriMirror ①-j）').toContain('data-testid="agent-entry"');
@@ -3059,9 +3076,11 @@ describe('R466 A：UI chrome 三件套（①AI 球摘除・⑥设置入口重定
     expect(shellA, '信封递 tree-u').toContain('externalOp={explorerOp}');
     expect(treeA, '树接信封＝同一颗 opReq 主人').toContain("setOpReq({ kind: 'u', nodeId: null, direct: externalOp.direct })");
     expect(treeA, '回执清信封').toContain('onExternalOpDone?.()');
-    // 真通道腿③：帮助族＝requestIdeOpen src 档（IdeShell openSource 同一颗主人）；关于＝package.json 真版本。
-    expect(shellA, '使用指南通道').toContain("openGettingStarted: () => requestIdeOpen({ kind: 'src', path: 'docs/GETTING_STARTED.md' })");
-    expect(shellA, 'README 通道').toContain("openReadme: () => requestIdeOpen({ kind: 'src', path: 'README.md' })");
+    // 真通道腿③：帮助族＝内置文档格（正文随包走，⛔ 按当前工程根找 README/docs）；关于＝package.json 真版本。
+    expect(shellA, '使用指南通道＝内置文档').toContain("openGettingStarted: () => requestIdeOpen({ kind: 'help', doc: 'getting-started' })");
+    expect(shellA, 'README 通道＝内置文档').toContain("openReadme: () => requestIdeOpen({ kind: 'help', doc: 'readme' })");
+    expect(shellA, '帮助文档格在册').toContain('docs: DocsPanel');
+    expect(shellA, '帮助文档⛔ 再走工程根相对路径').not.toContain("requestIdeOpen({ kind: 'src', path: 'README.md' })");
     expect(shellA, '关于＝package.json 真版本（⛔ 手抄一份再养漂移）').toContain('const APP_VERSION: string = pkg.version;');
   });
 
@@ -3076,7 +3095,7 @@ describe('R466 A：UI chrome 三件套（①AI 球摘除・⑥设置入口重定
     expect(panelA, '快捷键那颗只在上游递了主人组件时摆（画布页摆＝点了长不出东西的假类目）').toContain('? keybindingsFace !== undefined');
     expect(panelA, '快捷键族不摆颗数（⛔ 填 0 冒充没键位）').toContain("count: g.id === 'keybindings' ? undefined");
     expect(panelA, '第九族右栏＝同一颗主人组件（⛔ 面板里再抄一张表）').toContain('<div data-workbench-settings-keybindings');
-    expect(panelA, '主人组件由上游递进右栏').toContain('>{keybindingsFace}</div>');
+    expect(panelA, '主人组件由上游递进右栏').toContain('>{keybindingsNode}</div>');
     // 让位三面（行面／搜索栏／保存说明句）——摆一颗管不着屏幕上那列的控件＝U5a 同款假动作。
     expect(panelA, '行面让位').toContain("{cfg && focus !== 'keybindings' && (");
     expect(panelA, '在读提示让位').toContain("{!cfg && focus !== 'keybindings' &&");

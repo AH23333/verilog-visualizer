@@ -101,7 +101,7 @@ describe('agentAdapterRun：R1 done 失败脸（15 号档乙——错误轮零�
     await nextFrame(gen);
     pushAgentEvent({ sessionId: sidOf(0), type: 'done', exitCode: 1, message: 'API Error: Your credit balance is too low. Add funds to continue.' });
     const fin = await drainComplete(gen);
-    expect(fin.status?.type).toBe('complete');
+    expect(fin.status?.type).toBe('incomplete');
     expect(fin.content?.[0]).toEqual({ type: 'text', text: '⚠ API Error: Your credit balance is too low. Add funds to continue.\n' });
   });
 
@@ -116,12 +116,12 @@ describe('agentAdapterRun：R1 done 失败脸（15 号档乙——错误轮零�
     expect(fin.content, '成功轮只留正文——done 零渲染零 ⚠').toEqual([{ type: 'text', text: 'hello' }]);
   });
 
-  it('③ 错误轮零文案＝不编一句冒充（文案缺席＝收口防御的「（这轮没有输出。）」兜底）', async () => {
+  it('③ 错误轮零文案＝通用失败句＋incomplete（56-1：没有错误原文不等于没有错误）', async () => {
     const gen = agentAdapterRun({ messages: [userMsg('hi')], runConfig: {}, abortSignal: new AbortController().signal, context: {}, unstable_getMessage: () => userMsg('hi') });
     await nextFrame(gen);
     pushAgentEvent({ sessionId: sidOf(0), type: 'done', exitCode: 1 });
     const fin = await drainComplete(gen);
-    expect(fin.status?.type).toBe('complete');
-    expect(fin.content?.[0], '⛔ 编「未知错误」冒充后端原话——兜底句照旧').toMatchObject({ type: 'text', text: '（这轮没有输出。）' });
+    expect(fin.status).toMatchObject({ type: 'incomplete', reason: 'error' });
+    expect(fin.content?.[0], '无原文时用通用失败句，保留退出码').toMatchObject({ type: 'text', text: '⚠ 这轮执行失败（退出码 {code}），没有错误详情。\n' });
   });
 });

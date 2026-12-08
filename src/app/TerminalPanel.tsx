@@ -36,10 +36,11 @@ import {
 import {
   reconcileTabs, restoreTabs, persistOf, activeAfterClose, confirmCloseText, dedupTitle, termTabFace,
   termTokenGet, termTokenSet, termTokenDel,   // R394：会话凭证保管所（RT-32② 接线——open 存/五族 op 带）
-  type TermTabMeta, type TermPersistShape,
+  type TermTabMeta, type TermPersistShape, type TermRowLike,
 } from './termSessions';
 import { requestIdeOpen } from './ideBus';
 import { errorText } from './errorText';
+import { showNotice } from './noticeService';
 import { showConfirm } from './quickInput/quickInputService';
 // B74：xterm 主题与壳同源（xterm 不吃 CSS 变量——建端喂值＋dataset 观察重喂；themeTokens 单一真源）。
 import { xtermThemeFor, themeIdForDataset } from './themeTokens';
@@ -104,20 +105,30 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
   };
 
   /** attach 一颗会话：整屏回放（reset＋read(since:0)——切 tab＝切屏，⛔ 共用缓冲）。
-   *  解码器换新（这颗的新屏配新解码账——跨片状态⛔ 带过来）；seq 从回包的 to 续。 */
-  const attach = async (term: Terminal, id: number): Promise<void> => {
+   *  解码器换新（这颗的新屏配新解码账——跨片状态⛔ 带过来）；seq 从回包的 to 续。
+   *  UI-31：attach 代次守卫——快速切 tab 时旧回包晚到，不得 reset/写屏覆盖新会话。 */
+  const attachSeqRef = useRef(0);
+  const attach = async (term: Terminal, id: number): Promise<boolean> => {
+    const gen = ++attachSeqRef.current;
     term.reset();
     decoderRef.current = makeSliceDecoder();
     seqRef.current = 0;
     idRef.current = id;
     const r = await bridgeTermRead(id, 0, termTokenGet(id) ?? '');
+    if (gen !== attachSeqRef.current || idRef.current !== id) return false;
     seqRef.current = r.to;
     const note = r.lost ? lostNoteText(r.lost) : '';
     if (note || r.data) term.write(note + decoderRef.current.push(r.data));
     rtRef.current.set(id, { seq: seqRef.current, decoder: decoderRef.current });
     setMergedCount(mergedRef.current.get(id) ?? 0);   // 切屏＝合并台账随会话换脸
     setActiveId(id);
+    return true;
   };
+
+  /** UI-135：只认本窗持有凭证的宿主会话。别的窗口开的会话 list 只有 id/题，
+   *  没有 token——绝不自动接管（读/写/关都会被宿主 NOT_APPROVED 拒）。 */
+  const ownedSessions = (sessions: readonly TermRowLike[]): TermRowLike[] =>
+    sessions.filter((s) => termTokenGet(s.id) !== null);
 
   const showTerminalGate = (retry: () => Promise<void>): void => {
     retryRef.current = retry;
@@ -289,10 +300,11 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       try {
         const list = await bridgeTermList();
         if (disposed) return;
+        const owned = ownedSessions(list.sessions);
         const saved = root === '' ? null : loadPersist(root);
-        let next = reconcileTabs([], list.sessions, cwdBase);
+        let next = reconcileTabs([], owned, cwdBase);
         if (saved !== null) {
-          const restored = restoreTabs(saved, list.sessions, cwdBase);
+          const restored = restoreTabs(saved, owned, cwdBase);
           if (restored !== null) next = restored;
         }
         setTabs(next);
@@ -356,8 +368,9 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     void (async () => {
       try {
         const list = await bridgeTermList();
+        const owned = ownedSessions(list.sessions);
         setTabs((ts) => {
-          const next = reconcileTabs(ts, list.sessions, cwdBase);
+          const next = reconcileTabs(ts, owned, cwdBase);
           if ((idRef.current === null || !next.some((m) => m.id === idRef.current)) && termRef.current) {
             const first = next.find((m) => !m.ghost && !m.exited) ?? next.find((m) => !m.ghost);
             if (first !== undefined) void attach(termRef.current, first.id);
@@ -378,7 +391,8 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     const curId = idRef.current;
     if (curId !== null) rtRef.current.set(curId, { seq: seqRef.current, decoder: decoderRef.current });
     const rt = rtRef.current.get(id);
-    await attach(term, id);
+    const attached = await attach(term, id);
+    if (!attached) return;   // UI-31：已被更晚的切换取代，⛔ 用旧账覆盖新会话
     if (rt) seqRef.current = Math.max(seqRef.current, rt.seq);   // 回放后到 to 已涵盖旧账（⛔ 倒退）
     void bridgeTermResize(id, term.cols, term.rows, termTokenGet(id) ?? '').catch(() => { /* resize 拒＝宿主夹界在收 */ });
   };
@@ -438,7 +452,16 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       const ok = await showConfirm({ title: t('关闭终端会话'), message: confirmCloseText(m.title), confirmLabel: t('杀掉'), cancelLabel: t('取消') });
       if (!ok) return false;
     }
-    await bridgeTermClose(id, termTokenGet(id) ?? '').catch(() => { /* 不在册＝NOT_FOUND 真话——本地已清，算同义 */ });
+    try {
+      await bridgeTermClose(id, termTokenGet(id) ?? '');
+    } catch (e) {
+      const msg = errorText(e);
+      // NOT_FOUND＝宿主已经不在册（本地摘账同义）；其余（含 NOT_APPROVED/宿主 IO 错）必须留页签并上屏。
+      if (!msg.includes('NOT_FOUND')) {
+        showNotice(t('关闭终端会话失败：{msg}', { msg }), { severity: 'error' });
+        return false;
+      }
+    }
     termTokenDel(id);
     rtRef.current.delete(id);
     const next = tabs.filter((x) => x.id !== id);
@@ -470,6 +493,8 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     if (!g?.ghost) return;
     try {
       const o = await bridgeTermOpen({ cols: term.cols, rows: term.rows });
+      // UI-29/136：重开墓碑/已退会话也必须先存 token，再 attach；否则后续读/写/关全 NOT_APPROVED。
+      termTokenSet(o.id, o.token);
       setTabs((ts) => ts.map((m) => (m.id === ghostId ? { ...m, id: o.id, exited: false, ghost: false } : m)));
       await attach(term, o.id);
     } catch (e) {

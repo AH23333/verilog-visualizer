@@ -43,7 +43,9 @@ const TERM_READ_CHUNK: usize = 8 * 1024;
 /// AppHandle 全局锚（读线程推事件用——桌面单窗壳一进程一颗）。main.rs setup 时挂上；
 /// 缺席＝台架/无头（环形缓冲照转，只没事件推——判据读环不读推）。
 static APP_HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
-pub fn attach_app_handle(app: &tauri::AppHandle) { let _ = APP_HANDLE.set(app.clone()); }
+pub fn attach_app_handle(app: &tauri::AppHandle) {
+    let _ = APP_HANDLE.set(app.clone());
+}
 
 // ────────────────────────────── 环形缓冲（seq 游标） ──────────────────────────────
 
@@ -54,12 +56,26 @@ struct Ring {
     cap: usize,
 }
 impl Ring {
-    fn new(cap: usize) -> Self { Self { buf: std::collections::VecDeque::new(), base: 0, cap } }
-    fn next_seq(&self) -> u64 { self.base + self.buf.len() as u64 }
+    fn new(cap: usize) -> Self {
+        Self {
+            buf: std::collections::VecDeque::new(),
+            base: 0,
+            cap,
+        }
+    }
+    fn next_seq(&self) -> u64 {
+        self.base + self.buf.len() as u64
+    }
     fn append(&mut self, bytes: &[u8]) {
-        let b = if bytes.len() > self.cap { &bytes[bytes.len() - self.cap..] } else { bytes };   // 单次巨写＝留尾
+        let b = if bytes.len() > self.cap {
+            &bytes[bytes.len() - self.cap..]
+        } else {
+            bytes
+        }; // 单次巨写＝留尾
         let over = (self.buf.len() + b.len()).saturating_sub(self.cap);
-        for _ in 0..over { self.buf.pop_front(); }
+        for _ in 0..over {
+            self.buf.pop_front();
+        }
         self.base += over as u64;
         self.buf.extend(b.iter().copied());
     }
@@ -68,9 +84,18 @@ impl Ring {
     fn read_from(&self, since: u64) -> (Vec<u8>, u64, Option<(u64, u64)>) {
         let next = self.next_seq();
         let since = since.min(next);
-        let lost = if since < self.base { Some((since, self.base)) } else { None };
+        let lost = if since < self.base {
+            Some((since, self.base))
+        } else {
+            None
+        };
         let from = since.max(self.base);
-        let data: Vec<u8> = self.buf.iter().skip((from - self.base) as usize).copied().collect();
+        let data: Vec<u8> = self
+            .buf
+            .iter()
+            .skip((from - self.base) as usize)
+            .copied()
+            .collect();
         (data, from, lost)
     }
 }
@@ -90,9 +115,9 @@ pub(crate) struct TermSession {
     exit_code: Mutex<Option<i32>>,
     closed: std::sync::atomic::AtomicBool,
     #[cfg(windows)]
-    emit: Mutex<TermEmit>,           // 事件推节流态（指挥定案②——每会话每窗至多一颗真发）
+    emit: Mutex<TermEmit>, // 事件推节流态（指挥定案②——每会话每窗至多一颗真发）
     #[cfg(windows)]
-    inner: Mutex<Option<WinTerm>>,   // 关的时候 take（取过＝已关＝幂等）
+    inner: Mutex<Option<WinTerm>>, // 关的时候 take（取过＝已关＝幂等）
     #[cfg(windows)]
     _job: Option<crate::process::JobGuard>,
 }
@@ -102,19 +127,35 @@ pub(crate) struct TermSession {
 fn new_token() -> Result<String, String> {
     #[cfg(windows)]
     {
-        use windows_sys::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+        use windows_sys::Win32::Security::Cryptography::{
+            BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        };
         let mut buf = [0u8; 8];
-        let st = unsafe { BCryptGenRandom(std::ptr::null_mut(), buf.as_mut_ptr(), 8, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
+        let st = unsafe {
+            BCryptGenRandom(
+                std::ptr::null_mut(),
+                buf.as_mut_ptr(),
+                8,
+                BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+            )
+        };
         if st != 0 {
-            return Err(crate::protocol::errf("HANDLER_ERROR", "终端会话凭证的随机源不在"));
+            return Err(crate::protocol::errf(
+                "HANDLER_ERROR",
+                "终端会话凭证的随机源不在",
+            ));
         }
         Ok(buf.iter().map(|b| format!("{b:02x}")).collect())
     }
     #[cfg(not(windows))]
     {
-        let b = std::fs::read("/dev/urandom").map_err(|e| crate::protocol::errf("HANDLER_ERROR", format!("随机源不在: {e}")))?;
+        let b = std::fs::read("/dev/urandom")
+            .map_err(|e| crate::protocol::errf("HANDLER_ERROR", format!("随机源不在: {e}")))?;
         if b.len() < 8 {
-            return Err(crate::protocol::errf("HANDLER_ERROR", "随机源读不满 8 字节"));
+            return Err(crate::protocol::errf(
+                "HANDLER_ERROR",
+                "随机源读不满 8 字节",
+            ));
         }
         Ok(b[..8].iter().map(|x| format!("{x:02x}")).collect())
     }
@@ -134,16 +175,16 @@ struct TermEmit {
     pending: Option<u64>,
     suppressed: u64,
     flushing: bool,
-    emitted: u64,      // 真发累计（宿主侧权威尺——页重置擦不掉；list 随会话上报）
-    sup_total: u64,    // 合并累计（同上——节流真在干活的铁证位）
+    emitted: u64,   // 真发累计（宿主侧权威尺——页重置擦不掉；list 随会话上报）
+    sup_total: u64, // 合并累计（同上——节流真在干活的铁证位）
 }
 
 #[cfg(windows)]
 struct WinTerm {
-    hpcon: isize,          // HPCON（*mut c_void 保 Send 的口袋形——用的时候 cast 回去）
-    process_h: isize,      // 子进程 HANDLE
-    stdin_w: isize,        // 写入端（我→PTY）
-    stdout_r: isize,       // 读出端（PTY→我；读线程持——关的时候关它＝读线程出阻塞）
+    hpcon: isize,     // HPCON（*mut c_void 保 Send 的口袋形——用的时候 cast 回去）
+    process_h: isize, // 子进程 HANDLE
+    stdin_w: isize,   // 写入端（我→PTY）
+    stdout_r: isize,  // 读出端（PTY→我；读线程持——关的时候关它＝读线程出阻塞）
 }
 #[cfg(windows)]
 unsafe impl Send for WinTerm {}
@@ -159,7 +200,9 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 /// 有序收尾（幂等）：① TerminateProcess（杀树）→ ② ClosePseudoConsole（⛔ 反序＝留尸）→ ③ 关两管
 /// （读线程出阻塞自己落）。换根/关窗/主动 close 同一颗。
 fn session_shutdown(s: &TermSession) {
-    if s.closed.swap(true, Ordering::SeqCst) { return; }
+    if s.closed.swap(true, Ordering::SeqCst) {
+        return;
+    }
     #[cfg(windows)]
     if let Some(w) = s.inner.lock().unwrap().take() {
         unsafe {
@@ -174,8 +217,11 @@ fn session_shutdown(s: &TermSession) {
 
 /// 换根/关窗的整册收口（main.rs 两颗钩子吃这颗）。
 pub fn close_all() {
-    let all: Vec<std::sync::Arc<TermSession>> = sessions().lock().unwrap().values().cloned().collect();
-    for s in all { session_shutdown(&s); }
+    let all: Vec<std::sync::Arc<TermSession>> =
+        sessions().lock().unwrap().values().cloned().collect();
+    for s in all {
+        session_shutdown(&s);
+    }
     sessions().lock().unwrap().clear();
 }
 
@@ -195,19 +241,33 @@ fn spawn_conpty(root: &Path, cols: u16, rows: u16, id: u64) -> Result<TermSessio
         }
         let (mut out_r, mut out_w): (HANDLE, HANDLE) = (std::ptr::null_mut(), std::ptr::null_mut());
         if CreatePipe(&mut out_r, &mut out_w, std::ptr::null_mut(), 0) == 0 {
-            CloseHandle(in_r); CloseHandle(in_w);
+            CloseHandle(in_r);
+            CloseHandle(in_w);
             return Err(errf("HANDLER_ERROR", "term：out 管 CreatePipe 失败"));
         }
-        let mut hpc: HPCON = 0;   // windows-sys 0.61：HPCON＝isize（⛔ *mut——HANDLE 才是）
-        // flags＝WIN32_INPUT_MODE（4）：输入走 VT 序列（xterm.js 那侧的母语）；INHERIT_CURSOR ⛔ 挂
-        //（那是「宿主自己是字符程序」的支——我们是 GUI 壳，且它的 Close 时序有已知的死锁坑）。
-        let hr = CreatePseudoConsole(COORD { X: cols as i16, Y: rows as i16 }, in_r, out_w, 4, &mut hpc);
+        let mut hpc: HPCON = 0; // windows-sys 0.61：HPCON＝isize（⛔ *mut——HANDLE 才是）
+                                // flags＝WIN32_INPUT_MODE（4）：输入走 VT 序列（xterm.js 那侧的母语）；INHERIT_CURSOR ⛔ 挂
+                                //（那是「宿主自己是字符程序」的支——我们是 GUI 壳，且它的 Close 时序有已知的死锁坑）。
+        let hr = CreatePseudoConsole(
+            COORD {
+                X: cols as i16,
+                Y: rows as i16,
+            },
+            in_r,
+            out_w,
+            4,
+            &mut hpc,
+        );
         // 交给控制台的那两端，我这份照关（MSDN 样例同款——⛔ 留双份＝句柄漏）。
         CloseHandle(in_r);
         CloseHandle(out_w);
         if hr != 0 {
-            CloseHandle(in_w); CloseHandle(out_r);
-            return Err(errf("HANDLER_ERROR", format!("term：CreatePseudoConsole 失败（HRESULT {hr:#x}）——这扇窗开不了，如实拒")));
+            CloseHandle(in_w);
+            CloseHandle(out_r);
+            return Err(errf(
+                "HANDLER_ERROR",
+                format!("term：CreatePseudoConsole 失败（HRESULT {hr:#x}）——这扇窗开不了，如实拒"),
+            ));
         }
         // 属性表算盘（两拍：先问尺寸再装）。
         let mut si: STARTUPINFOEXW = std::mem::zeroed();
@@ -226,17 +286,23 @@ fn spawn_conpty(root: &Path, cols: u16, rows: u16, id: u64) -> Result<TermSessio
         si.lpAttributeList = attr_buf.as_mut_ptr() as LPPROC_THREAD_ATTRIBUTE_LIST;
         let cleanup_console = |hpc: HPCON, in_w: HANDLE, out_r: HANDLE| {
             windows_sys::Win32::System::Console::ClosePseudoConsole(hpc);
-            CloseHandle(in_w); CloseHandle(out_r);
+            CloseHandle(in_w);
+            CloseHandle(out_r);
         };
         if InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &mut attr_len) == 0 {
             cleanup_console(hpc, in_w, out_r);
             return Err(errf("HANDLER_ERROR", "term：属性表初始化失败"));
         }
         if UpdateProcThreadAttribute(
-            si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE as usize,
-            hpc as *mut core::ffi::c_void, std::mem::size_of::<HPCON>(),
-            std::ptr::null_mut(), std::ptr::null_mut(),
-        ) == 0 {
+            si.lpAttributeList,
+            0,
+            PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE as usize,
+            hpc as *mut core::ffi::c_void,
+            std::mem::size_of::<HPCON>(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        ) == 0
+        {
             DeleteProcThreadAttributeList(si.lpAttributeList);
             cleanup_console(hpc, in_w, out_r);
             return Err(errf("HANDLER_ERROR", "term：挂 PSEUDOCONSOLE 属性失败"));
@@ -244,17 +310,34 @@ fn spawn_conpty(root: &Path, cols: u16, rows: u16, id: u64) -> Result<TermSessio
         // cmd 来路：%COMSPEC% 优先、缺省 cmd.exe（⛔ 手拼 System32 绝对径——64 位重定向那族）。
         let comspec = std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string());
         let mut cmdline: Vec<u16> = comspec.encode_utf16().chain(std::iter::once(0)).collect();
-        let cwd: Vec<u16> = root.to_string_lossy().encode_utf16().chain(std::iter::once(0)).collect();
+        let cwd: Vec<u16> = root
+            .to_string_lossy()
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
         let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
         let ok = CreateProcessW(
-            std::ptr::null(), cmdline.as_mut_ptr(), std::ptr::null(), std::ptr::null(),
-            FALSE, EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
-            std::ptr::null(), cwd.as_ptr(), &si.StartupInfo, &mut pi,
+            std::ptr::null(),
+            cmdline.as_mut_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            FALSE,
+            EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
+            std::ptr::null(),
+            cwd.as_ptr(),
+            &si.StartupInfo,
+            &mut pi,
         );
         DeleteProcThreadAttributeList(si.lpAttributeList);
         if ok == 0 {
             cleanup_console(hpc, in_w, out_r);
-            return Err(errf("HANDLER_ERROR", format!("term：CreateProcessW 失败（{}）", std::io::Error::last_os_error())));
+            return Err(errf(
+                "HANDLER_ERROR",
+                format!(
+                    "term：CreateProcessW 失败（{}）",
+                    std::io::Error::last_os_error()
+                ),
+            ));
         }
         CloseHandle(pi.hThread);
         let pid = pi.dwProcessId;
@@ -264,10 +347,20 @@ fn spawn_conpty(root: &Path, cols: u16, rows: u16, id: u64) -> Result<TermSessio
         // 生死证③的 50 轮开合就是这么抓到它的）。
         let job = match open_process_for_job(pid) {
             Ok(h) => match crate::process::assign_handle_kill_on_close_job(h) {
-                Ok(j) => { CloseHandle(h); Some(j) }
-                Err(e) => { eprintln!("[vv-term] Job 挂不上（保险丝缺，收尾序仍在）：{e}"); CloseHandle(h); None }
+                Ok(j) => {
+                    CloseHandle(h);
+                    Some(j)
+                }
+                Err(e) => {
+                    eprintln!("[vv-term] Job 挂不上（保险丝缺，收尾序仍在）：{e}");
+                    CloseHandle(h);
+                    None
+                }
             },
-            Err(e) => { eprintln!("[vv-term] OpenProcess 挂 Job 失败（保险丝缺）：{e}"); None }
+            Err(e) => {
+                eprintln!("[vv-term] OpenProcess 挂 Job 失败（保险丝缺）：{e}");
+                None
+            }
         };
 
         let session = TermSession {
@@ -279,8 +372,20 @@ fn spawn_conpty(root: &Path, cols: u16, rows: u16, id: u64) -> Result<TermSessio
             ring: Mutex::new(Ring::new(TERM_BUF_CAP)),
             exit_code: Mutex::new(None),
             closed: std::sync::atomic::AtomicBool::new(false),
-            emit: Mutex::new(TermEmit { last: None, pending: None, suppressed: 0, flushing: false, emitted: 0, sup_total: 0 }),
-            inner: Mutex::new(Some(WinTerm { hpcon: hpc as isize, process_h: pi.hProcess as isize, stdin_w: in_w as isize, stdout_r: out_r as isize })),
+            emit: Mutex::new(TermEmit {
+                last: None,
+                pending: None,
+                suppressed: 0,
+                flushing: false,
+                emitted: 0,
+                sup_total: 0,
+            }),
+            inner: Mutex::new(Some(WinTerm {
+                hpcon: hpc as isize,
+                process_h: pi.hProcess as isize,
+                stdin_w: in_w as isize,
+                stdout_r: out_r as isize,
+            })),
             _job: job,
         };
         Ok(session)
@@ -291,10 +396,16 @@ fn spawn_conpty(root: &Path, cols: u16, rows: u16, id: u64) -> Result<TermSessio
 fn open_process_for_job(pid: u32) -> Result<windows_sys::Win32::Foundation::HANDLE, String> {
     unsafe {
         let h = windows_sys::Win32::System::Threading::OpenProcess(
-            windows_sys::Win32::System::Threading::PROCESS_SET_QUOTA | windows_sys::Win32::System::Threading::PROCESS_TERMINATE,
-            0, pid,
+            windows_sys::Win32::System::Threading::PROCESS_SET_QUOTA
+                | windows_sys::Win32::System::Threading::PROCESS_TERMINATE,
+            0,
+            pid,
         );
-        if h.is_null() { Err("OpenProcess 空句柄".to_string()) } else { Ok(h) }
+        if h.is_null() {
+            Err("OpenProcess 空句柄".to_string())
+        } else {
+            Ok(h)
+        }
     }
 }
 
@@ -309,12 +420,24 @@ fn spawn_reader(s: &std::sync::Arc<TermSession>) {
             let g = s2.inner.lock().unwrap();
             g.as_ref().map(|w| w.stdout_r).unwrap_or(0)
         };
-        if h == 0 { return; }
+        if h == 0 {
+            return;
+        }
         let mut chunk = vec![0u8; TERM_READ_CHUNK];
         loop {
             let mut got = 0u32;
-            let ok = unsafe { ReadFile(h as _, chunk.as_mut_ptr(), chunk.len() as u32, &mut got, std::ptr::null_mut()) };
-            if ok == 0 || got == 0 { break; }   // EOF/BROKEN_PIPE＝对端死了（杀进程＋ClosePseudoConsole 后必到）
+            let ok = unsafe {
+                ReadFile(
+                    h as _,
+                    chunk.as_mut_ptr(),
+                    chunk.len() as u32,
+                    &mut got,
+                    std::ptr::null_mut(),
+                )
+            };
+            if ok == 0 || got == 0 {
+                break;
+            } // EOF/BROKEN_PIPE＝对端死了（杀进程＋ClosePseudoConsole 后必到）
             {
                 let mut ring = s2.ring.lock().unwrap();
                 ring.append(&chunk[..got as usize]);
@@ -332,37 +455,55 @@ fn spawn_reader(s: &std::sync::Arc<TermSession>) {
 /// 把宿主拖死（list RPC 20007ms＝指挥定案②的真机红）。
 #[cfg(windows)]
 fn push_term_data(s: &std::sync::Arc<TermSession>, seq: u64) {
-    let Some(app) = APP_HANDLE.get() else { return; };
+    let Some(app) = APP_HANDLE.get() else {
+        return;
+    };
     let mut em = s.emit.lock().unwrap();
-    let due = em.last.map(|t| t.elapsed() >= TERM_EMIT_MIN_INTERVAL).unwrap_or(true);
+    let due = em
+        .last
+        .map(|t| t.elapsed() >= TERM_EMIT_MIN_INTERVAL)
+        .unwrap_or(true);
     if due {
         let sup = std::mem::take(&mut em.suppressed);
         em.last = Some(std::time::Instant::now());
-        em.pending = None;   // 压着的旧 seq 被这颗更新的盖掉（游标单调，旧信号无意义）
+        em.pending = None; // 压着的旧 seq 被这颗更新的盖掉（游标单调，旧信号无意义）
         em.emitted += 1;
         drop(em);
-        let _ = tauri::Emitter::emit(app, "vvh-message", json!({ "vvh": "push", "op": "term-data", "id": s.id, "seq": seq, "suppressed": sup }));
+        let _ = tauri::Emitter::emit(
+            app,
+            "vvh-message",
+            json!({ "vvh": "push", "op": "term-data", "id": s.id, "seq": seq, "suppressed": sup }),
+        );
         return;
     }
     em.pending = Some(seq);
     em.suppressed += 1;
     em.sup_total += 1;
-    if em.flushing { return; }   // 补发线程已在跑——它会带走最新 pending
+    if em.flushing {
+        return;
+    } // 补发线程已在跑——它会带走最新 pending
     em.flushing = true;
-    let wait = TERM_EMIT_MIN_INTERVAL.saturating_sub(em.last.map(|t| t.elapsed()).unwrap_or_default());
+    let wait =
+        TERM_EMIT_MIN_INTERVAL.saturating_sub(em.last.map(|t| t.elapsed()).unwrap_or_default());
     let s2 = std::sync::Arc::clone(s);
     drop(em);
     std::thread::spawn(move || {
         std::thread::sleep(wait);
         let mut em = s2.emit.lock().unwrap();
         em.flushing = false;
-        let Some(p) = em.pending.take() else { return; };   // 已被当场那颗盖掉＝没欠账
+        let Some(p) = em.pending.take() else {
+            return;
+        }; // 已被当场那颗盖掉＝没欠账
         let sup = std::mem::take(&mut em.suppressed);
         em.last = Some(std::time::Instant::now());
         em.emitted += 1;
         drop(em);
         if let Some(app) = APP_HANDLE.get() {
-            let _ = tauri::Emitter::emit(app, "vvh-message", json!({ "vvh": "push", "op": "term-data", "id": s2.id, "seq": p, "suppressed": sup }));
+            let _ = tauri::Emitter::emit(
+                app,
+                "vvh-message",
+                json!({ "vvh": "push", "op": "term-data", "id": s2.id, "seq": p, "suppressed": sup }),
+            );
         }
     });
 }
@@ -372,7 +513,9 @@ fn push_term_data(s: &std::sync::Arc<TermSession>, seq: u64) {
 /// 闸：`verilogViz.terminal.enabled` 现读（关着＝开新会话拒 ALLOW_CLOSED；已开的关/读/写照旧——
 /// 关不掉的门才是真风险，fail-closed 只管「开」）。
 fn terminal_enabled(root: &Path) -> bool {
-    crate::protocol::raw_vv_setting(root, "terminal.enabled").and_then(|v| v.as_bool()).unwrap_or(false)
+    crate::protocol::raw_vv_setting(root, "terminal.enabled")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
 }
 
 const TERMINAL_SETTING: &str = "terminal.enabled";
@@ -383,7 +526,9 @@ fn terminal_setting_values(table: &serde_json::Map<String, Value>) -> [Option<&V
         table.get(TERMINAL_SETTING),
         table.get("verilogViz.terminal.enabled"),
         vv.and_then(|v| v.get(TERMINAL_SETTING)),
-        vv.and_then(|v| v.get("terminal")).and_then(Value::as_object).and_then(|v| v.get("enabled")),
+        vv.and_then(|v| v.get("terminal"))
+            .and_then(Value::as_object)
+            .and_then(|v| v.get("enabled")),
     ]
 }
 
@@ -392,16 +537,32 @@ fn terminal_setting_value(table: &serde_json::Map<String, Value>) -> Option<&Val
 }
 
 fn parse_terminal_settings(src: &str) -> Result<Value, String> {
-    serde_json::from_str(&crate::protocol::strip_jsonc(src.trim_start_matches('\u{feff}')))
-        .map_err(|e| errf("VALUE_REJECTED", format!("工程 .vscode/settings.json 不是合法 JSONC：{e}")))
+    serde_json::from_str(&crate::protocol::strip_jsonc(
+        src.trim_start_matches('\u{feff}'),
+    ))
+    .map_err(|e| {
+        errf(
+            "VALUE_REJECTED",
+            format!("工程 .vscode/settings.json 不是合法 JSONC：{e}"),
+        )
+    })
 }
 
 fn enable_terminal(root: &Path, args: &Value) -> Result<Value, String> {
     if !root.is_absolute() || !root.is_dir() {
-        return Err(errf("BAD_REQUEST", "termControl 启用终端：当前工程根不是盘上的绝对目录"));
+        return Err(errf(
+            "BAD_REQUEST",
+            "termControl 启用终端：当前工程根不是盘上的绝对目录",
+        ));
     }
-    if args.as_object().is_some_and(|o| o.keys().any(|key| key != "op")) {
-        return Err(errf("BAD_ARGS", "termControl 启用终端只收 op：路径与值都由宿主固定，⛔ 前端指定"));
+    if args
+        .as_object()
+        .is_some_and(|o| o.keys().any(|key| key != "op"))
+    {
+        return Err(errf(
+            "BAD_ARGS",
+            "termControl 启用终端只收 op：路径与值都由宿主固定，⛔ 前端指定",
+        ));
     }
     let _guard = crate::protocol::CONFIG_WRITE_LOCK.lock().unwrap();
     let path = root.join(".vscode").join("settings.json");
@@ -409,34 +570,63 @@ fn enable_terminal(root: &Path, args: &Value) -> Result<Value, String> {
     let current = match std::fs::read_to_string(&path) {
         Ok(src) => src,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            format!("{{\n  \"{}.{}\": true\n}}\n", "verilogViz", TERMINAL_SETTING)
+            format!(
+                "{{\n  \"{}.{}\": true\n}}\n",
+                "verilogViz", TERMINAL_SETTING
+            )
         }
-        Err(e) => return Err(errf("HANDLER_ERROR", format!("工程 .vscode/settings.json 读不动：{e}"))),
+        Err(e) => {
+            return Err(errf(
+                "HANDLER_ERROR",
+                format!("工程 .vscode/settings.json 读不动：{e}"),
+            ))
+        }
     };
     let parsed = parse_terminal_settings(&current)?;
-    let table = parsed.as_object()
-        .ok_or_else(|| errf("VALUE_REJECTED", "工程 .vscode/settings.json 顶层要对象——不会覆盖"))?;
+    let table = parsed.as_object().ok_or_else(|| {
+        errf(
+            "VALUE_REJECTED",
+            "工程 .vscode/settings.json 顶层要对象——不会覆盖",
+        )
+    })?;
     for value in terminal_setting_values(table).into_iter().flatten() {
         if value.as_bool().is_none() {
-            return Err(errf("VALUE_REJECTED", "工程 .vscode/settings.json 的 terminal.enabled 要布尔——不会覆盖"));
+            return Err(errf(
+                "VALUE_REJECTED",
+                "工程 .vscode/settings.json 的 terminal.enabled 要布尔——不会覆盖",
+            ));
         }
     }
     let next = crate::protocol::splice_setting_text(&current, TERMINAL_SETTING, &json!(true))?;
     let verified = parse_terminal_settings(&next)?;
-    let verified = verified.as_object()
+    let verified = verified
+        .as_object()
         .ok_or_else(|| errf("HANDLER_ERROR", "启用终端：改完的设置顶层不是对象——没写"))?;
-    if !terminal_setting_value(verified).and_then(Value::as_bool).unwrap_or(false) {
-        return Err(errf("HANDLER_ERROR", "启用终端：设置写进去后读不回 true——没写"));
+    if !terminal_setting_value(verified)
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        return Err(errf(
+            "HANDLER_ERROR",
+            "启用终端：设置写进去后读不回 true——没写",
+        ));
     }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| errf("HANDLER_ERROR", format!("工程 .vscode 目录建不动：{e}")))?;
     }
     crate::protocol::refuse_link_escape(root, &path, "termControl", "写", true)?;
-    crate::snapshots::atomic_write(&path, next.as_bytes())
-        .map_err(|e| errf("HANDLER_ERROR", format!("工程 .vscode/settings.json 写不动：{e}")))?;
+    crate::snapshots::atomic_write(&path, next.as_bytes()).map_err(|e| {
+        errf(
+            "HANDLER_ERROR",
+            format!("工程 .vscode/settings.json 写不动：{e}"),
+        )
+    })?;
     if !terminal_enabled(root) {
-        return Err(errf("HANDLER_ERROR", "启用终端：设置已落盘，但终端门读回仍是关——没假报成功"));
+        return Err(errf(
+            "HANDLER_ERROR",
+            "启用终端：设置已落盘，但终端门读回仍是关——没假报成功",
+        ));
     }
     Ok(json!({ "enabled": true }))
 }
@@ -448,7 +638,10 @@ fn arg_u16(args: &Value, key: &str, default: u16, lo: u16, hi: u16) -> Result<u1
             let n = v.as_u64().filter(|&x| x >= lo as u64 && x <= hi as u64);
             match n {
                 Some(x) => Ok(x as u16),
-                None => Err(errf("BAD_ARGS", format!("termControl 的 {key} 要 {lo}..{hi} 的整数（现读 {v}）"))),
+                None => Err(errf(
+                    "BAD_ARGS",
+                    format!("termControl 的 {key} 要 {lo}..{hi} 的整数（现读 {v}）"),
+                )),
             }
         }
     }
@@ -460,14 +653,24 @@ fn b64e(bytes: &[u8]) -> String {
 }
 fn b64d(s: &str) -> Result<Vec<u8>, String> {
     use base64::Engine;
-    base64::engine::general_purpose::STANDARD.decode(s).map_err(|e| errf("BAD_ARGS", format!("termControl 的 data 不是合法 base64：{e}")))
+    base64::engine::general_purpose::STANDARD
+        .decode(s)
+        .map_err(|e| {
+            errf(
+                "BAD_ARGS",
+                format!("termControl 的 data 不是合法 base64：{e}"),
+            )
+        })
 }
 
 /// 归属校验（RT-32②）：id 在册＋token 对得上才交出会话句柄。缺/错 token＝NOT_APPROVED（凭证对不上＝
 /// 没获批——「不归你」与「不在」是两颗真话，⛔ 叠成一颗 NOT_FOUND）。
 fn own_session(id: u64, args: &Value) -> Result<std::sync::Arc<TermSession>, String> {
     let Some(s) = sessions().lock().unwrap().get(&id).cloned() else {
-        return Err(errf("NOT_FOUND", format!("term#{id} 不在册（已关/从没开过）")));
+        return Err(errf(
+            "NOT_FOUND",
+            format!("term#{id} 不在册（已关/从没开过）"),
+        ));
     };
     let tok = args.get("token").and_then(|v| v.as_str()).unwrap_or("");
     if tok != s.token {
@@ -486,9 +689,25 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
     let t0 = std::time::Instant::now();
     let trace = crate::audit::trace_id();
     let audit = |id: u64, op: &str, verdict: &str, extra: Value| {
-        crate::audit::log_ref(root, "termControl", &format!("term#{id}"), verdict, t0.elapsed().as_micros(), &trace,
-            &json!({ "op": op }).as_object().cloned().map(|mut m| { m.insert("extra".into(), extra); Value::Object(m) }).unwrap_or(json!({})),
-            None, "user", "ui");
+        crate::audit::log_ref(
+            root,
+            "termControl",
+            &format!("term#{id}"),
+            verdict,
+            t0.elapsed().as_micros(),
+            &trace,
+            &json!({ "op": op })
+                .as_object()
+                .cloned()
+                .map(|mut m| {
+                    m.insert("extra".into(), extra);
+                    Value::Object(m)
+                })
+                .unwrap_or(json!({})),
+            None,
+            "user",
+            "ui",
+        );
     };
     match op {
         "enable" => enable_terminal(root, args),
@@ -670,20 +889,25 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
 #[cfg(windows)]
 fn interrupt_foreground_tree(cmd_pid: u32) -> Result<Vec<u32>, String> {
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
     };
     use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
     unsafe {
         let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if snap.is_null() { return Err(errf("HANDLER_ERROR", "进程快照开不了")); }
+        if snap.is_null() {
+            return Err(errf("HANDLER_ERROR", "进程快照开不了"));
+        }
         // 全后代收集（父链多代展开——cmd /c "node a.js & node b.js" 那族也要整树）
-        let mut entries: Vec<(u32, u32)> = Vec::new();   // (pid, ppid)
+        let mut entries: Vec<(u32, u32)> = Vec::new(); // (pid, ppid)
         let mut e: PROCESSENTRY32W = std::mem::zeroed();
         e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
         if Process32FirstW(snap, &mut e) != 0 {
             loop {
                 entries.push((e.th32ProcessID, e.th32ParentProcessID));
-                if Process32NextW(snap, &mut e) == 0 { break; }
+                if Process32NextW(snap, &mut e) == 0 {
+                    break;
+                }
             }
         }
         windows_sys::Win32::Foundation::CloseHandle(snap);
@@ -698,8 +922,10 @@ fn interrupt_foreground_tree(cmd_pid: u32) -> Result<Vec<u32>, String> {
                 }
             }
         }
-        if tree.is_empty() { return Ok(tree); }   // 空闲——调用方照实念「没东西可断」
-        // 深的先杀（子代列表反转＝叶子方向先倒——⛔ 从 cmd 直子先杀让孙代漏成孤儿）
+        if tree.is_empty() {
+            return Ok(tree);
+        } // 空闲——调用方照实念「没东西可断」
+          // 深的先杀（子代列表反转＝叶子方向先倒——⛔ 从 cmd 直子先杀让孙代漏成孤儿）
         for &pid in tree.iter().rev() {
             let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
             if !h.is_null() {
@@ -714,25 +940,40 @@ fn interrupt_foreground_tree(cmd_pid: u32) -> Result<Vec<u32>, String> {
 /// 等退线程：WaitForSingleObject 挡在进程句柄上，死了记退出码（⛔ 轮询）。
 #[cfg(windows)]
 fn spawn_waiter(s: &std::sync::Arc<TermSession>) {
-    use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE};
+    use windows_sys::Win32::System::Threading::{
+        GetExitCodeProcess, WaitForSingleObject, INFINITE,
+    };
     let s2 = s.clone();
     std::thread::spawn(move || {
-        let h = { s2.inner.lock().unwrap().as_ref().map(|w| w.process_h).unwrap_or(0) };
-        if h == 0 { return; }
+        let h = {
+            s2.inner
+                .lock()
+                .unwrap()
+                .as_ref()
+                .map(|w| w.process_h)
+                .unwrap_or(0)
+        };
+        if h == 0 {
+            return;
+        }
         unsafe { WaitForSingleObject(h as _, INFINITE) };
         let mut code = 0u32;
         unsafe { GetExitCodeProcess(h as _, &mut code) };
         *s2.exit_code.lock().unwrap() = Some(code as i32);
         if let Some(app) = APP_HANDLE.get() {
-            let _ = tauri::Emitter::emit(app, "vvh-message", json!({ "vvh": "push", "op": "term-exit", "id": s2.id, "exitCode": code }));
+            let _ = tauri::Emitter::emit(
+                app,
+                "vvh-message",
+                json!({ "vvh": "push", "op": "term-exit", "id": s2.id, "exitCode": code }),
+            );
         }
     });
 }
 
 // ────────────────────────────── 生死证（父会话补充要求④：三条，⛔ 一条） ──────────────────────────────
 
-#[cfg(test)]   // ⚠ ⛔ cfg(all(test, windows))：rustProdDomain 只认这一形——复合形抹不掉＝台架的
-               // fs::write 会混进 writeSites 的生产域普查（曾被当场抓包：term.rs#1/#2 两颗假写点）。
+#[cfg(test)] // ⚠ ⛔ cfg(all(test, windows))：rustProdDomain 只认这一形——复合形抹不掉＝台架的
+             // fs::write 会混进 writeSites 的生产域普查（曾被当场抓包：term.rs#1/#2 两颗假写点）。
 mod tests {
     use super::*;
 
@@ -743,7 +984,11 @@ mod tests {
 
     fn gate_on(root: &Path) {
         std::fs::create_dir_all(root.join(".vscode")).unwrap();
-        std::fs::write(root.join(".vscode/settings.json"), r#"{"verilogViz":{"terminal":{"enabled":true}}}"#).unwrap();
+        std::fs::write(
+            root.join(".vscode/settings.json"),
+            r#"{"verilogViz":{"terminal":{"enabled":true}}}"#,
+        )
+        .unwrap();
     }
     fn fresh_root(tag: &str) -> std::path::PathBuf {
         let r = std::env::temp_dir().join(format!("vv-term-{tag}-{}", crate::audit::trace_id()));
@@ -753,13 +998,27 @@ mod tests {
     }
     fn open(root: &Path) -> (u64, String) {
         let out = term_control(root, &json!({ "op": "open" })).unwrap();
-        (out["id"].as_u64().unwrap(), out["token"].as_str().expect("open 回包带归属凭证（RT-32②）").to_string())
+        (
+            out["id"].as_u64().unwrap(),
+            out["token"]
+                .as_str()
+                .expect("open 回包带归属凭证（RT-32②）")
+                .to_string(),
+        )
     }
     fn write(id: u64, tok: &str, root: &Path, text: &str) {
-        term_control(root, &json!({ "op": "write", "id": id, "token": tok, "data": b64e(text.as_bytes()) })).unwrap();
+        term_control(
+            root,
+            &json!({ "op": "write", "id": id, "token": tok, "data": b64e(text.as_bytes()) }),
+        )
+        .unwrap();
     }
     fn read_all_text(id: u64, tok: &str, root: &Path) -> String {
-        let out = term_control(root, &json!({ "op": "read", "id": id, "token": tok, "since": 0 })).unwrap();
+        let out = term_control(
+            root,
+            &json!({ "op": "read", "id": id, "token": tok, "since": 0 }),
+        )
+        .unwrap();
         let bytes = b64d(out["data"].as_str().unwrap()).unwrap();
         String::from_utf8_lossy(&bytes).into_owned()
     }
@@ -767,8 +1026,12 @@ mod tests {
         let t0 = std::time::Instant::now();
         loop {
             let got = read_all_text(id, tok, root);
-            if got.contains(needle) { return got; }
-            if t0.elapsed().as_millis() as u64 > timeout_ms { panic!("term#{id} 等不到「{needle}」（现读缓冲：{:?}）", got); }
+            if got.contains(needle) {
+                return got;
+            }
+            if t0.elapsed().as_millis() as u64 > timeout_ms {
+                panic!("term#{id} 等不到「{needle}」（现读缓冲：{:?}）", got);
+            }
             std::thread::sleep(std::time::Duration::from_millis(60));
         }
     }
@@ -779,7 +1042,8 @@ mod tests {
     /// `STARTF_USESTDHANDLES`＋三柄全 `INVALID_HANDLE_VALUE` 是命根——父进程带控制台时（cargo 台架就是），
     /// 子进程标准柄照继承父的（横幅/提示符写进我们的 stdout、PTY 管里一颗字节都没有）；
     /// 属性的存在只是「要新控制台时用 PTY」，标准柄不先掐断，cmd 根本轮不到问那句。
-    #[cfg(windows)]   // 起真 cmd＝Windows-only（非 Windows 的 open 如实拒 UNSUPPORTED＝这格在那边恒红）
+    #[cfg(windows)]
+    // 起真 cmd＝Windows-only（非 Windows 的 open 如实拒 UNSUPPORTED＝这格在那边恒红）
     #[test]
     fn term_echo_roundtrip_real_cmd() {
         let _coord = TERM_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
@@ -812,15 +1076,24 @@ mod tests {
         let utf8_echo = "中文变量".as_bytes();
         // 顺带把反向那一路也钉上：echo 命令行里 cmd 把自己的 banner 写出来——不锁码页只锁「不烂」
         let read_raw = |id: u64| -> Vec<u8> {
-            let out = term_control(&root, &json!({ "op": "read", "id": id, "token": tok.as_str(), "since": 0 })).unwrap();
+            let out = term_control(
+                &root,
+                &json!({ "op": "read", "id": id, "token": tok.as_str(), "since": 0 }),
+            )
+            .unwrap();
             b64d(out["data"].as_str().unwrap()).unwrap()
         };
         let t0 = std::time::Instant::now();
         loop {
             let got = read_raw(id);
-            if got.windows(utf8_echo.len()).any(|w| w == utf8_echo) { break; }
-            assert!(t0.elapsed().as_millis() as u64 <= 30_000,
-                "回显里没见到 UTF-8「中文变量」（现读尾部字节：{:02X?}）", &got[got.len().saturating_sub(120)..]);
+            if got.windows(utf8_echo.len()).any(|w| w == utf8_echo) {
+                break;
+            }
+            assert!(
+                t0.elapsed().as_millis() as u64 <= 30_000,
+                "回显里没见到 UTF-8「中文变量」（现读尾部字节：{:02X?}）",
+                &got[got.len().saturating_sub(120)..]
+            );
             std::thread::sleep(std::time::Duration::from_millis(80));
         }
         term_control(&root, &json!({ "op": "close", "id": id, "token": tok })).unwrap();
@@ -840,15 +1113,35 @@ mod tests {
         // 等退场落定（exit_code 由 waiter 写真——read 的 exited 旗标是它的脸）
         let t0 = std::time::Instant::now();
         loop {
-            let out = term_control(&root, &json!({ "op": "read", "id": id, "token": tok, "since": 0 })).unwrap();
-            if out["exited"].as_bool().unwrap_or(false) { break; }
-            assert!(t0.elapsed().as_millis() as u64 <= 30_000, "term#{id} 的 exit 没等到退场");
+            let out = term_control(
+                &root,
+                &json!({ "op": "read", "id": id, "token": tok, "since": 0 }),
+            )
+            .unwrap();
+            if out["exited"].as_bool().unwrap_or(false) {
+                break;
+            }
+            assert!(
+                t0.elapsed().as_millis() as u64 <= 30_000,
+                "term#{id} 的 exit 没等到退场"
+            );
             std::thread::sleep(std::time::Duration::from_millis(80));
         }
-        let w = term_control(&root, &json!({ "op": "write", "id": id, "token": tok, "data": b64e(b"echo x\r\n") })).unwrap_err();
-        assert!(w.starts_with("[API_NOT_FOUND]"), "写已死会话＝NOT_FOUND：{w}");
-        let i = term_control(&root, &json!({ "op": "interrupt", "id": id, "token": tok })).unwrap_err();
-        assert!(i.starts_with("[API_NOT_FOUND]"), "断已死会话＝同一颗码：{i}");
+        let w = term_control(
+            &root,
+            &json!({ "op": "write", "id": id, "token": tok, "data": b64e(b"echo x\r\n") }),
+        )
+        .unwrap_err();
+        assert!(
+            w.starts_with("[API_NOT_FOUND]"),
+            "写已死会话＝NOT_FOUND：{w}"
+        );
+        let i =
+            term_control(&root, &json!({ "op": "interrupt", "id": id, "token": tok })).unwrap_err();
+        assert!(
+            i.starts_with("[API_NOT_FOUND]"),
+            "断已死会话＝同一颗码：{i}"
+        );
         term_control(&root, &json!({ "op": "close", "id": id, "token": tok })).unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -866,7 +1159,10 @@ mod tests {
         assert!(sessions().lock().unwrap().is_empty(), "名册要清");
         unsafe {
             let h = windows_sys::Win32::System::Threading::OpenProcess(
-                windows_sys::Win32::System::Threading::PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+                windows_sys::Win32::System::Threading::PROCESS_QUERY_LIMITED_INFORMATION,
+                0,
+                pid,
+            );
             if !h.is_null() {
                 // 句柄开得出＝还没死透？再验退出码（STILL_ACTIVE＝真活着）
                 let mut code = 0u32;
@@ -888,7 +1184,9 @@ mod tests {
         let handle_count = || unsafe {
             let mut n = 0u32;
             windows_sys::Win32::System::Threading::GetProcessHandleCount(
-                windows_sys::Win32::System::Threading::GetCurrentProcess(), &mut n);
+                windows_sys::Win32::System::Threading::GetCurrentProcess(),
+                &mut n,
+            );
             n
         };
         let base = handle_count();
@@ -900,7 +1198,12 @@ mod tests {
         // 读/等退线程是守护性的（它们随管道 EOF 落）——给它一拍收敛窗再量句柄
         std::thread::sleep(std::time::Duration::from_millis(800));
         let after = handle_count();
-        assert!(after <= base + 16, "句柄数涨了 {} → {}（50 轮开关系列漏）", base, after);
+        assert!(
+            after <= base + 16,
+            "句柄数涨了 {} → {}（50 轮开关系列漏）",
+            base,
+            after
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -926,7 +1229,10 @@ mod tests {
         assert_eq!(out, json!({ "enabled": true }));
         assert!(terminal_enabled(&root));
         let parsed = parse_terminal_settings(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(terminal_setting_value(parsed.as_object().unwrap()), Some(&json!(true)));
+        assert_eq!(
+            terminal_setting_value(parsed.as_object().unwrap()),
+            Some(&json!(true))
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -961,8 +1267,12 @@ mod tests {
             for src in [
                 format!(r#"{{"terminal.enabled":{bad},"editor.fontSize":18}}"#),
                 format!(r#"{{"verilogViz.terminal.enabled":{bad},"editor.fontSize":18}}"#),
-                format!(r#"{{"verilogViz":{{"terminal.enabled":{bad},"keep":true}},"editor.fontSize":18}}"#),
-                format!(r#"{{"verilogViz":{{"terminal":{{"enabled":{bad}}},"keep":true}},"editor.fontSize":18}}"#),
+                format!(
+                    r#"{{"verilogViz":{{"terminal.enabled":{bad},"keep":true}},"editor.fontSize":18}}"#
+                ),
+                format!(
+                    r#"{{"verilogViz":{{"terminal":{{"enabled":{bad}}},"keep":true}},"editor.fontSize":18}}"#
+                ),
             ] {
                 let root = fresh_root("enable-type");
                 let path = root.join(".vscode/settings.json");
@@ -1009,7 +1319,10 @@ mod tests {
         let parsed = parse_terminal_settings(&next).unwrap();
         assert_eq!(parsed["editor.fontSize"], json!(18));
         assert_eq!(parsed["custom.keep"]["x"], json!(1));
-        assert_eq!(terminal_setting_value(parsed.as_object().unwrap()), Some(&json!(true)));
+        assert_eq!(
+            terminal_setting_value(parsed.as_object().unwrap()),
+            Some(&json!(true))
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1046,15 +1359,31 @@ mod tests {
         // ① 无 token／错 token＝拒（读/写同尺；⛔ NOT_FOUND——「不归你」与「不在」是两颗真话）
         let no = term_control(&root, &json!({ "op": "read", "id": id })).unwrap_err();
         assert!(no.starts_with("[API_NOT_APPROVED]"), "无凭证读＝拒: {no}");
-        let bad = term_control(&root, &json!({ "op": "write", "id": id, "token": "0000000000000000", "data": b64e(b"x") })).unwrap_err();
+        let bad = term_control(
+            &root,
+            &json!({ "op": "write", "id": id, "token": "0000000000000000", "data": b64e(b"x") }),
+        )
+        .unwrap_err();
         assert!(bad.starts_with("[API_NOT_APPROVED]"), "错凭证写＝拒: {bad}");
         // ② 对凭证＝通
-        let ok = term_control(&root, &json!({ "op": "read", "id": id, "token": tok, "since": 0 })).unwrap();
+        let ok = term_control(
+            &root,
+            &json!({ "op": "read", "id": id, "token": tok, "since": 0 }),
+        )
+        .unwrap();
         assert!(ok["data"].is_string());
         // ③ list：pid/cols/rows 下架（名字够重挂用），凭证⛔ 进名单
         let lst = term_control(&root, &json!({ "op": "list" })).unwrap();
-        let row = lst["sessions"].as_array().unwrap().iter().find(|r| r["id"] == json!(id)).expect("自建那颗在册");
-        assert!(row.get("pid").is_none() && row.get("cols").is_none() && row.get("rows").is_none(), "list 泄字段下架: {row}");
+        let row = lst["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == json!(id))
+            .expect("自建那颗在册");
+        assert!(
+            row.get("pid").is_none() && row.get("cols").is_none() && row.get("rows").is_none(),
+            "list 泄字段下架: {row}"
+        );
         assert!(row.get("token").is_none(), "凭证⛔ 进名单: {row}");
         term_control(&root, &json!({ "op": "close", "id": id, "token": tok })).unwrap();
         let _ = std::fs::remove_dir_all(&root);
@@ -1064,8 +1393,8 @@ mod tests {
     #[test]
     fn term_ring_drops_oldest_with_lost_gap() {
         let mut r = Ring::new(16);
-        r.append(b"0123456789abcdef");   // 满
-        r.append(b"GG");                   // 丢两颗最旧
+        r.append(b"0123456789abcdef"); // 满
+        r.append(b"GG"); // 丢两颗最旧
         let (data, from, lost) = r.read_from(0);
         assert_eq!(String::from_utf8_lossy(&data), "23456789abcdefGG");
         assert_eq!(lost, Some((0, 2)), "丢过的那段要留洞");

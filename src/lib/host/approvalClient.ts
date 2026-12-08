@@ -156,7 +156,10 @@ export function approvalResponseLabel(value: string): string {
  *  fail(err)＝其余失败，原卡位转失败脸（⛔ 静默：人点了「允许」而桥侧干等 540s 才自拒）。 */
 export interface ApprovalReplySettle {
   ok(): void;
+  /** 确定没送达（终态失败）：记结算账，原卡转失败脸。 */
   fail(err: unknown): void;
+  /** 送达与否未知（命令已发出但回执没到／sidecar 未确认）：⛔ 记结算账，卡留可重试位。 */
+  unknown(err: unknown): void;
 }
 
 export interface ApprovalCardOpts {
@@ -226,7 +229,7 @@ function replyErrorText(err: unknown): string {
 
 export function replyInlineApproval(id: string, value: string): void {
   const record = inlineApprovals.get(id);
-  if (!record || record.phase !== 'pending') return;
+  if (!record || (record.phase !== 'pending' && record.phase !== 'error')) return;
   inlineApprovals.set(id, { ...record, phase: 'replying', response: value });
   emitInlineApprovals();
   record.opts.onReply(value, {
@@ -239,6 +242,15 @@ export function replyInlineApproval(id: string, value: string): void {
     fail(err: unknown): void {
       console.error('[审批回执] 落地失败（会话内已显示失败原因，桥侧等超时自拒）：', err);
       markSettled(id);
+      inlineApprovals.set(id, { ...record, phase: 'error', error: replyErrorText(err) });
+      emitInlineApprovals();
+    },
+    unknown(err: unknown): void {
+      // 送达与否未知：⛔ 写结算账（写＝以后不再收这张回执，模型可能还在等）；卡转失败脸但
+      // 保留原按钮可重试（54-1：写入 stdin 成功不等于 sidecar 已处理）。
+      console.error('[审批回执] 未确认送达（卡保留可重试）：', err);
+      const current = inlineApprovals.get(id);
+      if (!current || current.phase !== 'replying') return;
       inlineApprovals.set(id, { ...record, phase: 'error', error: replyErrorText(err) });
       emitInlineApprovals();
     },
@@ -335,13 +347,44 @@ export function installApprovalDock(): void {
  * 三钮照 opencode 应答枚举：reject（拒绝）／once（仅这次）／always（本会话不再问——opencode 按建议
  * pattern 记住，与 MCP 修复线「三档」的"自动审批"是同一族语义，落位由它那侧接管）。
  */
+/** sidecar 处置回执帽：等它把 permission 真送进 server 并回 approval-settled；超时只报「未确认」，⛔ 假收卡。 */
+export const OC_REPLY_ACK_TIMEOUT_MS = 30_000;
+
 export function installOcApprovalDock(): void {
   if (ocInstalled || typeof window === 'undefined') return;
   ocInstalled = true;
+  // approvalId → 正在等 sidecar 处置回执的卡。command resolve 只表示 NDJSON 已写进 stdin，
+  // 真送达以 sidecar 的 approval-settled 为准（54-1：stdin 写入成功⛔ 当已送达）。
+  const awaitingAck = new Map<string, { settle: ApprovalReplySettle; timer: number }>();
+  const finishAck = (approvalId: string): { settle: ApprovalReplySettle; timer: number } | null => {
+    const hit = awaitingAck.get(approvalId);
+    if (!hit) return null;
+    window.clearTimeout(hit.timer);
+    awaitingAck.delete(approvalId);
+    return hit;
+  };
   window.addEventListener('message', (ev: MessageEvent) => {
-    const d = ev.data as { vvh?: string, op?: string, event?: { type?: string; approvalId?: string; tool?: string; title?: string; pattern?: string; facts?: unknown; ocSessionId?: string } } | undefined;
-    if (!d || d.vvh !== 'push' || d.op !== 'agent' || !d.event || d.event.type !== 'approval') return;
+    const d = ev.data as { vvh?: string, op?: string, event?: { type?: string; approvalId?: string; tool?: string; title?: string; pattern?: string; facts?: unknown; ocSessionId?: string; message?: string } } | undefined;
+    if (!d || d.vvh !== 'push' || d.op !== 'agent' || !d.event) return;
     const e = d.event;
+    if (e.type === 'approval-settled') {
+      if (typeof e.approvalId !== 'string' || !e.approvalId) return;
+      const hit = finishAck(e.approvalId);
+      if (hit) { hit.settle.ok(); return; }
+      // 回执晚于前端超时/用户「知道了」：这张卡已不在等账上，但服务端确实已结算。
+      // 补记账并摘掉同名 oc 卡，防 sidecar 重投 approval 时复活鬼卡。
+      const cardId = 'oc-' + e.approvalId;
+      markSettled(cardId);
+      if (inlineApprovals.delete(cardId)) emitInlineApprovals();
+      return;
+    }
+    if (e.type === 'approval-reply-failed') {
+      if (typeof e.approvalId !== 'string' || !e.approvalId) return;
+      const hit = finishAck(e.approvalId);
+      if (hit) hit.settle.unknown(new Error(e.message || t('审批应答没有送达审批服务——超时后会自动拒绝。')));
+      return;
+    }
+    if (e.type !== 'approval') return;
     if (typeof e.approvalId !== 'string' || !e.approvalId) return;
     const cardId = 'oc-' + e.approvalId;
     if (inlineApprovals.has(cardId)) return; // 重复事件⛔ 叠两张
@@ -363,15 +406,24 @@ export function installOcApprovalDock(): void {
       onReply: (value, settle) => {
         // command 失败（sidecar 死/管道断）＝原卡位失败脸（R497 P0-2／wb34：之前只 console 留痕，
         // 屏上无声）；已被 abort 收尸的尸卡点不动＝sidecar 那侧照实出 error 事件，这层只管 invoke 本身的死法。
+        // 54-1：resolve 只算「已写进 stdin」，收卡必须等 sidecar 的 approval-settled（它 await 完
+        // POST /permissions 才发）；等不到只转「未确认」脸并保留按钮，⛔ 提前写 settled 账。
+        const timer = window.setTimeout(() => {
+          const hit = finishAck(e.approvalId!);
+          if (hit) hit.settle.unknown(new Error(t('审批应答没有送达审批服务——超时后会自动拒绝。')));
+        }, OC_REPLY_ACK_TIMEOUT_MS);
+        awaitingAck.set(e.approvalId!, { settle, timer });
         void desktopInvoke('agent_oc_reply', {
           approvalId: e.approvalId,
           response: value,
           ...(e.ocSessionId ? { ocSessionId: e.ocSessionId } : {}),
         })
-          .then(() => settle.ok())
           .catch((err: unknown) => {
             console.error('[oc 审批回执] agent_oc_reply 失败：', err);
-            settle.fail(err);
+            const hit = finishAck(e.approvalId!);
+            if (!hit) return;
+            if (shouldSwallowApprovalReplyError(err)) hit.settle.ok();
+            else hit.settle.unknown(err);
           });
       },
     });

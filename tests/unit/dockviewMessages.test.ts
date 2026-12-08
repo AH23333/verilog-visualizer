@@ -93,9 +93,10 @@ describe('R583 ③：两个方向的混语言都要死（W19 只治了「裸中�
 });
 
 describe('R583 ④：接线与文案主人', () => {
-  it('IdeShell 把表交给官方 prop（⛔ 自造 tab 组件改文案）', () => {
+  it('IdeShell 把表交给官方 prop（⛔ 自造 tab 组件改文案；R1041：表引用必须稳定）', () => {
     const shell = read('src/app/IdeShell.tsx');
-    expect(shell, '<DockviewReact> ⛔ 接 messages 覆盖口').toContain('messages={dockviewMessages()}');
+    expect(shell, '<DockviewReact> 接稳定 messages 表').toContain('messages={dvMessages}');
+    expect(shell, 'messages 用 useMemo 稳定（语言变才换表）').toContain('const dvMessages = useMemo(() => dockviewMessages(), [locale]);');
   });
   it('表内每颗都走 t()（⛔ 硬编码句子＝en 壳直读中文，W19 反向病）', () => {
     const src = read('src/app/dockviewMessages.ts').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');

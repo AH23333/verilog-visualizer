@@ -390,16 +390,26 @@
     {
       "file": "extension/src/customEditors.ts",
       "n": 1,
+      "at": "await writeWithSnapshotFs(document.uri, new TextEncoder().encode(content))",
+      "what": "画布「保存并关闭」代理（doc:save——关闭守卫/换档前把最新正文交宿主当场落盘并回 saved）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "网罩本体；另存根外＝① 支直写",
+      "atNote": "UI-PENDING-61-2 新增（旧形只有 edit 标脏，关闭守卫在扩展壳永远等不到 saved）"
+    },
+    {
+      "file": "extension/src/customEditors.ts",
+      "n": 2,
       "at": "await writeWithSnapshotFs(document.uri, new TextEncoder().encode(document.content))",
       "what": "画布保存（Cmd/Ctrl-S 那颗）",
       "class": "用户文档",
       "net": "done",
       "why": "网罩本体；另存根外＝① 支直写",
-      "atNote": "R280 挂网后新形"
+      "atNote": "R280 挂网后新形；UI-PENDING-61-2 起写后回 saved"
     },
     {
       "file": "extension/src/customEditors.ts",
-      "n": 2,
+      "n": 3,
       "at": "await writeWithSnapshotFs(destination, new TextEncoder().encode(document.content))",
       "what": "画布另存为",
       "class": "用户文档",
@@ -409,7 +419,7 @@
     },
     {
       "file": "extension/src/customEditors.ts",
-      "n": 3,
+      "n": 4,
       "at": "await writeWithSnapshotFs(destination, new TextEncoder().encode(document.content))",
       "what": "宿主 backup token 的落点",
       "class": "编辑器内置备份",
@@ -836,7 +846,7 @@
     {
       "file": "src-tauri/src/search.rs",
       "n": 2,
-      "at": "crate::snapshots::write_with_snapshot(root, &target, &bytes)",
+      "at": "crate::snapshots::write_with_snapshot(root, &target, &before)",
       "what": "undoReplaceBatch：全换撤销的逐档盖回（R501／wb37 §1 修法 2——写前正文从撤销包 .vv/undo-batch/<id>/<rel> 读回；这枪自己也走网＝撤销错了还能再退）",
       "class": "用户文档",
       "net": "done",
@@ -976,6 +986,15 @@
     {
       "file": "src-tauri/src/snapshots.rs",
       "n": 14,
+      "at": "atomic_write(&slot, hash.as_bytes())",
+      "what": "R501 替换后预期正文的指纹槽（<id>.expect/<rel>，撤销盖回前对账——半截指纹＝撤销误判/误拒）",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "包本体同族的对账证据（⛔ 受 KEEP 剪枝；指纹写不成⇒调用方不动盘）"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 15,
       "at": "atomic_write(&slot, bytes)",
       "what": "R507 撤销台账：circuits.editGraph 的改前原字节存进 .vv/undo-edit/<batchId>/<rel>（write_undo_edit_bundle——原子落盘，半截包＝撤销读到截断的「改前」正文 ⛔）",
       "class": "写盘适配器",

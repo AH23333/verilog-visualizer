@@ -12,8 +12,8 @@ mod audit;
 mod canvas_ack;
 mod gates;
 mod mcpserver;
-mod protocol;
 mod partial_write;
+mod protocol;
 mod rollback;
 // 批次 C1：工程内全文搜索（`searchInProject` 臂的实现体——走树/匹配/预算帽全在那颗文件）。
 mod search;
@@ -27,7 +27,10 @@ mod user_tools;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{atomic::{AtomicU64, AtomicUsize, Ordering}, Mutex};
+use std::sync::{
+    atomic::{AtomicU64, AtomicUsize, Ordering},
+    Mutex,
+};
 // R371／#202：watch 事件链（notify 7——Cargo.toml 有选型 why；EventKind/RecursiveMode 进
 // 过滤 helper 与 watch 装点，Watcher trait 是 .watch 方法的家）。
 use notify::{EventKind, RecursiveMode, Watcher};
@@ -49,7 +52,8 @@ impl ProjectLaunch {
 impl Drop for ProjectLaunch {
     fn drop(&mut self) {
         if PROJECT_LAUNCHES.fetch_sub(1, Ordering::SeqCst) == 1
-            && cfg!(debug_assertions) && self.0.webview_windows().is_empty()
+            && cfg!(debug_assertions)
+            && self.0.webview_windows().is_empty()
         {
             self.0.exit(0);
         }
@@ -98,25 +102,39 @@ fn project_command(executable: &Path, root: &Path) -> Command {
 /// 拿到一颗要开的工程目录之后的全部副作用：spawn 新进程・记住"上次工程"・挂 child 等待线程。
 /// 菜单那颗 `open_project`（挑完目录）与首页那颗 `vvh_open_project`（按钮直开）共用这半段——
 /// 两处各写一遍＝"记住上次工程"那一半迟早只在一头修（R355／#202 抽的主人）。
-fn spawn_project(window: &tauri::WebviewWindow, opened: PathBuf, launch: ProjectLaunch) -> Result<(), String> {
+fn spawn_project(
+    window: &tauri::WebviewWindow,
+    opened: PathBuf,
+    launch: ProjectLaunch,
+) -> Result<(), String> {
     let executable = std::env::current_exe().map_err(|e| e.to_string())?;
     // 文档、审批与 MCP 桥持有本进程的根；新工程不能改写这份归属。
-    let mut child = project_command(&executable, &opened).spawn().map_err(|e| e.to_string())?;
+    let mut child = project_command(&executable, &opened)
+        .spawn()
+        .map_err(|e| e.to_string())?;
     // R200／#157＋R357／#202：单值（boot 恢复）与清单（首页「最近工程」）各落各的档。
     // 写不成⛔ 悄悄吞（发版形态下 stderr 没读者）：这一窗照开，但那句话得当面说——用户该知道"下次不会记得"。
     let forgot = match window.app_handle().path().app_config_dir() {
-        Ok(dir) => save_last_project(&dir, &opened).err().or_else(|| push_recent_project(&dir, &opened).err()),
+        Ok(dir) => save_last_project(&dir, &opened)
+            .err()
+            .or_else(|| push_recent_project(&dir, &opened).err()),
         Err(e) => Some(e.to_string()),
     };
     if let Some(error) = forgot {
-        window.dialog().message(format!("这次已经打开，但下次启动不会记得这颗目录：\n{error}"))
+        window
+            .dialog()
+            .message(format!(
+                "这次已经打开，但下次启动不会记得这颗目录：\n{error}"
+            ))
             .parent(window)
             .title("记住上次工程没成功")
             .kind(MessageDialogKind::Warning)
             .show(|_| {});
     }
     std::thread::spawn(move || {
-        if let Err(e) = child.wait() { eprintln!("[vv-host] project process: {e}"); }
+        if let Err(e) = child.wait() {
+            eprintln!("[vv-host] project process: {e}");
+        }
         drop(launch);
     });
     Ok(())
@@ -134,13 +152,17 @@ fn spawn_project(window: &tauri::WebviewWindow, opened: PathBuf, launch: Project
 /// `root` 缺席那一臂（菜单/旧构建回退）仍委托 open_project 的原生框——那条腿 TS 拿不到具体目录，框就是它的回执。
 #[tauri::command]
 fn vvh_open_project(window: tauri::WebviewWindow, root: Option<String>) -> Result<(), String> {
-    let Some(dir) = root else { open_project(window); return Ok(()); };
+    let Some(dir) = root else {
+        open_project(window);
+        return Ok(());
+    };
     let path = PathBuf::from(&dir);
     if !path.is_dir() {
         return Err(format!("那颗目录不在盘上，没法开：\n{dir}"));
     }
     let launch = ProjectLaunch::new(window.app_handle().clone());
-    spawn_project(&window, path, launch).map_err(|error| format!("工程未能打开，原窗口不受影响。\n{error}"))
+    spawn_project(&window, path, launch)
+        .map_err(|error| format!("工程未能打开，原窗口不受影响。\n{error}"))
 }
 
 /// R666b（D3・IDE 基线轻罪「无新窗口命令」的正主腿）：VS Code `New Window`＝**净态**空窗——
@@ -187,7 +209,9 @@ fn vvh_window_control(
             if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
                 return Err("resize 尺寸必须是正数".to_string());
             }
-            window.set_size(tauri::LogicalSize::new(width, height)).map_err(|e| e.to_string())
+            window
+                .set_size(tauri::LogicalSize::new(width, height))
+                .map_err(|e| e.to_string())
         }
         // P5-6（前端线点单）：真全屏——Zen 布局那侧此前是「隐藏界面元素」的假全屏。toggle 与 maximize 同形；
         // 校验面＝前端线的 ideShell 钉（command 面⛔ 进 RPC 名册的纪律不变；这臂与既有三臂同构）。
@@ -203,24 +227,39 @@ fn vvh_window_control(
 }
 
 fn open_project(window: tauri::WebviewWindow) {
-    let root = window.state::<AppState>().project_dir.lock().unwrap().clone();
+    let root = window
+        .state::<AppState>()
+        .project_dir
+        .lock()
+        .unwrap()
+        .clone();
     eprintln!("[vv-host] open_project enter: root={}", root.display());
     let launch = ProjectLaunch::new(window.app_handle().clone());
-    window.dialog().file()
+    window
+        .dialog()
+        .file()
         // R336 真机实锤：⛔ set_parent——rfd 0.16.1 的 IFileDialog::Show 在异线程拿跨线程 owner 会永挂
         // （框不开・回调不来・无报错；真机 WM_COMMAND 触发后探针只到 enter、框不出，摘掉即开）。
         .set_directory(root)
         .set_title("在新窗口打开工程")
         .pick_folder(move |selected| {
-            eprintln!("[vv-host] open_project pick callback: selected={}", selected.is_some());
-            let Some(selected) = selected else { drop(launch); return; };
+            eprintln!(
+                "[vv-host] open_project pick callback: selected={}",
+                selected.is_some()
+            );
+            let Some(selected) = selected else {
+                drop(launch);
+                return;
+            };
             let result = (|| -> Result<PathBuf, String> {
                 selected.into_path().map_err(|e| e.to_string())
             })();
             match result {
                 Ok(opened) => {
                     if let Err(error) = spawn_project(&window, opened, launch) {
-                        window.dialog().message(format!("工程未能打开，原窗口不受影响。\n{error}"))
+                        window
+                            .dialog()
+                            .message(format!("工程未能打开，原窗口不受影响。\n{error}"))
                             .parent(&window)
                             .title("打开工程失败")
                             .kind(MessageDialogKind::Error)
@@ -229,7 +268,9 @@ fn open_project(window: tauri::WebviewWindow) {
                 }
                 Err(error) => {
                     drop(launch);
-                    window.dialog().message(format!("工程未能打开，原窗口不受影响。\n{error}"))
+                    window
+                        .dialog()
+                        .message(format!("工程未能打开，原窗口不受影响。\n{error}"))
                         .parent(&window)
                         .title("打开工程失败")
                         .kind(MessageDialogKind::Error)
@@ -256,7 +297,9 @@ fn last_project_file(config_dir: &Path) -> PathBuf {
 // 比 VS Code 的 restored-bounds 账低一档；轻罪面先咬合主案（跨工程串尺寸），细账挂观察。
 
 fn window_state_key(root: Option<&Path>) -> String {
-    let Some(p) = root else { return "none".to_string() };
+    let Some(p) = root else {
+        return "none".to_string();
+    };
     let s = p.to_string_lossy().to_lowercase();
     let mut h: u64 = 0xcbf29ce484222325;
     for b in s.as_bytes() {
@@ -281,24 +324,36 @@ fn save_window_state(config_dir: &Path, key: &str, window: &tauri::Window) -> Re
         "fullscreen": window.is_fullscreen().unwrap_or(false),
     })
     .to_string();
-    std::fs::write(window_state_file(config_dir, key), body).map_err(|e| format!("写窗账档失败：{e}"))
+    std::fs::write(window_state_file(config_dir, key), body)
+        .map_err(|e| format!("写窗账档失败：{e}"))
 }
 
 /// 开机铺账：档不在/读崩/缺键＝不摆（初始形归 tauri.conf）。全程 best-effort（⛔ 拦启动）。
 fn restore_window_geometry(window: &tauri::WebviewWindow, config_dir: &Path, key: &str) {
-    let Ok(raw) = std::fs::read_to_string(window_state_file(config_dir, key)) else { return };
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) else { return };
-    let (Some(x), Some(y)) = (v["x"].as_i64(), v["y"].as_i64()) else { return };
-    let (Some(w), Some(h)) = (v["width"].as_u64(), v["height"].as_u64()) else { return };
+    let Ok(raw) = std::fs::read_to_string(window_state_file(config_dir, key)) else {
+        return;
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return;
+    };
+    let (Some(x), Some(y)) = (v["x"].as_i64(), v["y"].as_i64()) else {
+        return;
+    };
+    let (Some(w), Some(h)) = (v["width"].as_u64(), v["height"].as_u64()) else {
+        return;
+    };
     let _ = window.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
     // 守卫②：账上落点要落得进某块在连屏（留 40px 头缘带可抓——全负也认＝贴边）。
-    let on_screen = window.available_monitors().map(|ms| {
-        ms.iter().any(|m| {
-            let (mx, my) = (i64::from(m.position().x), i64::from(m.position().y));
-            let (mw, mh) = (i64::from(m.size().width), i64::from(m.size().height));
-            x >= mx - 40 && x <= mx + mw - 40 && y >= my - 40 && y <= my + mh - 40
+    let on_screen = window
+        .available_monitors()
+        .map(|ms| {
+            ms.iter().any(|m| {
+                let (mx, my) = (i64::from(m.position().x), i64::from(m.position().y));
+                let (mw, mh) = (i64::from(m.size().width), i64::from(m.size().height));
+                x >= mx - 40 && x <= mx + mw - 40 && y >= my - 40 && y <= my + mh - 40
+            })
         })
-    }).unwrap_or(false);
+        .unwrap_or(false);
     if on_screen {
         let _ = window.set_position(tauri::PhysicalPosition::new(x as i32, y as i32));
     }
@@ -311,9 +366,11 @@ fn restore_window_geometry(window: &tauri::WebviewWindow, config_dir: &Path, key
     }
 }
 
-fn save_last_project(config_dir: &Path, root: &Path) -> Result<(), String> {    std::fs::create_dir_all(config_dir).map_err(|e| format!("建配置目录失败：{e}"))?;
+fn save_last_project(config_dir: &Path, root: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(config_dir).map_err(|e| format!("建配置目录失败：{e}"))?;
     let body = serde_json::json!({ "projectDir": root.to_string_lossy() }).to_string();
-    std::fs::write(last_project_file(config_dir), body).map_err(|e| format!("写那颗配置档失败：{e}"))
+    std::fs::write(last_project_file(config_dir), body)
+        .map_err(|e| format!("写那颗配置档失败：{e}"))
 }
 
 /// 读不到／读成半截／那颗目录已经不在盘上——一律 `None`＝当作没记住（⛔ 拿一颗消失的工程启动）。
@@ -342,13 +399,17 @@ fn recent_projects_file(config_dir: &Path) -> PathBuf {
 fn load_recent_projects(config_dir: &Path) -> Vec<String> {
     let raw = std::fs::read_to_string(recent_projects_file(config_dir))
         .unwrap_or_else(|_| "{ \"projects\": [] }".to_string());
-    let parsed: serde_json::Value = serde_json::from_str(&raw).unwrap_or(serde_json::json!({ "projects": [] }));
-    parsed.get("projects")
+    let parsed: serde_json::Value =
+        serde_json::from_str(&raw).unwrap_or(serde_json::json!({ "projects": [] }));
+    parsed
+        .get("projects")
         .and_then(|v| v.as_array())
-        .map(|a| a.iter()
-            .filter_map(|x| x.as_str().map(|s| s.to_string()))
-            .filter(|p| PathBuf::from(p).is_dir())
-            .collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                .filter(|p| PathBuf::from(p).is_dir())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -361,7 +422,8 @@ fn push_recent_project(config_dir: &Path, root: &Path) -> Result<(), String> {
     list.insert(0, opened);
     list.truncate(RECENT_PROJECTS_CAP);
     let body = serde_json::json!({ "projects": list }).to_string();
-    std::fs::write(recent_projects_file(config_dir), body).map_err(|e| format!("写最近工程档失败：{e}"))
+    std::fs::write(recent_projects_file(config_dir), body)
+        .map_err(|e| format!("写最近工程档失败：{e}"))
 }
 
 /// 首页「最近工程」区的数据通道（R357／#202）——command 面（同 `vvh_open_project` 那颗判：
@@ -377,7 +439,8 @@ fn vvh_recent_projects(app: tauri::AppHandle) -> Vec<String> {
 /// 启动根是哪一种下落——界面要跟着说人话，⛔ 让用户自己猜"为什么我看到的是安装目录"。
 /// 这颗 once 由 `setup` 在窗口起来之前钉死，`protocol::status_json` 读它（⛔ 再开一颗 RPC 面：
 /// 同一颗姿态回包多带两键就够，两壳同键＝§4 老纪律）。
-pub(crate) static STARTUP_ROOT_SOURCE: std::sync::Mutex<Option<RootSource>> = std::sync::Mutex::new(None);
+pub(crate) static STARTUP_ROOT_SOURCE: std::sync::Mutex<Option<RootSource>> =
+    std::sync::Mutex::new(None);
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum RootSource {
@@ -394,7 +457,11 @@ pub enum RootSource {
 
 /// 纯函数（两颗路径**由调用方归一化后**交进来，这颗⛔ 碰盘）。
 /// 规矩＝**显式给的 cwd 永远优先**：⛔ 让"上次工程"顶掉用户在命令行或新窗里挑的那颗。
-pub fn resolve_startup_root(cwd: &Path, exe_dir: &Path, saved: Option<&Path>) -> (PathBuf, RootSource) {
+pub fn resolve_startup_root(
+    cwd: &Path,
+    exe_dir: &Path,
+    saved: Option<&Path>,
+) -> (PathBuf, RootSource) {
     if cwd != exe_dir {
         return (cwd.to_path_buf(), RootSource::LaunchedWith);
     }
@@ -487,7 +554,10 @@ fn watched_path_is_noise(p: &Path) -> bool {
         let name = a.file_name().and_then(|n| n.to_str()).unwrap_or("");
         // 显式名册（⛔ is_excluded_dir_name——那颗把一切点前缀算排除，会误伤 .vscode/settings.json
         // 的配置重载与 .gitignore 这类真用户档）：.vv/.git 两颗账目/元数据目录＋构建产物/依赖三颗。
-        matches!(name.to_ascii_lowercase().as_str(), ".vv" | ".git" | "node_modules" | "dist" | "target")
+        matches!(
+            name.to_ascii_lowercase().as_str(),
+            ".vv" | ".git" | "node_modules" | "dist" | "target"
+        )
     })
 }
 
@@ -508,9 +578,13 @@ fn watch_event_flags(event: &notify::Event) -> (bool, bool) {
     let mut has_clean = false;
     let mut has_table = false;
     for p in &event.paths {
-        if watched_path_is_noise(p) { continue; }
+        if watched_path_is_noise(p) {
+            continue;
+        }
         has_clean = true;
-        if is_table_overlay_path(p) { has_table = true; }
+        if is_table_overlay_path(p) {
+            has_table = true;
+        }
     }
     (has_clean, has_table)
 }
@@ -519,7 +593,10 @@ fn watch_event_flags(event: &notify::Event) -> (bool, bool) {
 /// 会真发——「读→刷新→再读」的死循环要从事件族上掐死（Windows 的 ReadDirectoryChangesW 本就
 /// 不报读，这颗是跨平台防御；读清单/读文档⇒fsChanged⇒再读的那种环就断在这）。
 fn watched_event_is_change(kind: &EventKind) -> bool {
-    matches!(kind, EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_))
+    matches!(
+        kind,
+        EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
+    )
 }
 
 /// 合并窗的纯芯（`now` 由调用方注入——单测⏱ 免真睡；真实收账循环喂 Instant::now()）。
@@ -573,7 +650,7 @@ fn run_watch_loop(
     on_table: impl Fn(),
 ) {
     let mut window = MergeWindow { opened_at: None };
-    let mut table_hit = false;   // N1：窗内攒"摸过表"，到点随通用拍之后另腿一发
+    let mut table_hit = false; // N1：窗内攒"摸过表"，到点随通用拍之后另腿一发
     loop {
         match rx.recv() {
             Ok(Ok(event)) => {
@@ -606,7 +683,10 @@ fn run_watch_loop(
                 Ok(Ok(ev)) => {
                     // N1：窗内后续事件不再囫囵吞——别的档照常并账，摸表的照攒。
                     if watched_event_is_change(&ev.kind) {
-                        table_hit |= ev.paths.iter().any(|p| !watched_path_is_noise(p) && is_table_overlay_path(p));
+                        table_hit |= ev
+                            .paths
+                            .iter()
+                            .any(|p| !watched_path_is_noise(p) && is_table_overlay_path(p));
                     }
                 }
                 // E11 同病同修：窗内 Err＝窗里也可能丢了事件——table_hit 保守抬起（内容未知）。
@@ -654,12 +734,17 @@ impl ProjectWatcher {
 /// N1（卷八十 第五掘）：表拍另腿——事件路径里命中 `.verilogviz.json`（绑定表本体）时，
 /// 除通用 `on_change` 那一发外另点 `on_table`（生产接线＝emit bindingsChanged）：doc 窗折叠视图
 /// 只认专推拍不认通用拍，手编表保存缺这条腿＝"改得动看不见"（卷七十三 N1 的病）。
-fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static, on_table: impl Fn() + Send + 'static) -> Result<ProjectWatcher, String> {
+fn spawn_project_watcher(
+    root: PathBuf,
+    on_change: impl Fn() + Send + 'static,
+    on_table: impl Fn() + Send + 'static,
+) -> Result<ProjectWatcher, String> {
     let (tx, rx) = std::sync::mpsc::channel::<Result<notify::Event, notify::Error>>();
-    let mut watcher = notify::recommended_watcher(move |res: Result<notify::Event, notify::Error>| {
-        let _ = tx.send(res);
-    })
-    .map_err(|e| format!("recommended_watcher 起不来: {e}"))?;
+    let mut watcher =
+        notify::recommended_watcher(move |res: Result<notify::Event, notify::Error>| {
+            let _ = tx.send(res);
+        })
+        .map_err(|e| format!("recommended_watcher 起不来: {e}"))?;
     watcher
         .watch(&root, RecursiveMode::Recursive)
         .map_err(|e| format!("watch 挂不上 {}: {e}", root.display()))?;
@@ -671,6 +756,14 @@ fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static, o
         #[cfg(test)]
         thread: _thread,
     })
+}
+
+/// 工程 watcher 的“当前 .djs 外部改写”一拍：先照旧广播 fsChanged，再让宿主对账当前文档。
+/// 没有这一拍时，watcher 只发 fsChanged（前端只刷树），doc revert 只在某些 RPC 后才补算——
+/// 外部改写 .djs 在用户下一次操作前完全看不见（真窗复验：改标签后画布仍持旧值）。
+fn refresh_current_doc_on_project_change(app: &tauri::AppHandle) {
+    let state = app.state::<AppState>();
+    protocol::refresh_current_doc_if_changed(app, &state);
 }
 
 // ── §6-B：同进程内换根（「在本窗口打开」的真能力）────────────────────────────────
@@ -701,10 +794,16 @@ struct RootSwapOutcome {
 /// 拒单小码打头＋可读文案（诚实信封：前端拿小码分支，⛔ 只给一串字——Lingxi 同款）。
 fn validate_new_root(root: &Path) -> Result<(), String> {
     if !root.exists() {
-        return Err(format!("root-not-readable: 那颗目录不在盘上：{}", root.display()));
+        return Err(format!(
+            "root-not-readable: 那颗目录不在盘上：{}",
+            root.display()
+        ));
     }
     if !root.is_dir() {
-        return Err(format!("root-not-directory: 那不是一颗目录：{}", root.display()));
+        return Err(format!(
+            "root-not-directory: 那不是一颗目录：{}",
+            root.display()
+        ));
     }
     std::fs::read_dir(root)
         .map_err(|e| format!("root-not-readable: 目录读不开（权限不足？）：{e}"))?;
@@ -742,7 +841,9 @@ fn swap_root_core(
             }
             *state.project_watcher.lock().unwrap() = restarted.ok();
             state.project_generation.fetch_add(1, Ordering::SeqCst);
-            return Err(format!("watcher-failed: 新根 watcher 起不来，已回滚保留旧根：{e}"));
+            return Err(format!(
+                "watcher-failed: 新根 watcher 起不来，已回滚保留旧根：{e}"
+            ));
         }
     };
     *state.project_watcher.lock().unwrap() = Some(new_watcher);
@@ -751,7 +852,12 @@ fn swap_root_core(
     let warning = save_last(new_root)
         .err()
         .map(|e| format!("这次已经换过去了，但下次启动不会记得这颗目录：{e}"));
-    Ok(RootSwapOutcome { old_root, new_root: new_root.to_path_buf(), generation, warning })
+    Ok(RootSwapOutcome {
+        old_root,
+        new_root: new_root.to_path_buf(),
+        generation,
+        warning,
+    })
 }
 
 /// R455／backlog §6-B 欠账收口：给 TS 一颗「挑目录把路径带回」的选框命令。旧状态：open_project 的
@@ -765,7 +871,8 @@ fn swap_root_core(
 #[tauri::command(async)]
 fn pick_project_folder(app: tauri::AppHandle) -> Option<String> {
     let root = app.state::<AppState>().project_dir.lock().ok()?.clone();
-    app.dialog().file()
+    app.dialog()
+        .file()
         .set_directory(root)
         .set_title("在本窗口打开工程——挑一颗目录")
         .blocking_pick_folder()
@@ -781,7 +888,11 @@ fn pick_project_folder(app: tauri::AppHandle) -> Option<String> {
 /// user_tools 重装）全是线程安全件（fs/Mutex/emit），挪线程零行为差（ensure 的非主线程先例＝
 /// protocol.rs async 路 `ensure(cwd)`）。唯一 window 件（set_title）派回主线程做，见 Ok 臂。
 #[tauri::command(async)]
-fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_root: String) -> Result<serde_json::Value, String> {
+fn swap_project_root(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    new_root: String,
+) -> Result<serde_json::Value, String> {
     let state = window.state::<AppState>();
     // 归一化（canonicalize＋剥 verbatim）——标题/status/管道名三处吃普通路径，同 setup 那颗 norm。
     let new_root = norm(Path::new(&new_root));
@@ -792,12 +903,25 @@ fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_ro
         &new_root,
         &move |root| {
             let app = app_for_watcher.clone();
-            spawn_project_watcher(root.to_path_buf(), move || {
-                let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "fsChanged" }));
-            }, {
-                let app2 = app_for_watcher.clone();
-                move || { let _ = app2.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "bindingsChanged" })); }
-            })
+            spawn_project_watcher(
+                root.to_path_buf(),
+                move || {
+                    let _ = app.emit(
+                        "vvh-message",
+                        serde_json::json!({ "vvh": "push", "op": "fsChanged" }),
+                    );
+                    refresh_current_doc_on_project_change(&app);
+                },
+                {
+                    let app2 = app_for_watcher.clone();
+                    move || {
+                        let _ = app2.emit(
+                            "vvh-message",
+                            serde_json::json!({ "vvh": "push", "op": "bindingsChanged" }),
+                        );
+                    }
+                },
+            )
         },
         &move |root| match &config_dir {
             Some(dir) => save_last_project(dir, root),
@@ -836,12 +960,19 @@ fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_ro
             term::close_all();
             let r = user_tools::load_project_tools(&done.new_root, &mcpserver::desktop_tool_ids());
             for s in r["skipped"].as_array().cloned().unwrap_or_default() {
-                eprintln!("[user.*] 换根装载跳过 {}：{}", s["name"].as_str().unwrap_or("?"), s["why"].as_str().unwrap_or(""));
+                eprintln!(
+                    "[user.*] 换根装载跳过 {}：{}",
+                    s["name"].as_str().unwrap_or("?"),
+                    s["why"].as_str().unwrap_or("")
+                );
             }
-            let _ = app.emit("vvh-message", serde_json::json!({
-                "vvh": "push", "op": "fsChanged", "kind": "root-swapped",
-                "old": done.old_root, "new": done.new_root, "generation": done.generation,
-            }));
+            let _ = app.emit(
+                "vvh-message",
+                serde_json::json!({
+                    "vvh": "push", "op": "fsChanged", "kind": "root-swapped",
+                    "old": done.old_root, "new": done.new_root, "generation": done.generation,
+                }),
+            );
             Ok(serde_json::json!({
                 "generation": done.generation,
                 "root": done.new_root,
@@ -853,10 +984,13 @@ fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_ro
         }
         Err(why) => {
             let kept = state.project_dir.lock().unwrap().clone();
-            let _ = app.emit("vvh-message", serde_json::json!({
-                "vvh": "push", "op": "fsChanged", "kind": "root-swap-failed",
-                "why": why, "kept": kept,
-            }));
+            let _ = app.emit(
+                "vvh-message",
+                serde_json::json!({
+                    "vvh": "push", "op": "fsChanged", "kind": "root-swap-failed",
+                    "why": why, "kept": kept,
+                }),
+            );
             Err(why)
         }
     }
@@ -866,12 +1000,17 @@ fn main() {
     // panic 兜底·留痕层（任务二）：所有线程的 panic 都落 `.vv/logs/panic-<本地日>.jsonl`＋stderr；
     // RPC 路的信封层兜底在 protocol.rs::rpc_reply 的 catch_unwind（HOST_PANIC）。
     protocol::install_panic_hook();
-    let started_at = normalize_launch_cwd(std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let started_at =
+        normalize_launch_cwd(std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     // #13 P3-e：启动装回工程级 user.*（.vv/tools/）——坏行逐颗 eprintln（⛔ 静默吞）；会话级那批随进程生灭。
     {
         let r = user_tools::load_project_tools(&started_at, &mcpserver::desktop_tool_ids());
         for s in r["skipped"].as_array().cloned().unwrap_or_default() {
-            eprintln!("[user.*] 装载跳过 {}：{}", s["name"].as_str().unwrap_or("?"), s["why"].as_str().unwrap_or(""));
+            eprintln!(
+                "[user.*] 装载跳过 {}：{}",
+                s["name"].as_str().unwrap_or("?"),
+                s["why"].as_str().unwrap_or("")
+            );
         }
     }
 
@@ -905,8 +1044,16 @@ fn main() {
             // R666b（D3 消费臂）：`vvh_new_window` 起的净窗见旗即**不**恢复上次工程——VS Code
             // New Window 语义＝空窗（恢复了＝假净窗，且会把上次工程的 dev 账再裸奔一遍）。
             let blank = std::env::var_os("VV_STARTUP_BLANK").is_some();
-            let saved = if blank { None } else { config_dir.as_deref().and_then(load_last_project) };
-            let (root, source) = resolve_startup_root(&norm(&started_at), &norm(&exe_dir_of_this_process()), saved.as_deref());
+            let saved = if blank {
+                None
+            } else {
+                config_dir.as_deref().and_then(load_last_project)
+            };
+            let (root, source) = resolve_startup_root(
+                &norm(&started_at),
+                &norm(&exe_dir_of_this_process()),
+                saved.as_deref(),
+            );
             *STARTUP_ROOT_SOURCE.lock().unwrap() = Some(source);
             *app.state::<AppState>().project_dir.lock().unwrap() = root.clone();
             // panic 兜底·留痕层的落点根（§6-B 起 project_dir 进程内可变——换根成功那一枪随之更新，
@@ -917,19 +1064,34 @@ fn main() {
             // R371／#202：工程文件 watcher（外部改盘 → fsChanged 推送 → 壳自动刷新）。
             // §6-B 起根可变：watcher 持有点落 AppState.project_watcher，换根＝停旧起新
             // （swap_root_core 同这颗 spawn）。setup 这枪起不来照旧宽容（自动刷新缺席，其余照跑）。
-            match spawn_project_watcher(root.clone(), {
-                let app = app.handle().clone();
-                move || {
-                    let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "fsChanged" }));
+            match spawn_project_watcher(
+                root.clone(),
+                {
+                    let app = app.handle().clone();
+                    move || {
+                        let _ = app.emit(
+                            "vvh-message",
+                            serde_json::json!({ "vvh": "push", "op": "fsChanged" }),
+                        );
+                        refresh_current_doc_on_project_change(&app);
+                    }
+                },
+                {
+                    let app = app.handle().clone();
+                    move || {
+                        let _ = app.emit(
+                            "vvh-message",
+                            serde_json::json!({ "vvh": "push", "op": "bindingsChanged" }),
+                        );
+                    }
+                },
+            ) {
+                Ok(watcher) => {
+                    *app.state::<AppState>().project_watcher.lock().unwrap() = Some(watcher)
                 }
-            }, {
-                let app = app.handle().clone();
-                move || {
-                    let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "bindingsChanged" }));
-                }
-            }) {
-                Ok(watcher) => *app.state::<AppState>().project_watcher.lock().unwrap() = Some(watcher),
-                Err(e) => eprintln!("[vv-host] 工程 watcher 起不来（自动刷新缺席，其余功能不受影响）: {e}"),
+                Err(e) => eprintln!(
+                    "[vv-host] 工程 watcher 起不来（自动刷新缺席，其余功能不受影响）: {e}"
+                ),
             }
             // 2026-11-08 裁断（MCP 桥懒起收口）：setup 暖桥——旧形 ensure 唯一调用点在 run_agent 闭包，
             // 外部 agent 在第一次桌面 agent 跑之前直连＝吃「管道不存在」。三道闸逐字对齐扩展壳
@@ -942,16 +1104,21 @@ fn main() {
             // 系统框给原生菜单住，菜单栏改自绘（标题栏「文件/查看」下拉，真功能）；「在新窗口打开
             // 工程…」那颗的功能由自绘菜单顶上（发 vvh_open_project 无 root＝弹目录框，同路）。
             if let Some(window) = app.get_webview_window("main") {
-                window.set_title(&format!("{} — Verilog Visualizer", root.display()))?;
-                // 什么都没记住那一档：直接把选目录的框摆到用户面前——⛔ 要求他先发现菜单栏里那颗。
-                // R666c（D3 连坐）：`window.new` 的净窗**不摆**——那是用户特意开的空窗（要看欢迎/
-                // 想拖旧档），迎面一颗模态框＝劫持；双击开机没账那一档才自动摆（既有裁量原样）。
-                if source == RootSource::NoProjectChosen && !blank {
-                    open_project(window.clone());
-                }
+                // 未选择工程时停在欢迎页：⛔ 开机自动弹「在新窗口打开工程」选框——首启迎面一颗
+                // 模态框＝劫持；「打开工程文件夹…」入口本来就在欢迎页左侧「开始」区。
+                let title_root = if source == RootSource::NoProjectChosen {
+                    "未选择工程".to_string()
+                } else {
+                    root.display().to_string()
+                };
+                window.set_title(&format!("{title_root} — Verilog Visualizer"))?;
                 // R666c（D-n）：按工程档恢复窗几何（A 工程尺寸不串 B 工程；净窗＝'none' 档）。
                 if let Some(dir) = config_dir.as_deref() {
-                    let key = window_state_key(if source == RootSource::NoProjectChosen { None } else { Some(&root) });
+                    let key = window_state_key(if source == RootSource::NoProjectChosen {
+                        None
+                    } else {
+                        Some(&root)
+                    });
                     restore_window_geometry(&window, dir, &key);
                 }
             }
@@ -962,24 +1129,67 @@ fn main() {
             // 分档＝换根后的生效根（换根关窗落新根档——VS Code per-workspace 同款）；
             // 开机即净态且没换过根 ⇒ 'none' 档（同 setup 恢复那颗键的主人）。
             if let tauri::WindowEvent::CloseRequested { .. } = event {
-                let Some(dir) = window.app_handle().path().app_config_dir().ok() else { return };
-                let blank = matches!(*STARTUP_ROOT_SOURCE.lock().unwrap(), Some(RootSource::NoProjectChosen));
-                let swapped = matches!(*STARTUP_ROOT_SOURCE.lock().unwrap(), Some(RootSource::SwappedIn));
-                let root = if blank && !swapped { None } else { Some(window.state::<AppState>().project_dir.lock().unwrap().clone()) };
-                if let Err(e) = save_window_state(&dir, &window_state_key(root.as_deref()), window) {
+                let Some(dir) = window.app_handle().path().app_config_dir().ok() else {
+                    return;
+                };
+                let blank = matches!(
+                    *STARTUP_ROOT_SOURCE.lock().unwrap(),
+                    Some(RootSource::NoProjectChosen)
+                );
+                let swapped = matches!(
+                    *STARTUP_ROOT_SOURCE.lock().unwrap(),
+                    Some(RootSource::SwappedIn)
+                );
+                let root = if blank && !swapped {
+                    None
+                } else {
+                    Some(
+                        window
+                            .state::<AppState>()
+                            .project_dir
+                            .lock()
+                            .unwrap()
+                            .clone(),
+                    )
+                };
+                if let Err(e) = save_window_state(&dir, &window_state_key(root.as_deref()), window)
+                {
                     eprintln!("[vv-host] 窗几何落账没写成: {e}");
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_new_window, vvh_recent_projects, vvh_window_control, swap_project_root, pick_project_folder, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_run_state, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_branch, agent_oc::agent_oc_fork_thread, agent_oc::agent_oc_delete_thread, agent_oc::agent_oc_models, agent_oc::agent_oc_test_connection, agent::agent_test_connection])
+        .invoke_handler(tauri::generate_handler![
+            protocol::vvh_request,
+            vvh_open_project,
+            vvh_new_window,
+            vvh_recent_projects,
+            vvh_window_control,
+            swap_project_root,
+            pick_project_folder,
+            agent_oc::agent_oc_reply,
+            agent_oc::agent_oc_abort,
+            agent_oc::agent_oc_run_state,
+            agent_oc::agent_oc_checkpoints,
+            agent_oc::agent_oc_rewind,
+            agent_oc::agent_oc_branch,
+            agent_oc::agent_oc_fork_thread,
+            agent_oc::agent_oc_delete_thread,
+            agent_oc::agent_oc_models,
+            agent_oc::agent_oc_test_connection,
+            agent::agent_test_connection
+        ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
-            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
+            if let tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } = event
+            {
                 // P5-7：退出路径＝终端整册收（Job Object 已是保险丝，这一发是正常序——先收再死）。
                 term::close_all();
                 // tauri dev 监管此进程；仅关原窗时为新工程保留 Vite，显式退出仍放行。
-                if cfg!(debug_assertions) && PROJECT_LAUNCHES.load(Ordering::SeqCst) > 0
+                if cfg!(debug_assertions)
+                    && PROJECT_LAUNCHES.load(Ordering::SeqCst) > 0
                     && app.webview_windows().is_empty()
                 {
                     api.prevent_exit();
@@ -1003,7 +1213,9 @@ mod project_tests {
         let handles = || unsafe {
             let mut n = 0u32;
             windows_sys::Win32::System::Threading::GetProcessHandleCount(
-                windows_sys::Win32::System::Threading::GetCurrentProcess(), &mut n);
+                windows_sys::Win32::System::Threading::GetCurrentProcess(),
+                &mut n,
+            );
             n
         };
         // 暖机一颗再落基线（notify 首起把驱动面热了）
@@ -1019,11 +1231,16 @@ mod project_tests {
         // 800ms 睡死＝抖动假红）——轮询到回基线（≤base+8）为止，5s 收不回来才算真漏。
         let mut after = handles();
         for _ in 0..25 {
-            if after <= base + 8 { break; }
+            if after <= base + 8 {
+                break;
+            }
             std::thread::sleep(std::time::Duration::from_millis(200));
             after = handles();
         }
-        assert!(after <= base + 8, "20 轮 watcher churn 后句柄爬了 {base} → {after}（5s 收不回＝真漏）");
+        assert!(
+            after <= base + 8,
+            "20 轮 watcher churn 后句柄爬了 {base} → {after}（5s 收不回＝真漏）"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1032,9 +1249,20 @@ mod project_tests {
     fn window_state_keys_bucket_by_effective_root() {
         assert_eq!(window_state_key(None), "none");
         let a = window_state_key(Some(Path::new(r"D:\proj\alpha")));
-        assert_eq!(a, window_state_key(Some(Path::new(r"d:\proj\ALPHA"))), "大小写漂移⛔ 串档");
-        assert_ne!(a, window_state_key(Some(Path::new(r"D:\proj\beta"))), "两工程同档＝D-n 原罪");
-        assert!(a.chars().all(|c| c.is_ascii_hexdigit()) && a.len() == 16, "档名走哈希（⛔ 路径字符直进档名）");
+        assert_eq!(
+            a,
+            window_state_key(Some(Path::new(r"d:\proj\ALPHA"))),
+            "大小写漂移⛔ 串档"
+        );
+        assert_ne!(
+            a,
+            window_state_key(Some(Path::new(r"D:\proj\beta"))),
+            "两工程同档＝D-n 原罪"
+        );
+        assert!(
+            a.chars().all(|c| c.is_ascii_hexdigit()) && a.len() == 16,
+            "档名走哈希（⛔ 路径字符直进档名）"
+        );
     }
 
     /// R666c：账本落盘-读回闭环（形状＝restore 吃的四键＋两旗）。
@@ -1046,7 +1274,15 @@ mod project_tests {
         std::fs::write(&f, serde_json::json!({"x": 10, "y": 20, "width": 1280, "height": 800, "maximized": false, "fullscreen": true}).to_string()).unwrap();
         let raw = std::fs::read_to_string(&f).unwrap();
         let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
-        assert_eq!((v["x"].as_i64(), v["y"].as_i64(), v["width"].as_u64(), v["height"].as_u64()), (Some(10), Some(20), Some(1280), Some(800)));
+        assert_eq!(
+            (
+                v["x"].as_i64(),
+                v["y"].as_i64(),
+                v["width"].as_u64(),
+                v["height"].as_u64()
+            ),
+            (Some(10), Some(20), Some(1280), Some(800))
+        );
         assert_eq!(v["fullscreen"].as_bool(), Some(true));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1069,21 +1305,37 @@ mod project_tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // 真目录三颗（load 的 is_dir 过滤要吃得到）＋一颗「会消失的」。
-        let a = dir.join("proj-a"); let b = dir.join("proj-b"); let c = dir.join("proj-c");
+        let a = dir.join("proj-a");
+        let b = dir.join("proj-b");
+        let c = dir.join("proj-c");
         let ghost = dir.join("proj-ghost");
-        for p in [&a, &b, &c, &ghost] { std::fs::create_dir_all(p).unwrap(); }
+        for p in [&a, &b, &c, &ghost] {
+            std::fs::create_dir_all(p).unwrap();
+        }
         // 环形：a→b→a（去重提最前）→c。
-        for p in [&a, &b, &a, &c] { push_recent_project(&dir, p).unwrap(); }
+        for p in [&a, &b, &a, &c] {
+            push_recent_project(&dir, p).unwrap();
+        }
         let list = load_recent_projects(&dir);
-        assert_eq!(list, vec![c.to_string_lossy().to_string(), a.to_string_lossy().to_string(), b.to_string_lossy().to_string()],
-            "最近＝最前，重复颗提位而⛔ 双记");
+        assert_eq!(
+            list,
+            vec![
+                c.to_string_lossy().to_string(),
+                a.to_string_lossy().to_string(),
+                b.to_string_lossy().to_string()
+            ],
+            "最近＝最前，重复颗提位而⛔ 双记"
+        );
         // 消失的颗再读时滤掉。
         std::fs::remove_dir_all(&ghost).unwrap();
-        push_recent_project(&dir, &ghost).unwrap();       // 推一颗刚删的：落盘了但下次读要滤。
-        std::fs::remove_dir_all(&dir.join("recent-projects.json")).unwrap_or(());  // ⚠ ghost 那次已带进档——重推一颗真颗让档回来再看过滤。
+        push_recent_project(&dir, &ghost).unwrap(); // 推一颗刚删的：落盘了但下次读要滤。
+        std::fs::remove_dir_all(&dir.join("recent-projects.json")).unwrap_or(()); // ⚠ ghost 那次已带进档——重推一颗真颗让档回来再看过滤。
         push_recent_project(&dir, &b).unwrap();
         let list = load_recent_projects(&dir);
-        assert!(list.iter().all(|p| PathBuf::from(p).is_dir()), "清单里每颗都得真在盘上");
+        assert!(
+            list.iter().all(|p| PathBuf::from(p).is_dir()),
+            "清单里每颗都得真在盘上"
+        );
         assert!(!list.iter().any(|p| p.contains("ghost")), "消失的颗滤掉");
         // 帽：RECENT_PROJECTS_CAP 颗封顶（多推几颗真目录压过去）。
         for i in 0..(RECENT_PROJECTS_CAP + 3) {
@@ -1091,7 +1343,11 @@ mod project_tests {
             std::fs::create_dir_all(&p).unwrap();
             push_recent_project(&dir, &p).unwrap();
         }
-        assert_eq!(load_recent_projects(&dir).len(), RECENT_PROJECTS_CAP, "清单长度压在帽上");
+        assert_eq!(
+            load_recent_projects(&dir).len(),
+            RECENT_PROJECTS_CAP,
+            "清单长度压在帽上"
+        );
         // 读不到档＝空清单（⛔ 编历史）。
         let empty = std::env::temp_dir().join(format!("vv-recent-missing-{}", audit::trace_id()));
         assert_eq!(load_recent_projects(&empty), Vec::<String>::new());
@@ -1102,7 +1358,10 @@ mod project_tests {
     fn project_launch_uses_selected_root_without_changing_parent() {
         const CHILD_ROOT: &str = "VV_TEST_PROJECT_CHILD_ROOT";
         if let Some(expected) = std::env::var_os(CHILD_ROOT) {
-            assert_eq!(std::env::current_dir().unwrap().canonicalize().unwrap(), PathBuf::from(expected).canonicalize().unwrap());
+            assert_eq!(
+                std::env::current_dir().unwrap().canonicalize().unwrap(),
+                PathBuf::from(expected).canonicalize().unwrap()
+            );
             return;
         }
         let before = std::env::current_dir().unwrap();
@@ -1110,11 +1369,21 @@ mod project_tests {
         let root = test_dir.join("工程 with spaces & symbols");
         std::fs::create_dir_all(&root).unwrap();
         let output = project_command(&std::env::current_exe().unwrap(), &root)
-            .args(["--exact", "project_tests::project_launch_uses_selected_root_without_changing_parent", "--nocapture"])
+            .args([
+                "--exact",
+                "project_tests::project_launch_uses_selected_root_without_changing_parent",
+                "--nocapture",
+            ])
             .env(CHILD_ROOT, &root)
-            .output().unwrap();
+            .output()
+            .unwrap();
         std::fs::remove_dir_all(&test_dir).unwrap();
-        assert!(output.status.success(), "{}\n{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
         assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
         assert_eq!(std::env::current_dir().unwrap(), before);
     }
@@ -1128,16 +1397,28 @@ mod project_tests {
         std::fs::create_dir_all(&src_tauri).unwrap();
         std::fs::write(src_tauri.join("tauri.conf.json"), "{}").unwrap();
         std::fs::write(base.join("package.json"), "{}").unwrap();
-        assert_eq!(normalize_launch_cwd(src_tauri.clone()), base, "有仓库根的 src-tauri 要回到父目录");
+        assert_eq!(
+            normalize_launch_cwd(src_tauri.clone()),
+            base,
+            "有仓库根的 src-tauri 要回到父目录"
+        );
 
         let plain = base.join("plain").join("src-tauri");
         std::fs::create_dir_all(&plain).unwrap();
         std::fs::write(plain.join("tauri.conf.json"), "{}").unwrap();
-        assert_eq!(normalize_launch_cwd(plain.clone()), plain, "父目录没有 package.json 时保持原 cwd");
+        assert_eq!(
+            normalize_launch_cwd(plain.clone()),
+            plain,
+            "父目录没有 package.json 时保持原 cwd"
+        );
 
         let project = base.join("my-project");
         std::fs::create_dir_all(&project).unwrap();
-        assert_eq!(normalize_launch_cwd(project.clone()), project, "普通工程 cwd 原样通过");
+        assert_eq!(
+            normalize_launch_cwd(project.clone()),
+            project,
+            "普通工程 cwd 原样通过"
+        );
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1154,13 +1435,26 @@ mod project_tests {
         }
         // ① 记住→读回：同一颗目录，中间不过任何壳（⛔ 注册表・⛔ 环境变量＝换机器不用搬东西）。
         save_last_project(&config, &project).unwrap();
-        assert_eq!(load_last_project(&config).as_deref(), Some(project.as_path()), "写下去的读不回来＝下次启动等于没记");
+        assert_eq!(
+            load_last_project(&config).as_deref(),
+            Some(project.as_path()),
+            "写下去的读不回来＝下次启动等于没记"
+        );
         // ② 双击（cwd == exe 目录）＋有上次那颗 ⇒ 用上次那颗，并且要说得出"用的是上次"。
-        assert_eq!(resolve_startup_root(&exe_dir, &exe_dir, Some(&project)), (project.clone(), RootSource::LastProject));
+        assert_eq!(
+            resolve_startup_root(&exe_dir, &exe_dir, Some(&project)),
+            (project.clone(), RootSource::LastProject)
+        );
         // ③ 显式给的 cwd 永远优先：⛔ 让"上次工程"顶掉 `pnpm app`／新窗 spawn 那颗（否则换窗就串根）。
-        assert_eq!(resolve_startup_root(&other, &exe_dir, Some(&project)), (other.clone(), RootSource::LaunchedWith));
+        assert_eq!(
+            resolve_startup_root(&other, &exe_dir, Some(&project)),
+            (other.clone(), RootSource::LaunchedWith)
+        );
         // ④ 什么都没记住 ⇒ 仍是 exe 目录，但下落要说"还没选工程"（界面与那颗自动摆出的选目录框都吃这颗字）。
-        assert_eq!(resolve_startup_root(&exe_dir, &exe_dir, None), (exe_dir.clone(), RootSource::NoProjectChosen));
+        assert_eq!(
+            resolve_startup_root(&exe_dir, &exe_dir, None),
+            (exe_dir.clone(), RootSource::NoProjectChosen)
+        );
         // ⑤ 记住的那颗已经不在盘上／档是半截／键是空串 ⇒ 一律当作没记住（⛔ 拿一颗消失的工程启动）。
         let ghost = base.join("gone");
         std::fs::create_dir_all(&ghost).unwrap();
@@ -1168,12 +1462,24 @@ mod project_tests {
         std::fs::create_dir_all(&config2).unwrap();
         save_last_project(&config2, &ghost).unwrap();
         std::fs::remove_dir_all(&ghost).unwrap();
-        assert!(load_last_project(&config2).is_none(), "那颗目录已经没了还说得出＝拿消失的工程启动");
+        assert!(
+            load_last_project(&config2).is_none(),
+            "那颗目录已经没了还说得出＝拿消失的工程启动"
+        );
         std::fs::write(last_project_file(&config2), r#"{"projectDir": "#).unwrap();
-        assert!(load_last_project(&config2).is_none(), "半截档要读成『没记住』，⛔ 抛出去把启动打断");
+        assert!(
+            load_last_project(&config2).is_none(),
+            "半截档要读成『没记住』，⛔ 抛出去把启动打断"
+        );
         std::fs::write(last_project_file(&config2), r#"{"projectDir": ""}"#).unwrap();
-        assert!(load_last_project(&config2).is_none(), "空串那颗键⛔ 算一颗目录");
-        assert!(load_last_project(&base.join("nowhere")).is_none(), "档不在＝没记住，⛔ 报错");
+        assert!(
+            load_last_project(&config2).is_none(),
+            "空串那颗键⛔ 算一颗目录"
+        );
+        assert!(
+            load_last_project(&base.join("nowhere")).is_none(),
+            "档不在＝没记住，⛔ 报错"
+        );
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1182,7 +1488,10 @@ mod project_tests {
         let before = std::env::current_dir().unwrap();
         let root = std::env::temp_dir().join(format!("vv-missing-project-{}", audit::trace_id()));
         assert!(!root.exists());
-        assert!(project_command(&std::env::current_exe().unwrap(), &root).arg("--list").output().is_err());
+        assert!(project_command(&std::env::current_exe().unwrap(), &root)
+            .arg("--list")
+            .output()
+            .is_err());
         assert_eq!(std::env::current_dir().unwrap(), before);
     }
 
@@ -1212,9 +1521,14 @@ mod project_tests {
         while let Some(dir) = stack.pop() {
             for entry in std::fs::read_dir(&dir).unwrap() {
                 let path = entry.unwrap().path();
-                if path.is_dir() { stack.push(path); continue; }
+                if path.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
                 match path.extension().and_then(|e| e.to_str()) {
-                    Some("ts") | Some("tsx") => text.push_str(&std::fs::read_to_string(&path).unwrap()),
+                    Some("ts") | Some("tsx") => {
+                        text.push_str(&std::fs::read_to_string(&path).unwrap())
+                    }
                     _ => {}
                 }
             }
@@ -1225,21 +1539,38 @@ mod project_tests {
             let mut from = 0usize;
             while let Some(rel) = text[from..].find(prefix) {
                 let rest = &text[from + rel + prefix.len()..];
-                let module: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+                let module: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
                 let tail = &rest[module.len()..];
                 let called = !module.is_empty() && tail.starts_with('.') && {
                     let t = &tail[1..];
-                    let method: String = t.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+                    let method: String = t
+                        .chars()
+                        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                        .collect();
                     !method.is_empty() && t[method.len()..].starts_with('(')
                 };
-                if called && !used.contains(&module) { used.push(module); }
+                if called && !used.contains(&module) {
+                    used.push(module);
+                }
                 from += rel + prefix.len();
             }
         }
         // 正件（尺⛔ 聋）：这两颗此刻真在入口 html 里；读不到＝扫描空跑，⛔ 让"全绿"替我编故事。
-        assert!(text.contains("core.invoke('vvh_request'"), "扫描⛔ 读到 `core.invoke('vvh_request'＝入口那张的形状变了或射程漏了");
-        assert!(text.contains("event.listen('vvh-message'"), "扫描⛔ 读到 `event.listen('vvh-message'＝同上");
-        assert!(!used.is_empty(), "扫描⛔ 读到任何 `tauri.<模块>.<方法>(`＝这颗尺在空跑");
+        assert!(
+            text.contains("core.invoke('vvh_request'"),
+            "扫描⛔ 读到 `core.invoke('vvh_request'＝入口那张的形状变了或射程漏了"
+        );
+        assert!(
+            text.contains("event.listen('vvh-message'"),
+            "扫描⛔ 读到 `event.listen('vvh-message'＝同上"
+        );
+        assert!(
+            !used.is_empty(),
+            "扫描⛔ 读到任何 `tauri.<模块>.<方法>(`＝这颗尺在空跑"
+        );
 
         let mut needed: Vec<String> = Vec::new();
         for module in &used {
@@ -1248,26 +1579,39 @@ mod project_tests {
                 "core" | "event" | "window" | "webview" | "path" => "core:default".to_string(),
                 other => format!("{other}:default"),
             };
-            if !needed.contains(&grant) { needed.push(grant); }
+            if !needed.contains(&grant) {
+                needed.push(grant);
+            }
         }
 
         let conf: serde_json::Value = serde_json::from_str(
-            &std::fs::read_to_string(manifest.join("tauri.conf.json")).unwrap()).unwrap();
+            &std::fs::read_to_string(manifest.join("tauri.conf.json")).unwrap(),
+        )
+        .unwrap();
         let mut granted: Vec<String> = Vec::new();
         for name in conf["app"]["security"]["capabilities"].as_array().unwrap() {
-            let file = manifest.join("capabilities").join(format!("{}.json", name.as_str().unwrap()));
-            let cap: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-            for p in cap["permissions"].as_array().unwrap() { granted.push(p.as_str().unwrap().to_string()); }
+            let file = manifest
+                .join("capabilities")
+                .join(format!("{}.json", name.as_str().unwrap()));
+            let cap: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+            for p in cap["permissions"].as_array().unwrap() {
+                granted.push(p.as_str().unwrap().to_string());
+            }
         }
         for want in &needed {
             let plugin = want.split(':').next().unwrap();
             let covered = granted.iter().any(|g| g == want)
-                || granted.iter().any(|g| g.starts_with(&format!("{plugin}:allow")));
+                || granted
+                    .iter()
+                    .any(|g| g.starts_with(&format!("{plugin}:allow")));
             assert!(covered, "webview 按了 `{plugin}` 那一面的 API，而 capabilities 只发到 {granted:?}＝真机那一下会被 ACL 拒掉");
         }
         for got in &granted {
             let plugin = got.split(':').next().unwrap();
-            if plugin == "core" { continue; }
+            if plugin == "core" {
+                continue;
+            }
             assert!(used.iter().any(|m| m == plugin),
                 "capabilities 发了 `{got}`，而 webview 侧⛔ 按得到 `{plugin}.`＝白给前端开一扇门（宿主内调用不吃 ACL，补发⛔ 等于加固）");
         }
@@ -1284,13 +1628,28 @@ mod fs_watch_tests {
     #[test]
     fn strip_verbatim_yields_plain_windows_and_unc_paths() {
         // verbatim 盘形 → 普通盘形（窗口标题/status.projectRoot/管道名回普通路径的正主）。
-        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\D:\工程 x\v")), PathBuf::from(r"D:\工程 x\v"));
+        assert_eq!(
+            strip_verbatim(PathBuf::from(r"\\?\D:\工程 x\v")),
+            PathBuf::from(r"D:\工程 x\v")
+        );
         // UNC verbatim → 普通 UNC（同族剥法——网络盘的 canonicalize 交的就是这形）。
-        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\UNC\server\share\a.v")), PathBuf::from(r"\\server\share\a.v"));
+        assert_eq!(
+            strip_verbatim(PathBuf::from(r"\\?\UNC\server\share\a.v")),
+            PathBuf::from(r"\\server\share\a.v")
+        );
         // 普通两案原样通过（Windows 盘形与 posix 绝对路径——剥错＝把好路径咬坏）。
-        assert_eq!(strip_verbatim(PathBuf::from(r"D:\plain\path")), PathBuf::from(r"D:\plain\path"));
-        assert_eq!(strip_verbatim(PathBuf::from(r"\\server\share\a.v")), PathBuf::from(r"\\server\share\a.v"));
-        assert_eq!(strip_verbatim(PathBuf::from("/home/u/p")), PathBuf::from("/home/u/p"));
+        assert_eq!(
+            strip_verbatim(PathBuf::from(r"D:\plain\path")),
+            PathBuf::from(r"D:\plain\path")
+        );
+        assert_eq!(
+            strip_verbatim(PathBuf::from(r"\\server\share\a.v")),
+            PathBuf::from(r"\\server\share\a.v")
+        );
+        assert_eq!(
+            strip_verbatim(PathBuf::from("/home/u/p")),
+            PathBuf::from("/home/u/p")
+        );
     }
 
     #[test]
@@ -1298,7 +1657,10 @@ mod fs_watch_tests {
         // 不在盘上的路径＝原样落回（canonicalize 失败分支）；带 verbatim 的原串照样剥（纯半颗吃两头）。
         let ghost = PathBuf::from(format!(r"D:\vv-norm-ghost-{}", audit::trace_id()));
         assert_eq!(norm(&ghost), ghost);
-        assert_eq!(norm(Path::new(r"\\?\D:\vv-no-such")), PathBuf::from(r"D:\vv-no-such"));
+        assert_eq!(
+            norm(Path::new(r"\\?\D:\vv-no-such")),
+            PathBuf::from(r"D:\vv-no-such")
+        );
     }
 
     #[cfg(windows)]
@@ -1307,8 +1669,16 @@ mod fs_watch_tests {
         let dir = std::env::temp_dir().join(format!("vv-norm-{}", audit::trace_id()));
         std::fs::create_dir_all(&dir).unwrap();
         let got = norm(&dir);
-        assert!(!got.to_string_lossy().starts_with(r"\\?\"), "verbatim 前缀必须剥掉: {}", got.display());
-        assert_eq!(got, strip_verbatim(dir.canonicalize().unwrap()), "剥完应是同一颗目录（verbatim 的普通形）");
+        assert!(
+            !got.to_string_lossy().starts_with(r"\\?\"),
+            "verbatim 前缀必须剥掉: {}",
+            got.display()
+        );
+        assert_eq!(
+            got,
+            strip_verbatim(dir.canonicalize().unwrap()),
+            "剥完应是同一颗目录（verbatim 的普通形）"
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -1316,14 +1686,53 @@ mod fs_watch_tests {
     fn watch_event_flags_triages_table_overlay_from_generic_change() {
         // N1/卷八十：表拍与通用拍分诊——relevant 旧语义逐字不动，多出的比特只认表名。
         let mk = |segs: &[&str]| segs.iter().map(|s| Path::new(s)).collect::<PathBuf>();
-        let ev = |paths: Vec<PathBuf>, kind: EventKind| notify::Event { kind, paths, attrs: Default::default() };
-        let change = EventKind::Modify(notify::event::ModifyKind::Data(notify::event::DataChange::Content));
-        assert_eq!(watch_event_flags(&ev(vec![mk(&["a.v"])], change.clone())), (true, false), "源码变更＝通用拍，不是表拍");
-        assert_eq!(watch_event_flags(&ev(vec![mk(&[".verilogviz.json"])], change.clone())), (true, true), "表本体＝两闸全开");
-        assert_eq!(watch_event_flags(&ev(vec![mk(&["sub", ".VerilogViz.JSON"])], change.clone())), (true, true), "大小写不区（noise 过滤同款口径）");
-        assert_eq!(watch_event_flags(&ev(vec![mk(&["node_modules", "x", ".verilogviz.json"])], change.clone())), (false, false), "噪声目录的表⛔ 惊动任何腿");
-        assert_eq!(watch_event_flags(&ev(vec![mk(&["a.v"]), mk(&[".verilogviz.json"])], change.clone())), (true, true), "混合事件＝通用+表各攒");
-        assert_eq!(watch_event_flags(&ev(vec![mk(&["a.v"])], EventKind::Access(notify::event::AccessKind::Read))), (false, false), "读拍⛔ 报读（掐环闸同颗）");
+        let ev = |paths: Vec<PathBuf>, kind: EventKind| notify::Event {
+            kind,
+            paths,
+            attrs: Default::default(),
+        };
+        let change = EventKind::Modify(notify::event::ModifyKind::Data(
+            notify::event::DataChange::Content,
+        ));
+        assert_eq!(
+            watch_event_flags(&ev(vec![mk(&["a.v"])], change.clone())),
+            (true, false),
+            "源码变更＝通用拍，不是表拍"
+        );
+        assert_eq!(
+            watch_event_flags(&ev(vec![mk(&[".verilogviz.json"])], change.clone())),
+            (true, true),
+            "表本体＝两闸全开"
+        );
+        assert_eq!(
+            watch_event_flags(&ev(vec![mk(&["sub", ".VerilogViz.JSON"])], change.clone())),
+            (true, true),
+            "大小写不区（noise 过滤同款口径）"
+        );
+        assert_eq!(
+            watch_event_flags(&ev(
+                vec![mk(&["node_modules", "x", ".verilogviz.json"])],
+                change.clone()
+            )),
+            (false, false),
+            "噪声目录的表⛔ 惊动任何腿"
+        );
+        assert_eq!(
+            watch_event_flags(&ev(
+                vec![mk(&["a.v"]), mk(&[".verilogviz.json"])],
+                change.clone()
+            )),
+            (true, true),
+            "混合事件＝通用+表各攒"
+        );
+        assert_eq!(
+            watch_event_flags(&ev(
+                vec![mk(&["a.v"])],
+                EventKind::Access(notify::event::AccessKind::Read)
+            )),
+            (false, false),
+            "读拍⛔ 报读（掐环闸同颗）"
+        );
     }
 
     // ── 过滤 helpers ──────────────────────────────────────────────────────────
@@ -1336,7 +1745,10 @@ mod fs_watch_tests {
         assert!(watched_path_is_noise(&mk(&["target", "debug", "foo.rs"])));
         assert!(watched_path_is_noise(&mk(&["node_modules", "x", "y.js"])));
         assert!(watched_path_is_noise(&mk(&["dist", "app.html"])));
-        assert!(!watched_path_is_noise(&mk(&[".vscode", "settings.json"])), "settings 重载要能触发刷新");
+        assert!(
+            !watched_path_is_noise(&mk(&[".vscode", "settings.json"])),
+            "settings 重载要能触发刷新"
+        );
         assert!(!watched_path_is_noise(&mk(&[".gitignore"])));
         assert!(!watched_path_is_noise(&mk(&["src", "main.rs"])));
     }
@@ -1344,11 +1756,22 @@ mod fs_watch_tests {
     #[test]
     fn noise_filter_matches_whole_segments_only() {
         // .vv/.git 任一层都算噪（自家账目与版本控制——自写自触发死循环的正主）。
-        for p in [".vv/audit/trace.jsonl", ".git/objects/ab/cd", "sub/.vv/x", "a/b/.git/config"] {
+        for p in [
+            ".vv/audit/trace.jsonl",
+            ".git/objects/ab/cd",
+            "sub/.vv/x",
+            "a/b/.git/config",
+        ] {
             assert!(watched_path_is_noise(Path::new(p)), "{p} 该算噪");
         }
         // 段相等才咬：.gitignore/.vvc/普通源码都⛔ 陪葬（前缀 indexOf 形会把这批误杀）。
-        for p in [".gitignore", ".vvc", "top.v", ".gitmodules", "docs/.github.md"] {
+        for p in [
+            ".gitignore",
+            ".vvc",
+            "top.v",
+            ".gitmodules",
+            "docs/.github.md",
+        ] {
             assert!(!watched_path_is_noise(Path::new(p)), "{p} ⛔ 算噪");
         }
     }
@@ -1356,11 +1779,23 @@ mod fs_watch_tests {
     #[test]
     fn change_filter_admits_write_families_and_denies_reads() {
         use notify::event::{AccessKind, CreateKind, DataChange, ModifyKind, RemoveKind};
-        assert!(watched_event_is_change(&EventKind::Create(CreateKind::File)));
-        assert!(watched_event_is_change(&EventKind::Modify(ModifyKind::Data(DataChange::Any))));
-        assert!(watched_event_is_change(&EventKind::Remove(RemoveKind::File)));
-        assert!(!watched_event_is_change(&EventKind::Access(AccessKind::Read)), "读事件⛔ 过（读→刷新→再读死循环）");
-        assert!(!watched_event_is_change(&EventKind::Other), "Other（溢出/杂）⛔ 过");
+        assert!(watched_event_is_change(&EventKind::Create(
+            CreateKind::File
+        )));
+        assert!(watched_event_is_change(&EventKind::Modify(
+            ModifyKind::Data(DataChange::Any)
+        )));
+        assert!(watched_event_is_change(&EventKind::Remove(
+            RemoveKind::File
+        )));
+        assert!(
+            !watched_event_is_change(&EventKind::Access(AccessKind::Read)),
+            "读事件⛔ 过（读→刷新→再读死循环）"
+        );
+        assert!(
+            !watched_event_is_change(&EventKind::Other),
+            "Other（溢出/杂）⛔ 过"
+        );
     }
 
     // ── 合并窗（固定尾窗；now 注入免真睡） ────────────────────────────────────
@@ -1369,7 +1804,11 @@ mod fs_watch_tests {
     fn merge_window_opens_once_per_burst_and_emits_once() {
         let t0 = std::time::Instant::now();
         let mut w = MergeWindow { opened_at: None };
-        assert_eq!(w.remaining(t0), std::time::Duration::ZERO, "没开窗＝零（recv_timeout(0) 立刻超时收尾）");
+        assert_eq!(
+            w.remaining(t0),
+            std::time::Duration::ZERO,
+            "没开窗＝零（recv_timeout(0) 立刻超时收尾）"
+        );
         // 首事件开窗；连串后续事件只并账（⛔ 每事件续窗——滑窗饿死形）。
         assert!(w.open(t0));
         assert_eq!(w.remaining(t0), FS_MERGE_WINDOW, "窗刚开 remaining＝窗宽");
@@ -1381,13 +1820,20 @@ mod fs_watch_tests {
         assert!(w.closed(t0 + std::time::Duration::from_millis(400)));
         assert!(w.open(t0 + std::time::Duration::from_millis(401)));
         assert!(w.closed(t0 + std::time::Duration::from_millis(801)));
-        assert_eq!(w.remaining(t0 + std::time::Duration::from_millis(801)), std::time::Duration::ZERO, "关窗后 remaining＝零");
+        assert_eq!(
+            w.remaining(t0 + std::time::Duration::from_millis(801)),
+            std::time::Duration::ZERO,
+            "关窗后 remaining＝零"
+        );
     }
 
     #[test]
     fn merge_window_stays_inside_the_300_500ms_contract() {
         let ms = FS_MERGE_WINDOW.as_millis();
-        assert!((300..=500).contains(&ms), "合并窗钉在 300–500ms 契约内，现读 {ms}ms");
+        assert!(
+            (300..=500).contains(&ms),
+            "合并窗钉在 300–500ms 契约内，现读 {ms}ms"
+        );
     }
 
     // ── E11（19 号档·fs 事件链批）：Err 支（溢出＝丢事件）也发 fsChanged ──────────
@@ -1401,19 +1847,41 @@ mod fs_watch_tests {
         let (tx, rx) = std::sync::mpsc::channel::<Result<notify::Event, notify::Error>>();
         let changes = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let tables = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let (c2, t2) = (std::sync::Arc::clone(&changes), std::sync::Arc::clone(&tables));
+        let (c2, t2) = (
+            std::sync::Arc::clone(&changes),
+            std::sync::Arc::clone(&tables),
+        );
         let handle = std::thread::spawn(move || {
-            run_watch_loop(rx, move || { c2.fetch_add(1, Ordering::SeqCst); }, move || { t2.fetch_add(1, Ordering::SeqCst); });
+            run_watch_loop(
+                rx,
+                move || {
+                    c2.fetch_add(1, Ordering::SeqCst);
+                },
+                move || {
+                    t2.fetch_add(1, Ordering::SeqCst);
+                },
+            );
         });
-        tx.send(Err(notify::Error::generic("ReadDirectoryChangesW 缓冲溢出（测试直喂）"))).unwrap();
+        tx.send(Err(notify::Error::generic(
+            "ReadDirectoryChangesW 缓冲溢出（测试直喂）",
+        )))
+        .unwrap();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
         while changes.load(Ordering::SeqCst) == 0 && std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
-        drop(tx);   // 通道断＝收账线程收工（确定性 join——计数落定后才断言）
+        drop(tx); // 通道断＝收账线程收工（确定性 join——计数落定后才断言）
         handle.join().unwrap();
-        assert_eq!(changes.load(Ordering::SeqCst), 1, "Err（溢出＝丢事件）必须发一发 fsChanged（E11：⛔ 只打日志吞掉）");
-        assert_eq!(tables.load(Ordering::SeqCst), 1, "丢的批次内容未知——表拍保守按摸过算（⛔ 漏发）");
+        assert_eq!(
+            changes.load(Ordering::SeqCst),
+            1,
+            "Err（溢出＝丢事件）必须发一发 fsChanged（E11：⛔ 只打日志吞掉）"
+        );
+        assert_eq!(
+            tables.load(Ordering::SeqCst),
+            1,
+            "丢的批次内容未知——表拍保守按摸过算（⛔ 漏发）"
+        );
     }
 
     #[test]
@@ -1423,22 +1891,48 @@ mod fs_watch_tests {
         let (tx, rx) = std::sync::mpsc::channel::<Result<notify::Event, notify::Error>>();
         let changes = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let tables = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let (c2, t2) = (std::sync::Arc::clone(&changes), std::sync::Arc::clone(&tables));
+        let (c2, t2) = (
+            std::sync::Arc::clone(&changes),
+            std::sync::Arc::clone(&tables),
+        );
         let handle = std::thread::spawn(move || {
-            run_watch_loop(rx, move || { c2.fetch_add(1, Ordering::SeqCst); }, move || { t2.fetch_add(1, Ordering::SeqCst); });
+            run_watch_loop(
+                rx,
+                move || {
+                    c2.fetch_add(1, Ordering::SeqCst);
+                },
+                move || {
+                    t2.fetch_add(1, Ordering::SeqCst);
+                },
+            );
         });
-        let ev = |paths: Vec<PathBuf>, kind: EventKind| notify::Event { kind, paths, attrs: Default::default() };
-        let change = EventKind::Modify(notify::event::ModifyKind::Data(notify::event::DataChange::Content));
+        let ev = |paths: Vec<PathBuf>, kind: EventKind| notify::Event {
+            kind,
+            paths,
+            attrs: Default::default(),
+        };
+        let change = EventKind::Modify(notify::event::ModifyKind::Data(
+            notify::event::DataChange::Content,
+        ));
         tx.send(Ok(ev(vec![PathBuf::from("a.v")], change))).unwrap();
-        tx.send(Err(notify::Error::generic("窗内溢出（测试直喂）"))).unwrap();
+        tx.send(Err(notify::Error::generic("窗内溢出（测试直喂）")))
+            .unwrap();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
         while changes.load(Ordering::SeqCst) == 0 && std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         drop(tx);
         handle.join().unwrap();
-        assert_eq!(changes.load(Ordering::SeqCst), 1, "窗合并语义不破：真事件＋Err 同窗＝还是恰一发 fsChanged");
-        assert_eq!(tables.load(Ordering::SeqCst), 1, "窗内 Err 也保守抬起表拍（旧形 Ok(Err(_)) 空臂吞掉＝丢表拍）");
+        assert_eq!(
+            changes.load(Ordering::SeqCst),
+            1,
+            "窗合并语义不破：真事件＋Err 同窗＝还是恰一发 fsChanged"
+        );
+        assert_eq!(
+            tables.load(Ordering::SeqCst),
+            1,
+            "窗内 Err 也保守抬起表拍（旧形 Ok(Err(_)) 空臂吞掉＝丢表拍）"
+        );
     }
 }
 
@@ -1469,24 +1963,53 @@ mod root_swap_tests {
         let state = state_with_root(&root);
         *state.open_doc.lock().unwrap() = Some("a.djs".to_string());
 
-        let (content, first_revision) = crate::protocol::take_current_doc_disk_change(&state).unwrap().unwrap();
+        let (content, first_revision) = crate::protocol::take_current_doc_disk_change(&state)
+            .unwrap()
+            .unwrap();
         assert_eq!(content, "{\"cells\":[]}");
         assert_eq!(first_revision, 1);
-        assert!(crate::protocol::take_current_doc_disk_change(&state).unwrap().is_none(), "盘上没变不能重复刷新");
+        assert!(
+            crate::protocol::take_current_doc_disk_change(&state)
+                .unwrap()
+                .is_none(),
+            "盘上没变不能重复刷新"
+        );
 
         std::fs::write(root.join("a.djs"), "{\"cells\":[{}]}").unwrap();
-        let (content, second_revision) = crate::protocol::take_current_doc_disk_change(&state).unwrap().unwrap();
+        let (content, second_revision) = crate::protocol::take_current_doc_disk_change(&state)
+            .unwrap()
+            .unwrap();
         assert_eq!(content, "{\"cells\":[{}]}");
-        assert_eq!(second_revision, first_revision + 1, "旁路改写必须废掉旧画布版本");
+        assert_eq!(
+            second_revision,
+            first_revision + 1,
+            "旁路改写必须废掉旧画布版本"
+        );
         let late_save = serde_json::json!({ "docName": "a.djs", "baseRevision": first_revision, "content": "旧画布正文" });
-        let (reason, _) = crate::protocol::doc_edit_revision_error(&late_save, "a.djs", second_revision).unwrap();
+        let (reason, _) =
+            crate::protocol::doc_edit_revision_error(&late_save, "a.djs", second_revision).unwrap();
         assert_eq!(reason, "staleEdit", "外部改写后的迟到自动保存必须被拒");
-        assert!(crate::protocol::take_current_doc_disk_change(&state).unwrap().is_none(), "同一份新正文只前进一次");
+        assert!(
+            crate::protocol::take_current_doc_disk_change(&state)
+                .unwrap()
+                .is_none(),
+            "同一份新正文只前进一次"
+        );
 
         *state.open_doc.lock().unwrap() = Some("b.djs".to_string());
-        assert!(crate::protocol::take_current_doc_disk_change(&state).unwrap().is_some(), "换档要重新认指纹");
+        assert!(
+            crate::protocol::take_current_doc_disk_change(&state)
+                .unwrap()
+                .is_some(),
+            "换档要重新认指纹"
+        );
         std::fs::write(root.join("a.djs"), "{\"cells\":[]}").unwrap();
-        assert!(crate::protocol::take_current_doc_disk_change(&state).unwrap().is_none(), "非当前文档改写不能扰动活画布");
+        assert!(
+            crate::protocol::take_current_doc_disk_change(&state)
+                .unwrap()
+                .is_none(),
+            "非当前文档改写不能扰动活画布"
+        );
         drop(state);
         let _ = std::fs::remove_dir_all(base);
     }
@@ -1500,27 +2023,62 @@ mod root_swap_tests {
         let state = state_with_root(&root);
         *state.open_doc.lock().unwrap() = Some("a.djs".to_string());
 
-        let (content, first_revision) = crate::protocol::take_current_doc_disk_change(&state).unwrap().unwrap();
+        let (content, first_revision) = crate::protocol::take_current_doc_disk_change(&state)
+            .unwrap()
+            .unwrap();
         assert_eq!(content, original);
         let first_hash = state.doc_disk_hash.lock().unwrap().clone();
         std::fs::write(root.join("a.djs"), [0xff, 0xfe]).unwrap();
         let invalid = crate::protocol::take_current_doc_disk_change(&state);
-        assert_eq!(state.doc_revision.load(Ordering::SeqCst), first_revision, "坏 UTF-8 不许前进版本");
-        assert_eq!(*state.doc_disk_hash.lock().unwrap(), first_hash, "坏 UTF-8 不许记住一份假指纹");
-        assert!(invalid.unwrap_err().contains("读不出"), "坏 UTF-8 不许折成空图变化");
+        assert_eq!(
+            state.doc_revision.load(Ordering::SeqCst),
+            first_revision,
+            "坏 UTF-8 不许前进版本"
+        );
+        assert_eq!(
+            *state.doc_disk_hash.lock().unwrap(),
+            first_hash,
+            "坏 UTF-8 不许记住一份假指纹"
+        );
+        assert!(
+            invalid.unwrap_err().contains("读不出"),
+            "坏 UTF-8 不许折成空图变化"
+        );
 
         std::fs::write(root.join("a.djs"), original).unwrap();
-        assert!(crate::protocol::take_current_doc_disk_change(&state).unwrap().is_none(), "恢复成上一份真值不许多刷新");
+        assert!(
+            crate::protocol::take_current_doc_disk_change(&state)
+                .unwrap()
+                .is_none(),
+            "恢复成上一份真值不许多刷新"
+        );
         std::fs::remove_file(root.join("a.djs")).unwrap();
         let missing = crate::protocol::take_current_doc_disk_change(&state);
-        assert_eq!(state.doc_revision.load(Ordering::SeqCst), first_revision, "文件缺席不许前进版本");
-        assert_eq!(*state.doc_disk_hash.lock().unwrap(), first_hash, "文件缺席不许记住空图指纹");
-        assert!(missing.unwrap_err().contains("读不出"), "文件缺席不许折成空图变化");
+        assert_eq!(
+            state.doc_revision.load(Ordering::SeqCst),
+            first_revision,
+            "文件缺席不许前进版本"
+        );
+        assert_eq!(
+            *state.doc_disk_hash.lock().unwrap(),
+            first_hash,
+            "文件缺席不许记住空图指纹"
+        );
+        assert!(
+            missing.unwrap_err().contains("读不出"),
+            "文件缺席不许折成空图变化"
+        );
 
         std::fs::write(root.join("a.djs"), changed).unwrap();
-        let (content, second_revision) = crate::protocol::take_current_doc_disk_change(&state).unwrap().unwrap();
+        let (content, second_revision) = crate::protocol::take_current_doc_disk_change(&state)
+            .unwrap()
+            .unwrap();
         assert_eq!(content, changed);
-        assert_eq!(second_revision, first_revision + 1, "失败后第一次真读成功只前进一次");
+        assert_eq!(
+            second_revision,
+            first_revision + 1,
+            "失败后第一次真读成功只前进一次"
+        );
         drop(state);
         let _ = std::fs::remove_dir_all(base);
     }
@@ -1555,23 +2113,39 @@ mod root_swap_tests {
         // 撤闸后的绿灯族（一颗都不许回红）：全空・纯 readme・只有 .sv・只有嵌套工程档。
         let empty = base.join("empty");
         std::fs::create_dir_all(&empty).unwrap();
-        assert!(validate_new_root(&empty).is_ok(), "空目录＝合法新根（R666a 撤闸本体）");
+        assert!(
+            validate_new_root(&empty).is_ok(),
+            "空目录＝合法新根（R666a 撤闸本体）"
+        );
         std::fs::write(empty.join("readme.txt"), "x").unwrap();
-        assert!(validate_new_root(&empty).is_ok(), "纯 readme 也该开——有没有工程内容是**进来之后**的事");
+        assert!(
+            validate_new_root(&empty).is_ok(),
+            "纯 readme 也该开——有没有工程内容是**进来之后**的事"
+        );
         let sv_only = base.join("sv-only");
         std::fs::create_dir_all(&sv_only).unwrap();
         std::fs::write(sv_only.join("design.sv"), "module m; endmodule").unwrap();
-        assert!(validate_new_root(&sv_only).is_ok(), "只有 .sv 的工程⛔ 再被旧名册误杀");
+        assert!(
+            validate_new_root(&sv_only).is_ok(),
+            "只有 .sv 的工程⛔ 再被旧名册误杀"
+        );
         let nested = base.join("nested");
         std::fs::create_dir_all(nested.join("src")).unwrap();
         std::fs::write(nested.join("src/top.v"), "module m; endmodule").unwrap();
-        assert!(validate_new_root(&nested).is_ok(), "顶层只有 src/ 的课设布局＝合法（旧闸只看顶层）");
+        assert!(
+            validate_new_root(&nested).is_ok(),
+            "顶层只有 src/ 的课设布局＝合法（旧闸只看顶层）"
+        );
         // 红灯只剩真安全两档：不在盘上／不是目录（＋可列探针见 ④ 权限钉）。
         let ghost = base.join("ghost");
-        assert!(validate_new_root(&ghost).unwrap_err().starts_with("root-not-readable"));
+        assert!(validate_new_root(&ghost)
+            .unwrap_err()
+            .starts_with("root-not-readable"));
         let a_file = base.join("a-file");
         std::fs::write(&a_file, "x").unwrap();
-        assert!(validate_new_root(&a_file).unwrap_err().starts_with("root-not-directory"));
+        assert!(validate_new_root(&a_file)
+            .unwrap_err()
+            .starts_with("root-not-directory"));
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1581,7 +2155,8 @@ mod root_swap_tests {
         let (base, old_root, new_root) = temp_pair("ok");
         std::fs::write(new_root.join("top.v"), "module m; endmodule").unwrap();
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
+        *state.project_watcher.lock().unwrap() =
+            Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let saved: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
         let done = swap_root_core(
             &state,
@@ -1598,8 +2173,21 @@ mod root_swap_tests {
         assert_eq!(done.generation, 1, "成功一枪＝代数 +1");
         assert!(done.warning.is_none());
         assert_eq!(*state.project_dir.lock().unwrap(), new_root, "根已写新值");
-        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive(), "新 watcher 活着");
-        assert_eq!(saved.lock().unwrap().as_slice(), &[new_root.clone()], "上次工程记的是新根");
+        assert!(
+            state
+                .project_watcher
+                .lock()
+                .unwrap()
+                .as_ref()
+                .unwrap()
+                .is_alive(),
+            "新 watcher 活着"
+        );
+        assert_eq!(
+            saved.lock().unwrap().as_slice(),
+            &[new_root.clone()],
+            "上次工程记的是新根"
+        );
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1609,7 +2197,8 @@ mod root_swap_tests {
         let (base, old_root, _new_root) = temp_pair("missing");
         let ghost = base.join("ghost");
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
+        *state.project_watcher.lock().unwrap() =
+            Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let why = swap_root_core(
             &state,
             &ghost,
@@ -1619,8 +2208,21 @@ mod root_swap_tests {
         .unwrap_err();
         assert!(why.starts_with("root-not-readable"), "{why}");
         assert_eq!(*state.project_dir.lock().unwrap(), old_root, "旧根原样");
-        assert_eq!(state.project_generation.load(Ordering::SeqCst), 2, "失败＝尝试+1＋回滚+1");
-        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive(), "旧 watcher 没被动过");
+        assert_eq!(
+            state.project_generation.load(Ordering::SeqCst),
+            2,
+            "失败＝尝试+1＋回滚+1"
+        );
+        assert!(
+            state
+                .project_watcher
+                .lock()
+                .unwrap()
+                .as_ref()
+                .unwrap()
+                .is_alive(),
+            "旧 watcher 没被动过"
+        );
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1630,7 +2232,8 @@ mod root_swap_tests {
     fn swap_allows_empty_root() {
         let (base, old_root, new_root) = temp_pair("empty-ok");
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
+        *state.project_watcher.lock().unwrap() =
+            Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let saved: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
         let done = swap_root_core(
             &state,
@@ -1644,9 +2247,17 @@ mod root_swap_tests {
         .expect("R666a：空目录换根应成功（IDE 主线流）");
         assert_eq!(done.old_root, old_root);
         assert_eq!(done.new_root, new_root);
-        assert_eq!(*state.project_dir.lock().unwrap(), new_root, "根应写成空目录");
+        assert_eq!(
+            *state.project_dir.lock().unwrap(),
+            new_root,
+            "根应写成空目录"
+        );
         assert_eq!(state.project_generation.load(Ordering::SeqCst), 1);
-        assert_eq!(*saved.lock().unwrap(), vec![new_root.clone()], "空根也记「上次工程」");
+        assert_eq!(
+            *saved.lock().unwrap(),
+            vec![new_root.clone()],
+            "空根也记「上次工程」"
+        );
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1658,20 +2269,48 @@ mod root_swap_tests {
         let locked = base.join("locked");
         std::fs::create_dir_all(&locked).unwrap();
         // SID 写法（*S-1-1-0＝Everyone）免系统本地化炸；deny RD＝拒列目录。
-        let deny = std::process::Command::new("icacls").arg(&locked).args(["/deny", "*S-1-1-0:(RD)"]).output().unwrap();
-        assert!(deny.status.success(), "icacls deny 没打成：{}", String::from_utf8_lossy(&deny.stderr));
-        assert!(std::fs::read_dir(&locked).is_err(), "拒绝没生效＝场景是假的（自检，⛔ 拿假场景充数）");
+        let deny = std::process::Command::new("icacls")
+            .arg(&locked)
+            .args(["/deny", "*S-1-1-0:(RD)"])
+            .output()
+            .unwrap();
+        assert!(
+            deny.status.success(),
+            "icacls deny 没打成：{}",
+            String::from_utf8_lossy(&deny.stderr)
+        );
+        assert!(
+            std::fs::read_dir(&locked).is_err(),
+            "拒绝没生效＝场景是假的（自检，⛔ 拿假场景充数）"
+        );
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
-        let got = swap_root_core(&state, &locked, &|_| panic!("不该动 watcher"), &|_| panic!("不该记档"));
+        *state.project_watcher.lock().unwrap() =
+            Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
+        let got = swap_root_core(&state, &locked, &|_| panic!("不该动 watcher"), &|_| {
+            panic!("不该记档")
+        });
         // 先复位再断言——断言炸了也不留一颗锁死的目录在 temp。
-        let reset = std::process::Command::new("icacls").arg(&locked).args(["/reset"]).output().unwrap();
-        assert!(reset.status.success(), "icacls reset 没复位：{}", String::from_utf8_lossy(&reset.stderr));
+        let reset = std::process::Command::new("icacls")
+            .arg(&locked)
+            .args(["/reset"])
+            .output()
+            .unwrap();
+        assert!(
+            reset.status.success(),
+            "icacls reset 没复位：{}",
+            String::from_utf8_lossy(&reset.stderr)
+        );
         let why = got.unwrap_err();
         assert!(why.starts_with("root-not-readable"), "{why}");
         assert_eq!(*state.project_dir.lock().unwrap(), old_root);
         assert_eq!(state.project_generation.load(Ordering::SeqCst), 2);
-        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive());
+        assert!(state
+            .project_watcher
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .is_alive());
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1682,7 +2321,8 @@ mod root_swap_tests {
         let (base, old_root, new_root) = temp_pair("rollback");
         std::fs::write(new_root.join("top.v"), "module m; endmodule").unwrap();
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
+        *state.project_watcher.lock().unwrap() =
+            Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let calls = AtomicUsize::new(0);
         let spawner = |r: &Path| {
             if calls.fetch_add(1, Ordering::SeqCst) == 0 {
@@ -1691,11 +2331,29 @@ mod root_swap_tests {
                 spawn_project_watcher(r.to_path_buf(), || {}, || {})
             }
         };
-        let why = swap_root_core(&state, &new_root, &spawner, &|_| panic!("回滚枪不该记档")).unwrap_err();
+        let why =
+            swap_root_core(&state, &new_root, &spawner, &|_| panic!("回滚枪不该记档")).unwrap_err();
         assert!(why.starts_with("watcher-failed"), "{why}");
-        assert_eq!(*state.project_dir.lock().unwrap(), old_root, "根写回旧值＝⛔ 半切换");
-        assert_eq!(state.project_generation.load(Ordering::SeqCst), 2, "失败＝尝试+1＋回滚+1");
-        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive(), "旧 watcher 已重起（自动刷新不失联）");
+        assert_eq!(
+            *state.project_dir.lock().unwrap(),
+            old_root,
+            "根写回旧值＝⛔ 半切换"
+        );
+        assert_eq!(
+            state.project_generation.load(Ordering::SeqCst),
+            2,
+            "失败＝尝试+1＋回滚+1"
+        );
+        assert!(
+            state
+                .project_watcher
+                .lock()
+                .unwrap()
+                .as_ref()
+                .unwrap()
+                .is_alive(),
+            "旧 watcher 已重起（自动刷新不失联）"
+        );
         assert_eq!(calls.load(Ordering::SeqCst), 2, "新根一枪＋旧根回滚一枪");
         std::fs::remove_dir_all(&base).ok();
     }
@@ -1710,7 +2368,8 @@ mod root_swap_tests {
             std::fs::write(dir.join("top.v"), "module m; endmodule").unwrap();
         }
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
+        *state.project_watcher.lock().unwrap() =
+            Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let saved: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
         let spawn = |r: &Path| spawn_project_watcher(r.to_path_buf(), || {}, || {});
         let save = |r: &Path| {
@@ -1723,8 +2382,17 @@ mod root_swap_tests {
         assert_eq!(second.generation, 2, "代数逐枪 +1");
         assert_eq!(second.old_root, new_root);
         assert_eq!(*state.project_dir.lock().unwrap(), third, "落点＝最后那颗");
-        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive());
-        assert_eq!(saved.lock().unwrap().as_slice(), &[new_root.clone(), third.clone()]);
+        assert!(state
+            .project_watcher
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .is_alive());
+        assert_eq!(
+            saved.lock().unwrap().as_slice(),
+            &[new_root.clone(), third.clone()]
+        );
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1735,7 +2403,8 @@ mod root_swap_tests {
         let (base, old_root, new_root) = temp_pair("savewarn");
         std::fs::write(new_root.join("top.v"), "module m; endmodule").unwrap();
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
+        *state.project_watcher.lock().unwrap() =
+            Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let done = swap_root_core(
             &state,
             &new_root,
@@ -1743,7 +2412,11 @@ mod root_swap_tests {
             &|_| Err("配置目录写不进去（注入）".to_string()),
         )
         .unwrap();
-        assert_eq!(*state.project_dir.lock().unwrap(), new_root, "记档失败⛔ 拖累换根本体");
+        assert_eq!(
+            *state.project_dir.lock().unwrap(),
+            new_root,
+            "记档失败⛔ 拖累换根本体"
+        );
         assert!(done.warning.unwrap().contains("不会记得"), "警告要当面说");
         std::fs::remove_dir_all(&base).ok();
     }
@@ -1757,7 +2430,10 @@ mod root_swap_tests {
     fn swap_ok_arm_releases_old_root_audit_handles() {
         let src = include_str!("main.rs");
         let body = src.split("mod project_tests").next().unwrap_or("");
-        assert!(body.contains("audit::drop_root_handles(&done.old_root)"), "换根 Ok 臂要摘旧根审计活柄（R498-B）");
+        assert!(
+            body.contains("audit::drop_root_handles(&done.old_root)"),
+            "换根 Ok 臂要摘旧根审计活柄（R498-B）"
+        );
     }
 
     /// R499／R498-B 源码锚③：换根 Ok 臂要让位旧根的 opencode sidecar——真机第二颗
@@ -1769,6 +2445,9 @@ mod root_swap_tests {
     fn swap_ok_arm_retires_old_root_sidecar() {
         let src = include_str!("main.rs");
         let body = src.split("mod project_tests").next().unwrap_or("");
-        assert!(body.contains("agent_oc::retire_sidecar_if_root_differs(&done.new_root)"), "换根 Ok 臂要收旧根 sidecar（第二颗持柄者）");
+        assert!(
+            body.contains("agent_oc::retire_sidecar_if_root_differs(&done.new_root)"),
+            "换根 Ok 臂要收旧根 sidecar（第二颗持柄者）"
+        );
     }
 }

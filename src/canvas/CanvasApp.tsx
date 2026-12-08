@@ -81,6 +81,8 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
 
   // ---- 仿真控制（App.tsx L104-137 同名状态的残体）----
   const [simPaused, setSimPaused] = useState(false);
+  const simPausedRef = useRef(simPaused);
+  simPausedRef.current = simPaused;
   const [speedMs, setSpeedMs] = useState(DEFAULT_SPEED_MS);
   const [debugTick, setDebugTick] = useState(0);
   const [waveOpen, setWaveOpen] = useState(false);
@@ -367,13 +369,19 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
   // 真源推送那路带 files，面板这颗只重放最近一次；sim/export 直接吃现成 handler）。
   useEffect(() => {
     const off = onCanvasCmd((cmd) => {
+      // UI-33/34：非活动画布格不接全局命令——否则在沙盒/源码格按 F7 会把后台编译画布也推一拍。
+      if (paneActive === false) return;
       switch (cmd) {
         case 'compile':
           if (!lastJobRef.current) { flash(t('没有编译输入——先在 .v 编辑器里点「编译并查看电路」。')); return; }
           runCompileJob(lastJobRef.current);
           break;
         case 'simToggle': setSimPaused((p) => !p); break;
-        case 'simStep': canvasRef.current?.stepOnce(); break;
+        case 'simStep':
+          // 与工具条 F7 同口径：运行态不单步（全局命令也不得绕开暂停前提）。
+          if (!simPausedRef.current) return;
+          canvasRef.current?.stepOnce();
+          break;
         case 'exportSvg': doExportSvg(); break;
         case 'exportJson': doExportJson(); break;
         case 'exportNetlist': doExportNetlist(); break;
@@ -384,7 +392,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       }
     });
     return off;
-  }, [runCompileJob, doExportSvg, doExportJson, doExportNetlist, flash]);
+  }, [paneActive, runCompileJob, doExportSvg, doExportJson, doExportNetlist, flash]);
 
   // ---- B1：旧版 localStorage 档（fileStore/sandboxStore）→ 工作区真文件的一次性迁移 ----
   const [legacyItems, setLegacyItems] = useState(() => collectLegacyItems());
@@ -668,6 +676,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       {/* 工具条（浮在画布上方一行；无电路时不渲染） */}
       {hasCircuit && (
         <CanvasToolbar
+          active={paneActive !== false}
           simPaused={simPaused}
           speedMs={speedMs}
           debugTick={debugTick}

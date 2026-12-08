@@ -405,8 +405,13 @@ export function bridgeReplaceInProject(query: string, replacement: string, opts:
 }
 
 /** `undoReplaceBatch` 回包（R501／wb37 §1 修法 2）：`restored`＝盖回档数；`failed`＝没盖回的
- *  逐颗带档名与原因（非空 ⇒ 宿主撤销包留着——重试＝再打同一颗 batchId）。 */
-export interface UndoReplaceReceipt { restored: number; failed: { file: string; reason: string }[] }
+ *  逐颗带档名与原因（非空 ⇒ 宿主撤销包留着——重试＝再打同一颗 batchId）。
+ *  84-1：`stale`＝替换后又被改过的档（宿主已拒绝覆盖，⛔ 盖回；重试同一批也不会变，走「上一版」）。 */
+export interface UndoReplaceReceipt {
+  restored: number;
+  failed: { file: string; reason: string }[];
+  stale?: { file: string; reason: string }[];
+}
 /** 全换的宿主侧撤销一枪：按回包 batchId 把那批写前字节逐档盖回（盖回这枪自己也走快照网＝
  *  撤销错了还能再退）。批次不在了（新批顶掉／已撤销过／零改动）＝宿主 NOT_FOUND 照实抛。 */
 export function bridgeUndoReplaceBatch(batchId: number): Promise<UndoReplaceReceipt> {
@@ -528,28 +533,38 @@ export function desktopInvoke<T = void>(name: string, args?: Record<string, unkn
   return tauri?.core?.invoke?.(name, args ?? {}) ?? Promise.resolve(undefined);
 }
 
-/** 远端连接测试必须经 desktopInvoke；缺桥、undefined 或非法回包一律失败，不能伪装成功。 */
+/** 桥错误压一行（102-1：宿主拒单真因要上屏；密钥由连接配置出口再遮一道）。 */
+function bridgeFailureText(error: unknown): string {
+  const raw = (error as { message?: unknown } | null | undefined)?.message;
+  const text = typeof raw === 'string' ? raw : typeof error === 'string' ? error : '';
+  return text.replace(/\s+/g, ' ').trim().slice(0, 160);
+}
+
+/** 远端连接测试必须经 desktopInvoke；102-1：桥不在／回包形坏／宿主拒单三因分流，⛔ 混成一句。 */
 export async function desktopAgentTestConnection(
   backend: AgentBackend,
   config: AgentConfig,
 ): Promise<AgentTestConnectionResult> {
+  let result: AgentTestConnectionResult | undefined;
   try {
-    const result = await desktopInvoke<AgentTestConnectionResult>('agent_test_connection', { backend, config });
-    if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean'
-      || (result.status !== undefined && (!Number.isInteger(result.status) || result.status < 0 || result.status > 599))
-      || (result.message !== undefined && typeof result.message !== 'string')
-      || (result.models !== undefined && (!Array.isArray(result.models) || result.models.some((id) => typeof id !== 'string')))) {
-      throw new Error('invalid connection result');
-    }
-    return {
-      ok: result.ok,
-      ...(result.status === undefined ? {} : { status: result.status }),
-      ...(result.message === undefined ? {} : { message: result.message }),
-      ...(result.models === undefined ? {} : { models: result.models }),
-    };
-  } catch {
-    throw new Error('桌面连接测试桥不可用或返回无效结果');
+    result = await desktopInvoke<AgentTestConnectionResult>('agent_test_connection', { backend, config });
+  } catch (error) {
+    const detail = bridgeFailureText(error);
+    throw new Error(detail ? `桌面连接测试调用失败：${detail}` : '桌面连接测试调用失败：宿主没有给出原因');
   }
+  if (result === undefined) throw new Error('桌面连接测试桥不可用：请从桌面应用窗口重试');
+  if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean'
+    || (result.status !== undefined && (!Number.isInteger(result.status) || result.status < 0 || result.status > 599))
+    || (result.message !== undefined && typeof result.message !== 'string')
+    || (result.models !== undefined && (!Array.isArray(result.models) || result.models.some((id) => typeof id !== 'string')))) {
+    throw new Error('桌面连接测试返回了无效结果：宿主与界面版本可能不一致');
+  }
+  return {
+    ok: result.ok,
+    ...(result.status === undefined ? {} : { status: result.status }),
+    ...(result.message === undefined ? {} : { message: result.message }),
+    ...(result.models === undefined ? {} : { models: result.models }),
+  };
 }
 
 /**

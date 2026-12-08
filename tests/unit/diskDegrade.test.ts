@@ -98,4 +98,10 @@ describe('批次④ 源码钉：IdeShell 三态降级接线＋模态互斥', () 
   it('watch 对账让路 closeGuard dialog（模态互斥另一向）', () => {
     expect(shell).toContain('if (askOpenRef.current || isCloseGuardDialogOpen()) { recheckRef.current = true; return; }');
   });
+  it('重载后版本号补拍：正文仍等于刚装载的那份才补基线（用户已输入则保脏）', () => {
+    expect(shell).toContain('const loaded = model.getValue();');
+    expect(shell).toContain('queueMicrotask(() => {');
+    expect(shell).toContain('if (editorRef.current !== ed || model.getValue() !== loaded) return;');
+    expect(shell).toContain('savedVersionIdRef.current = model.getVersionId();');
+  });
 });

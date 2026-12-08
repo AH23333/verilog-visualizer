@@ -37,7 +37,9 @@ pub(crate) struct ListOut {
 }
 
 fn slot_path(root: &Path, seq: u64, rel: &str) -> std::path::PathBuf {
-    crate::snapshots::root_of_snapshots(root).join(seq.to_string()).join(rel)
+    crate::snapshots::root_of_snapshots(root)
+        .join(seq.to_string())
+        .join(rel)
 }
 
 /// 列出某一档留过的版本。`cap`＝清单帽（调用方给，正本＝`SCAN_CAP`）。
@@ -45,20 +47,36 @@ pub(crate) fn list_versions(root: &Path, rel: &str, cap: usize) -> ListOut {
     let idx = crate::snapshots::root_of_snapshots(root).join(crate::snapshots::INDEX_NAME);
     let raw = match fs::read_to_string(&idx) {
         Ok(s) => s,
-        Err(_) => return ListOut { versions: vec![], total: 0, truncated: false, index_present: idx.exists(), unreadable_rows: 0 },
+        Err(_) => {
+            return ListOut {
+                versions: vec![],
+                total: 0,
+                truncated: false,
+                index_present: idx.exists(),
+                unreadable_rows: 0,
+            }
+        }
     };
     let mut rows: Vec<Version> = Vec::new();
     let mut unreadable = 0usize;
     for line in raw.lines().filter(|l| !l.trim().is_empty()) {
         let parsed: Value = match serde_json::from_str(line) {
             Ok(v) => v,
-            Err(_) => { unreadable += 1; continue; }
+            Err(_) => {
+                unreadable += 1;
+                continue;
+            }
         };
         let (Some(seq), Some(got_rel)) = (
             parsed.get("seq").and_then(|v| v.as_u64()),
             parsed.get("rel").and_then(|v| v.as_str()),
-        ) else { unreadable += 1; continue; };
-        if got_rel.replace('\\', "/") != rel { continue; }
+        ) else {
+            unreadable += 1;
+            continue;
+        };
+        if got_rel.replace('\\', "/") != rel {
+            continue;
+        }
         rows.push(Version {
             seq,
             at: parsed.get("at").and_then(|v| v.as_u64()).unwrap_or(0),
@@ -71,34 +89,72 @@ pub(crate) fn list_versions(root: &Path, rel: &str, cap: usize) -> ListOut {
     let total = rows.len();
     let truncated = total > cap;
     rows.truncate(cap);
-    ListOut { versions: rows, total, truncated, index_present: true, unreadable_rows: unreadable }
+    ListOut {
+        versions: rows,
+        total,
+        truncated,
+        index_present: true,
+        unreadable_rows: unreadable,
+    }
 }
 
 /// 退回一版：把那颗槽的字节写回原路径（**这一枪自己也走网**，所以当前版不会丢）。
 /// 交回 `Err(带码句子)` 的唯一含义＝那一枪没动盘。
-pub(crate) fn restore(root: &Path, rel: &str, seq: u64, read_cap: u64) -> Result<RestoreOut, String> {
+pub(crate) fn restore(
+    root: &Path,
+    rel: &str,
+    seq: u64,
+    read_cap: u64,
+) -> Result<RestoreOut, String> {
     // R476：与写面同尺（完整性集）——旧形这颗自己抄的扫描尺会把 R474 后已放开的
     // .github/… 快照回退拒掉＝「能写、能留版、退不回来」的两阶段分家。
     crate::protocol::refuse_excluded_dirs(rel, "restoreSnapshot", "退", false)?;
     let slot = slot_path(root, seq, rel);
     if !slot.is_file() {
-        let listed = list_versions(root, rel, usize::MAX).versions.into_iter().any(|v| v.seq == seq);
-        return Err(crate::protocol::errf("NOT_FOUND", format!(
-            "restoreSnapshot 没退：第 {seq} 版的槽不在（{}）{}",
-            slot.display(),
-            if listed { "——索引里还留着这一行，说明它已随保留帽被剪掉" } else { "——索引里也没这一版" })));
+        let listed = list_versions(root, rel, usize::MAX)
+            .versions
+            .into_iter()
+            .any(|v| v.seq == seq);
+        return Err(crate::protocol::errf(
+            "NOT_FOUND",
+            format!(
+                "restoreSnapshot 没退：第 {seq} 版的槽不在（{}）{}",
+                slot.display(),
+                if listed {
+                    "——索引里还留着这一行，说明它已随保留帽被剪掉"
+                } else {
+                    "——索引里也没这一版"
+                }
+            ),
+        ));
     }
-    let meta = fs::metadata(&slot).map_err(|e| crate::protocol::errf("HANDLER_ERROR", format!("读第 {seq} 版失败：{e}")))?;
+    let meta = fs::metadata(&slot)
+        .map_err(|e| crate::protocol::errf("HANDLER_ERROR", format!("读第 {seq} 版失败：{e}")))?;
     if meta.len() > read_cap {
-        return Err(crate::protocol::errf("TOO_LARGE", format!(
-            "restoreSnapshot 没退：第 {seq} 版有 {} 字节，超过宿主文件桥上限 {read_cap} 字节", meta.len())));
+        return Err(crate::protocol::errf(
+            "TOO_LARGE",
+            format!(
+                "restoreSnapshot 没退：第 {seq} 版有 {} 字节，超过宿主文件桥上限 {read_cap} 字节",
+                meta.len()
+            ),
+        ));
     }
-    let bytes = fs::read(&slot).map_err(|e| crate::protocol::errf("HANDLER_ERROR", format!("读第 {seq} 版失败：{e}")))?;
+    let bytes = fs::read(&slot)
+        .map_err(|e| crate::protocol::errf("HANDLER_ERROR", format!("读第 {seq} 版失败：{e}")))?;
     let target = root.join(rel);
     let on_disk = fs::metadata(&target).ok().map(|m| m.len());
-    let snap = crate::snapshots::write_with_snapshot(root, &target, &bytes)
-        .map_err(|e| crate::protocol::errf("HANDLER_ERROR", format!("restoreSnapshot 没退：写盘失败：{e}")))?;
-    Ok(RestoreOut { bytes: bytes.len(), restored_from: seq, snapshot: snap, created: on_disk.is_none() })
+    let snap = crate::snapshots::write_with_snapshot(root, &target, &bytes).map_err(|e| {
+        crate::protocol::errf(
+            "HANDLER_ERROR",
+            format!("restoreSnapshot 没退：写盘失败：{e}"),
+        )
+    })?;
+    Ok(RestoreOut {
+        bytes: bytes.len(),
+        restored_from: seq,
+        snapshot: snap,
+        created: on_disk.is_none(),
+    })
 }
 
 #[derive(Debug)]
@@ -137,7 +193,10 @@ mod tests {
         assert_eq!(out.total, 2, "只留有上一版的两枪（新建那一枪没有上一版）");
         assert_eq!(out.unreadable_rows, 0);
         let seqs: Vec<u64> = out.versions.iter().map(|v| v.seq).collect();
-        assert!(seqs.windows(2).all(|w| w[0] > w[1]), "列表必须从新到旧：{seqs:?}");
+        assert!(
+            seqs.windows(2).all(|w| w[0] > w[1]),
+            "列表必须从新到旧：{seqs:?}"
+        );
         assert!(out.versions.iter().all(|v| v.present), "列出来的每颗槽都在");
         let _ = fs::remove_dir_all(&root);
     }
@@ -147,11 +206,19 @@ mod tests {
         let root = tmp("filter");
         write(&root, "top.djs", "a");
         write(&root, "top.djs", "b");
-        fs::create_dir_all(root.join("tb")).unwrap();   // 网的第②支⛔ 顺手建父目录（那颗主人＝fs.createFolder），夹具自己先摆好现场
+        fs::create_dir_all(root.join("tb")).unwrap(); // 网的第②支⛔ 顺手建父目录（那颗主人＝fs.createFolder），夹具自己先摆好现场
         write(&root, "tb/x.djs", "c");
         write(&root, "tb/x.djs", "d");
-        assert_eq!(list_versions(&root, "tb/x.djs", 50).total, 1, "按档名过滤：别的档⛔ 混进来");
-        assert_eq!(list_versions(&root, "missing.djs", 50).total, 0, "没留过的档＝空列表而索引在场");
+        assert_eq!(
+            list_versions(&root, "tb/x.djs", 50).total,
+            1,
+            "按档名过滤：别的档⛔ 混进来"
+        );
+        assert_eq!(
+            list_versions(&root, "missing.djs", 50).total,
+            0,
+            "没留过的档＝空列表而索引在场"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -161,13 +228,25 @@ mod tests {
         write(&root, "top.djs", "a");
         write(&root, "top.djs", "b");
         // 手动抹掉最老那颗槽＝造出索引里的一行幽灵（R288 之后正常不该出现，消费端照验）
-        let oldest = list_versions(&root, "top.djs", 50).versions.last().unwrap().seq;
-        fs::remove_dir_all(crate::snapshots::root_of_snapshots(&root).join(oldest.to_string())).unwrap();
+        let oldest = list_versions(&root, "top.djs", 50)
+            .versions
+            .last()
+            .unwrap()
+            .seq;
+        fs::remove_dir_all(crate::snapshots::root_of_snapshots(&root).join(oldest.to_string()))
+            .unwrap();
         let out = list_versions(&root, "top.djs", 50);
-        assert_eq!(out.versions.iter().filter(|v| !v.present).count(), 1, "幽灵行要看得见⛔ 被当成能退");
+        assert_eq!(
+            out.versions.iter().filter(|v| !v.present).count(),
+            1,
+            "幽灵行要看得见⛔ 被当成能退"
+        );
         let r = restore(&root, "top.djs", oldest, 2 * 1024 * 1024);
         assert!(r.is_err(), "按一颗已删的槽退＝拒");
-        assert!(r.unwrap_err().contains("[API_NOT_FOUND]"), "拒单要带码：那一版没了");
+        assert!(
+            r.unwrap_err().contains("[API_NOT_FOUND]"),
+            "拒单要带码：那一版没了"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -177,13 +256,28 @@ mod tests {
         write(&root, "top.djs", "one");
         write(&root, "top.djs", "two");
         assert_eq!(fs::read_to_string(root.join("top.djs")).unwrap(), "two");
-        let first = list_versions(&root, "top.djs", 50).versions.last().unwrap().seq;
+        let first = list_versions(&root, "top.djs", 50)
+            .versions
+            .last()
+            .unwrap()
+            .seq;
         let out = restore(&root, "top.djs", first, 2 * 1024 * 1024).expect("退一版应成");
-        assert_eq!(fs::read_to_string(root.join("top.djs")).unwrap(), "one", "正文换回那一版");
+        assert_eq!(
+            fs::read_to_string(root.join("top.djs")).unwrap(),
+            "one",
+            "正文换回那一版"
+        );
         assert_eq!(out.bytes, 3);
         assert!(!out.created, "目标本来在场＝覆写不是新建");
-        assert!(out.snapshot.is_some(), "退回这一枪自己也留了版＝退错了还能再退");
-        assert_eq!(list_versions(&root, "top.djs", 50).total, 2, "退完仍有上一版可退");
+        assert!(
+            out.snapshot.is_some(),
+            "退回这一枪自己也留了版＝退错了还能再退"
+        );
+        assert_eq!(
+            list_versions(&root, "top.djs", 50).total,
+            2,
+            "退完仍有上一版可退"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -194,9 +288,16 @@ mod tests {
         write(&root, "top.djs", "b");
         let idx = crate::snapshots::root_of_snapshots(&root).join(crate::snapshots::INDEX_NAME);
         let kept = fs::read_to_string(&idx).unwrap();
-        fs::write(&idx, format!("这不是 JSON\n{}\n", kept.lines().next().unwrap())).unwrap();
+        fs::write(
+            &idx,
+            format!("这不是 JSON\n{}\n", kept.lines().next().unwrap()),
+        )
+        .unwrap();
         let out = list_versions(&root, "top.djs", 50);
-        assert_eq!(out.unreadable_rows, 1, "读不懂的行要报颗数，不会静默跳过＝少报了还剩几版");
+        assert_eq!(
+            out.unreadable_rows, 1,
+            "读不懂的行要报颗数，不会静默跳过＝少报了还剩几版"
+        );
         assert_eq!(out.total, 1);
         let _ = fs::remove_dir_all(&root);
     }
@@ -204,13 +305,19 @@ mod tests {
     #[test]
     fn cap_and_missing_index_say_different_things() {
         let root = tmp("cap");
-        assert!(!list_versions(&root, "top.djs", 50).index_present, "从没留过＝索引不在场");
+        assert!(
+            !list_versions(&root, "top.djs", 50).index_present,
+            "从没留过＝索引不在场"
+        );
         for i in 0..6 {
             write(&root, "top.djs", &format!("v{i}"));
         }
         let out = list_versions(&root, "top.djs", 3);
         assert_eq!(out.versions.len(), 3, "帽下去的是列表长度");
-        assert!(out.truncated && out.total > 3, "帽咬下去要单独说一句（total＝帽前那颗数）");
+        assert!(
+            out.truncated && out.total > 3,
+            "帽咬下去要单独说一句（total＝帽前那颗数）"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 }

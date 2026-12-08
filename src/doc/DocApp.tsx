@@ -10,12 +10,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';   // S2-7：载入态文案上屏
 import { errorText } from '../app/errorText';
+import { showPick } from '../app/quickInput/quickInputService';
 import SandboxCanvas from '../components/SandboxCanvas';
 import { useVscodeTheme } from '../hooks/useVscodeTheme';
 import { setPartFileSource, clearAutoHits, setBindingPolicy } from '../lib/gateSystem';
 import { getHost } from '../lib/host/host';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
-import { bridgeOpenDoc, openParam } from '../lib/host/desktop';
+import { bridgeOpenDoc, isDesktopShell, openParam } from '../lib/host/desktop';
 import HomeLink from '../components/HomeLink';
 import SnapshotEntry from '../components/SnapshotEntry';   // R289／#191 回退网消费端那张脸（R297 起两块画布挂同一颗）
 import { useSnapshots } from '../hooks/useSnapshots';            // R297／#195 后半：列版／退回那套状态的**唯一主人**（编译画布是第二张脸）
@@ -33,7 +34,19 @@ interface DocPayload { name: string; content: string; initialBindings?: Record<s
  * （SettingsDock）是独立文档页（doc.html 那扇）的脸；进壳后设置走顶部菜单（文件▸设置 Mod+,）
  * 与活动栏齿轮菜单——⛔ 浮钮回潮。独立页不传＝两脸照旧（r195 活闸的 doc 页 marker 两不误）。
  */
-export default function DocApp({ embedded = false }: { embedded?: boolean } = {}) {
+export default function DocApp({
+  embedded = false,
+  paneActive,
+  onDirtyChange,
+  onSaveReady,
+}: {
+  embedded?: boolean;
+  paneActive?: boolean;
+  /** UI-PENDING-61-2：壳内文档格把它投影到 tab 标题 `● `，并登记给关闭守卫。 */
+  onDirtyChange?: (dirty: boolean) => void;
+  /** 交回“把最新正文交给宿主并等 saved 回执”的保存腿；null＝当前无从保存。 */
+  onSaveReady?: (save: (() => Promise<boolean>) | null) => void;
+} = {}) {
   // R161 桌面壳自取道：custom editor 的 init 由宿主推；桌面壳没有宿主推，
   // home 的 ?open= 交接口在此兑现——带参就 rpc('openDoc')，Rust 读盘后以同款 init 信封回装（vscode 壳 URL ⛔ 带这参，零互扰）。
   const theme = useVscodeTheme();
@@ -105,6 +118,35 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
   const docNameRef = useRef<string>('');
   // 宿主正文版本同步先于 setDoc：同一拍到来的 commit 必须拿到新版本，⛔ 等 React 重渲染。
   const docRevisionRef = useRef<number>(0);
+  // UI-PENDING-61-1/61-2：本地脏态与保存回执。画布 commit 即推宿主，但“推了”不等于“落盘了”；
+  // 只有宿主回 saved（同一 revision＋同一字节数）才清脏。关闭夺冠/换档/外部改写都认这一份。
+  const dirtyRef = useRef(false);
+  const [, setDirtyState] = useState(false);
+  const lastCommittedRef = useRef<string>('');
+  const lastCommittedBytesRef = useRef(0);
+  const pendingSaveRef = useRef<{
+    bytes: number;
+    revision: number;
+    timer: number;
+    resolve: (ok: boolean) => void;
+  } | null>(null);
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
+  const setDirty = useCallback((next: boolean) => {
+    dirtyRef.current = next;
+    setDirtyState((cur) => (cur === next ? cur : next));
+    onDirtyChangeRef.current?.(next);
+  }, []);
+  const finishSave = useCallback((ok: boolean) => {
+    const p = pendingSaveRef.current;
+    if (!p) return;
+    pendingSaveRef.current = null;
+    window.clearTimeout(p.timer);
+    p.resolve(ok);
+  }, []);
+  // 外部改写与本地脏态撞车时只摆一张框；框在时后续磁盘版只更新“待决磁盘版”，⛔ 叠罗汉。
+  const externalConflictRef = useRef(false);
+  const pendingDiskRef = useRef<{ content: string; revision: number; reason: string } | null>(null);
 
   // acquireVsCodeApi 一个会话只准调一次：全画布**唯一出口**在 vscodeHost（真宿主实锤：第二次 acquire
   //   抛 "already been acquired"，修前这里与 host 层各拿各的＝doc 协议消息全哑火）——⛔ 再 window.acquireVsCodeApi()。
@@ -137,9 +179,100 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
   //   （custom-editor-sample）＝commit 即推；推送是 postMessage 消息级开销，
   //   粒度本就是撤销栈变更级（⛔ mousemove 级），debounce 的省不抵丢笔的险。
   const handleCommit = useCallback((json: string) => {
+    lastCommittedRef.current = json;
+    lastCommittedBytesRef.current = new TextEncoder().encode(json).length;
+    setDirty(true);
     try { bridge()?.postMessage({ vvh: 'doc', op: 'edit', docName: docNameRef.current, baseRevision: docRevisionRef.current, content: json }); }
     catch (e) { console.warn('doc edit 推送失败', e); }
-  }, [bridge]);
+  }, [bridge, setDirty]);
+  /** 把当前最新正文再交一次宿主，等 saved 回执。closeGuard 的“保存并关闭”与换档前保存走这里。 */
+  const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const saveNow = useCallback((): Promise<boolean> => {
+    const run = async (): Promise<boolean> => {
+      if (!dirtyRef.current) return true;
+      const name = docNameRef.current;
+      if (!name) return false;
+      if (pendingSaveRef.current) return false;
+      const json = lastCommittedRef.current;
+      const bytes = lastCommittedBytesRef.current;
+      const revision = docRevisionRef.current;
+      try {
+        // 桌面壳：edit 即自动落盘（Rust 写后回 saved）。
+        // 扩展壳：edit 只标脏（VS Code 的 Ctrl+S 契约）；关闭守卫要的「保存并关闭」必须走
+        // doc:save 让 Extension Host 当场写盘并回 saved——否则 5s 等不到回执，关闭永远失败。
+        bridge()?.postMessage({
+          vvh: 'doc', op: isDesktopShell() ? 'edit' : 'save',
+          docName: name, baseRevision: revision, content: json,
+        });
+      } catch (e) {
+        console.warn('doc edit 推送失败', e);
+        return false;
+      }
+      return await new Promise<boolean>((resolve) => {
+        const timer = window.setTimeout(() => finishSave(false), 5000);
+        pendingSaveRef.current = { bytes, revision, timer, resolve };
+      });
+    };
+    const next = saveChainRef.current.then(run);
+    saveChainRef.current = next.catch(() => false);
+    return next;
+  }, [bridge, finishSave]);
+  useEffect(() => {
+    onSaveReady?.(saveNow);
+    return () => onSaveReady?.(null);
+  }, [onSaveReady, saveNow]);
+  /** 用宿主交来的磁盘正文整装画布（init / 用户确认载入磁盘 / 普通 revert 共用）。 */
+  const applyDocDisk = useCallback((d: {
+    op: string; docName?: string; content?: string; revision?: number;
+  }, siblings: Sibling[]) => {
+    const docName = d.docName || 'circuit.djs';
+    const revision = typeof d.revision === 'number' ? d.revision : 0;
+    docNameRef.current = docName;
+    docRevisionRef.current = revision;
+    activeRef.current = { name: docName, content: d.content ?? '' };
+    setPartFileSource(makePartSource(siblings, bindMapRef.current, activeRef.current));
+    setDirty(false);
+    finishSave(false);
+    setDoc((cur) => ({
+      name: docName, content: d.content ?? '', revision,
+      revertAt: d.op === 'revert' ? (cur?.revertAt ?? 0) + 1 : undefined,
+    }));
+  }, [finishSave, setDirty]);
+  /** UI-PENDING-61-1：外部改写撞上本地脏态≠直接盖回。保留本地＝把 revision 抬到磁盘新版，
+   *  下次保存/关闭守卫再写；载入磁盘＝用户显式放弃本地。 */
+  const resolveDiskConflict = useCallback((d: {
+    op: string; docName?: string; content?: string; revision?: number; reason?: string;
+  }, siblings: Sibling[]) => {
+    const disk = { content: d.content ?? '', revision: typeof d.revision === 'number' ? d.revision : 0 };
+    if (externalConflictRef.current) { pendingDiskRef.current = { ...disk, reason: d.reason ?? d.op }; return; }
+    externalConflictRef.current = true;
+    void (async () => {
+      const sel = await showPick({
+        title: t('磁盘上的文档已被外部修改'),
+        placeHolder: t('要保留本地画布，还是载入磁盘上的版本？'),
+        items: [
+          { id: 'keep', label: t('保留本地画布'), description: t('不覆盖当前画布；下次保存/关闭时会再确认') },
+          { id: 'load', label: t('载入磁盘版本'), description: t('放弃本地未保存改动，显示磁盘上的内容') },
+        ],
+      });
+      externalConflictRef.current = false;
+      const choice = sel?.id ?? 'keep';
+      // 弹窗期间可能又来了外部改写：pendingDiskRef 存的是最新盘面——载入/抬 revision
+      // 都必须用最新那版，⛔ 用第一封 revert 的旧正文把更新的盘面又盖回去。
+      const latestDisk = pendingDiskRef.current ?? disk;
+      pendingDiskRef.current = null;
+      if (choice === 'load') {
+        applyDocDisk({ ...d, ...latestDisk }, siblings);
+        setSaveRefused(null);
+        flashNote(t('已载入磁盘上的版本。'));
+        return;
+      }
+      // 保留本地：revision 必须跟上磁盘新版，否则下一次 commit 仍会被宿主当 staleEdit 拒。
+      docRevisionRef.current = latestDisk.revision;
+      setDirty(true);
+      setSaveRefused(t('磁盘文件已被外部修改；当前画布保留本地版本，尚未覆盖磁盘。关闭前请保存或确认放弃。'));
+    })();
+  }, [applyDocDisk, flashNote, setDirty]);
 
   useEffect(() => {
     // X25（2026-10-18 现读，用户可见缺陷）：`doc.html` 是生产包里沙盒画布的**唯一入口**
@@ -156,7 +289,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
     const onMessage = (ev: MessageEvent) => {
       const d = ev.data as {
         vvh?: string; op?: string; docName?: string; content?: string; siblings?: Sibling[];
-        reason?: string; why?: string; revision?: number;
+        reason?: string; why?: string; revision?: number; bytes?: number;
       } | undefined;
       if (!d) return;
       if (d.vvh === 'doc') {
@@ -172,9 +305,33 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
         // 位置在 init/revert 那颗块**之外**：策略拒⛔ 带 `content`，走那一支会被当成一次文档装载。
         // 话由前端说：宿主只交 `reason`＋一句机器话（把整句中文拼在宿主里＝#143 那一族，切语言也不翻译）。
         if (d.op === 'editRefused') {
+          finishSave(false);
+          setDirty(true);
           setSaveRefused(d.reason === 'surfaceDenied'
             ? t('这份工程关掉了文档通道（`.vv/api.json` 里的 `surfacesGlobal.doc`）——这一版没能写进文件，你画的还在画布上。')
             : t('这次保存被宿主拒了：') + String(d.why || d.reason || ''));
+          return;
+        }
+        if (d.op === 'saved') {
+          // UI-PENDING-61-1/61-2：只有当前画布这一版真落了盘才清脏。
+          // ⚠ 旧形「pending 匹配就清」会在保存途中又画一笔时被旧回执清掉脏标——
+          //   关闭守卫随后拿“干净”放行，最后一笔丢。判据必须以**当前字节数**为准：
+          //   · 回执字节＝当前画布 → 这一版已落盘（pending 也一并成功收口）；
+          //   · 回执字节＝pending 但≠当前 → 旧版落盘，保留脏标，pending 交 false；
+          //   · 无 pending 且字节≠当前 → 迟到旧回执，什么都不动。
+          if (d.docName && d.docName !== docNameRef.current) return;
+          const bytes = typeof d.bytes === 'number' ? d.bytes : null;
+          const revision = typeof d.revision === 'number' ? d.revision : null;
+          const currentBytes = lastCommittedBytesRef.current;
+          const p = pendingSaveRef.current;
+          const matchesCurrent = bytes !== null && bytes === currentBytes;
+          if (matchesCurrent) {
+            if (revision !== null) docRevisionRef.current = revision;
+            setDirty(false);
+            finishSave(true);
+            return;
+          }
+          if (p && bytes !== null && bytes === p.bytes) finishSave(false);
           return;
         }
         if (d.op === 'bindingsWriteFailed') {
@@ -203,25 +360,31 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           // 部件解析源必须在画布装载前挂好（loadCells 解析实例时就要能查到定义）
           const siblings = Array.isArray(d.siblings) ? d.siblings : d.op === 'revert' ? siblingsRef.current : [];
           siblingsRef.current = siblings;
-          activeRef.current = { name: d.docName || 'circuit.djs', content: d.content ?? '' };
-          setPartFileSource(makePartSource(siblings, bindMapRef.current, activeRef.current));
           const docName = d.docName || 'circuit.djs';
           const revision = typeof d.revision === 'number' ? d.revision : 0;
-          docNameRef.current = docName;
-          docRevisionRef.current = revision;
           if (d.op === 'init') { setOpenErr(null); setSaveRefused(null); }
-          // revert 时另换一颗计数：`content` 常常与状态里那颗逐字相等（commit⛔ 回写状态），
-          // 只改 content 拉不动 SandboxCanvas 的重载 ⇒ 屏幕留着没存进去的那版（R169／r154 [6b]）。
-          setDoc((cur) => ({
-            name: docName, content: d.content ?? '', revision,
-            revertAt: d.op === 'revert' ? (cur?.revertAt ?? 0) + 1 : undefined,
-          }));
+          const reason = String(d.reason || '');
+          const conflict = reason === 'externalEdit' || reason === 'staleEdit';
+          const writeFailed = reason === 'writeFailed' || reason === 'missingContent';
+          // UI-PENDING-61-1：本地脏态在场时，宿主推来的磁盘正文不能静默盖掉画布。
+          //  · externalEdit/staleEdit＝用户决定保留本地还是载入磁盘；
+          //  · writeFailed/missingContent＝盘没写成，本地必须原样保留（⛔ 用磁盘旧版盖回）。
+          if (d.op === 'revert' && dirtyRef.current && (conflict || writeFailed)) {
+            finishSave(false);
+            if (conflict) {
+              resolveDiskConflict({ ...d, op: 'revert' }, siblings);
+            } else {
+              setSaveRefused(t('这一版没能写进磁盘，盘上仍是旧版；画布保留你刚才的改动。请稍后重试保存。')
+                + (d.why ? ` ${d.why}` : ''));
+            }
+            return;
+          }
+          applyDocDisk({ op: d.op === 'revert' ? 'revert' : 'init', docName, content: d.content, revision }, siblings);
           // ⚠ 只有"宿主写盘失败后拿磁盘真值盖回来"这一形才说话；用户自己点 Revert 那句不带 reason＝⛔ 报"没存进去"
-          if (d.op === 'revert' && d.reason === 'writeFailed') setSaveErr(d.why || '');
+          if (d.op === 'revert' && reason === 'writeFailed') setSaveErr(d.why || '');
           // #134：宿主拒写一颗没带正文的坏信封，同样会盖回磁盘真值——这一句由前端说
-          // （念宿主那半句中文＝#143 那一族：切了语言它也不翻译）。
-          if (d.op === 'revert' && d.reason === 'missingContent') setSaveErr(t('这次保存被拒：信封没带正文，盘上那份原样保留。'));
-          if (d.op === 'revert' && d.reason === 'staleEdit') {
+          if (d.op === 'revert' && reason === 'missingContent') setSaveErr(t('这次保存被拒：信封没带正文，盘上那份原样保留。'));
+          if (d.op === 'revert' && reason === 'staleEdit') {
             setSaveRefused(t('这一版基于旧内容，没有覆盖磁盘上的新修改；画布已回到当前文件。'));
           }
           // R137：落盘的绑定关系**按本文档的目录链**载入会话表（⛔ await——init 的其余状态先走）
@@ -264,7 +427,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
     // X25：同一次拉取顺手把沙盒设置落店（⛔ 再各拉一份——两份 getConfig 就是两个主人的配置）。
     pullConfig();
     return () => window.removeEventListener('message', onMessage);
-  }, [bridge]);
+  }, [applyDocDisk, bridge, finishSave, resolveDiskConflict, setDirty]);
 
   if (!doc) {
     return (
@@ -349,6 +512,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           ：那颗钮与那张单子搬进 `SnapshotEntry`（编译画布挂同一颗：坐标／选择器⛔ 两处各写一遍＝#153 那一族）。 */}
       <SnapshotEntry docName={docNameRef.current} dock={snap} />
       <SandboxCanvas
+        paneActive={paneActive}
       theme={theme}
       gatesEpoch={gatesEpoch}
       doc={{

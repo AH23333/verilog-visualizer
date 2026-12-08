@@ -39,16 +39,17 @@ pub(crate) fn init(config_dir: Option<PathBuf>) {
     let _ = CONFIG_DIR.set(config_dir);
 }
 
-pub(crate) fn saved_backend(
-    root: &Path,
-    backend: &str,
-) -> Result<Option<StoredSelection>, String> {
-    let Some(Some(dir)) = CONFIG_DIR.get() else { return Ok(None) };
+pub(crate) fn saved_backend(root: &Path, backend: &str) -> Result<Option<StoredSelection>, String> {
+    let Some(Some(dir)) = CONFIG_DIR.get() else {
+        return Ok(None);
+    };
     saved_backend_at(dir, root, backend)
 }
 
 pub(crate) fn active(root: &Path) -> Result<Option<StoredSelection>, String> {
-    let Some(Some(dir)) = CONFIG_DIR.get() else { return Ok(None) };
+    let Some(Some(dir)) = CONFIG_DIR.get() else {
+        return Ok(None);
+    };
     active_at(dir, root)
 }
 
@@ -58,7 +59,9 @@ pub(crate) fn save(
     settings: StoredBackend,
     key_change: KeyChange,
 ) -> Result<(), String> {
-    let Some(configured) = CONFIG_DIR.get() else { return Ok(()) };
+    let Some(configured) = CONFIG_DIR.get() else {
+        return Ok(());
+    };
     let Some(dir) = configured else {
         return Err("应用配置目录不可用，AI 连接设置无法持久保存。".to_string());
     };
@@ -70,8 +73,12 @@ fn saved_backend_at(
     root: &Path,
     backend: &str,
 ) -> Result<Option<StoredSelection>, String> {
-    let Some(stored) = load_at(config_dir, root)? else { return Ok(None) };
-    let Some(settings) = stored.backends.get(backend).cloned() else { return Ok(None) };
+    let Some(stored) = load_at(config_dir, root)? else {
+        return Ok(None);
+    };
+    let Some(settings) = stored.backends.get(backend).cloned() else {
+        return Ok(None);
+    };
     Ok(Some(StoredSelection {
         backend: backend.to_string(),
         api_key: read_secret(root, backend)?,
@@ -80,12 +87,16 @@ fn saved_backend_at(
 }
 
 fn active_at(config_dir: &Path, root: &Path) -> Result<Option<StoredSelection>, String> {
-    let Some(stored) = load_at(config_dir, root)? else { return Ok(None) };
+    let Some(stored) = load_at(config_dir, root)? else {
+        return Ok(None);
+    };
     let backend = stored.active.clone();
     if crate::agent::AgentBackend::from_id(&backend).is_none() {
         return Err("AI 连接设置档里的当前后端无效。".to_string());
     }
-    let Some(settings) = stored.backends.get(&backend).cloned() else { return Ok(None) };
+    let Some(settings) = stored.backends.get(&backend).cloned() else {
+        return Ok(None);
+    };
     let api_key = read_secret(root, &backend)?;
     Ok(Some(StoredSelection {
         backend,
@@ -103,7 +114,11 @@ fn load_at(config_dir: &Path, root: &Path) -> Result<Option<StoredConfig>, Strin
                 if stored.version != 1 {
                     return Err(format!("AI 连接设置档版本不受支持（{}）。", stored.version));
                 }
-                if stored.backends.keys().any(|id| crate::agent::AgentBackend::from_id(id).is_none()) {
+                if stored
+                    .backends
+                    .keys()
+                    .any(|id| crate::agent::AgentBackend::from_id(id).is_none())
+                {
                     return Err("AI 连接设置档包含未知后端。".to_string());
                 }
                 Ok(Some(stored))
@@ -161,9 +176,18 @@ fn write_at(config_dir: &Path, root: &Path, stored: &StoredConfig) -> Result<(),
     let dir = config_dir.join("agent");
     fs::create_dir_all(&dir).map_err(|e| format!("AI 配置目录无法创建：{e}"))?;
     let path = config_path(config_dir, root);
-    let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
-    let temp = dir.join(format!(".{}.{}.{}.tmp", config_stem(root), std::process::id(), nonce));
-    let bytes = serde_json::to_vec_pretty(stored).map_err(|e| format!("AI 连接设置无法编码：{e}"))?;
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let temp = dir.join(format!(
+        ".{}.{}.{}.tmp",
+        config_stem(root),
+        std::process::id(),
+        nonce
+    ));
+    let bytes =
+        serde_json::to_vec_pretty(stored).map_err(|e| format!("AI 连接设置无法编码：{e}"))?;
     fs::write(&temp, bytes).map_err(|e| format!("AI 连接设置无法写入：{e}"))?;
     if let Err(error) = fs::rename(&temp, &path) {
         let _ = fs::remove_file(&temp);
@@ -173,7 +197,9 @@ fn write_at(config_dir: &Path, root: &Path, stored: &StoredConfig) -> Result<(),
 }
 
 fn config_path(config_dir: &Path, root: &Path) -> PathBuf {
-    config_dir.join("agent").join(format!("{}.json", config_stem(root)))
+    config_dir
+        .join("agent")
+        .join(format!("{}.json", config_stem(root)))
 }
 
 fn config_stem(root: &Path) -> String {
@@ -182,11 +208,19 @@ fn config_stem(root: &Path) -> String {
 
 fn root_key(root: &Path) -> String {
     let value = root.to_string_lossy().into_owned();
-    if cfg!(windows) { value.to_lowercase() } else { value }
+    if cfg!(windows) {
+        value.to_lowercase()
+    } else {
+        value
+    }
 }
 
 fn secret_target(root: &Path, backend: &str) -> String {
-    format!("VerilogVisualizer.Agent.v1.{:x}.{}", Sha256::digest(root_key(root).as_bytes()), backend)
+    format!(
+        "VerilogVisualizer.Agent.v1.{:x}.{}",
+        Sha256::digest(root_key(root).as_bytes()),
+        backend
+    )
 }
 
 #[cfg(windows)]
@@ -197,7 +231,8 @@ fn write_secret(root: &Path, backend: &str, secret: &str) -> Result<(), String> 
     let mut target = wide(&secret_target(root, backend));
     let mut user = wide("Verilog Visualizer");
     let mut blob = secret.as_bytes().to_vec();
-    let size = u32::try_from(blob.len()).map_err(|_| "API key 长度超出凭据存储上限。".to_string())?;
+    let size =
+        u32::try_from(blob.len()).map_err(|_| "API key 长度超出凭据存储上限。".to_string())?;
     let credential = CREDENTIALW {
         Flags: 0,
         Type: CRED_TYPE_GENERIC,
@@ -228,7 +263,11 @@ fn read_secret(root: &Path, backend: &str) -> Result<Option<String>, String> {
     let mut credential = std::ptr::null_mut::<CREDENTIALW>();
     if unsafe { CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut credential) } == 0 {
         let code = unsafe { windows_sys::Win32::Foundation::GetLastError() };
-        return if code == 1168 { Ok(None) } else { Err(credential_error("读取")) };
+        return if code == 1168 {
+            Ok(None)
+        } else {
+            Err(credential_error("读取"))
+        };
     }
     let value = unsafe {
         let size = (*credential).CredentialBlobSize as usize;
@@ -240,7 +279,9 @@ fn read_secret(root: &Path, backend: &str) -> Result<Option<String>, String> {
         }
     };
     unsafe { CredFree(credential.cast()) };
-    value.map(Some).ok_or_else(|| "Windows 凭据里的 API key 不是有效 UTF-8。".to_string())
+    value
+        .map(Some)
+        .ok_or_else(|| "Windows 凭据里的 API key 不是有效 UTF-8。".to_string())
 }
 
 #[cfg(windows)]
@@ -287,7 +328,11 @@ mod tests {
     use super::*;
 
     fn temp_root(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("vv-agent-config-{name}-{}-{}", std::process::id(), crate::audit::trace_id()))
+        std::env::temp_dir().join(format!(
+            "vv-agent-config-{name}-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ))
     }
 
     #[cfg(windows)]
@@ -295,13 +340,20 @@ mod tests {
     fn settings_round_trip_keeps_backends_and_never_serializes_keys() {
         let dir = temp_root("store");
         let root = temp_root("project");
-        let _cleanup = CredentialCleanup { root: root.clone(), backend: "claude", dir: dir.clone() };
+        let _cleanup = CredentialCleanup {
+            root: root.clone(),
+            backend: "claude",
+            dir: dir.clone(),
+        };
         let fixture = "sk-persistence-fixture-do-not-log";
         save_at(
             &dir,
             &root,
             "claude",
-            StoredBackend { model: Some("claude-test".into()), base_url: Some("https://api.anthropic.com".into()) },
+            StoredBackend {
+                model: Some("claude-test".into()),
+                base_url: Some("https://api.anthropic.com".into()),
+            },
             KeyChange::Set(fixture.into()),
         )
         .expect("credential fixture should save");
@@ -309,14 +361,21 @@ mod tests {
             &dir,
             &root,
             "opencode",
-            StoredBackend { model: Some("vv-custom/test".into()), base_url: Some("https://gateway.example/v1".into()) },
+            StoredBackend {
+                model: Some("vv-custom/test".into()),
+                base_url: Some("https://gateway.example/v1".into()),
+            },
             KeyChange::Keep,
         )
         .expect("settings should save");
-        let active = active_at(&dir, &root).expect("settings should load").expect("active backend");
+        let active = active_at(&dir, &root)
+            .expect("settings should load")
+            .expect("active backend");
         assert_eq!(active.backend, "opencode");
         assert_eq!(active.settings.model.as_deref(), Some("vv-custom/test"));
-        let claude = saved_backend_at(&dir, &root, "claude").expect("settings should load").expect("claude settings");
+        let claude = saved_backend_at(&dir, &root, "claude")
+            .expect("settings should load")
+            .expect("claude settings");
         assert_eq!(claude.api_key.as_deref(), Some(fixture));
         let text = fs::read_to_string(config_path(&dir, &root)).expect("settings file");
         assert!(!text.contains(fixture));
@@ -345,9 +404,17 @@ mod tests {
         let dir = temp_root("invalid-store");
         let root = temp_root("project");
         fs::create_dir_all(dir.join("agent")).expect("fixture dir");
-        fs::write(config_path(&dir, &root), br#"{"version":99,"active":"mock","backends":{}}"#).expect("fixture file");
+        fs::write(
+            config_path(&dir, &root),
+            br#"{"version":99,"active":"mock","backends":{}}"#,
+        )
+        .expect("fixture file");
         assert!(active_at(&dir, &root).is_err());
-        fs::write(config_path(&dir, &root), br#"{"version":1,"active":"unknown","backends":{"unknown":{}}}"#).expect("fixture file");
+        fs::write(
+            config_path(&dir, &root),
+            br#"{"version":1,"active":"unknown","backends":{"unknown":{}}}"#,
+        )
+        .expect("fixture file");
         assert!(active_at(&dir, &root).is_err());
         fs::remove_dir_all(&dir).ok();
         fs::remove_dir_all(&root).ok();

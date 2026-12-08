@@ -98,6 +98,29 @@ describe('R448／MAP #25：拖入落笔分流——.djs→writeTextFile（同名
     await expect(w('big/w.djs', '{}'), '探测不出缺席＝拒落笔（不会静默顶掉）').rejects.toThrow('探测不出缺席');
     expect(calls, '两颗拒单两臂都没动').toEqual([]);
   });
+  it('65-1：并发同名 .djs 按路径串行，后一颗在首颗落盘后重探并拒（⛔ 双双预检通过后互相覆盖）', async () => {
+    let onDisk = false;
+    const writes: string[] = [];
+    const create = (rel: string) => Promise.resolve({ path: rel });
+    const write = async (rel: string, content: string) => {
+      await new Promise((r) => setTimeout(r, 20));
+      writes.push(content);
+      onDisk = true;
+      return { path: rel };
+    };
+    const peek = async () => {
+      await new Promise((r) => setTimeout(r, 5));
+      return { files: onDisk ? [{ name: 'board.djs' }] : [], dirs: [], truncated: false };
+    };
+    // 两次独立拖入各自 makeDropWriter——闸必须住模块级，不能随工厂实例各造一份。
+    const w1 = makeDropWriter(create, write, peek);
+    const w2 = makeDropWriter(create, write, peek);
+    const first = w1('board.djs', 'first');
+    const second = w2('board.djs', 'second');
+    await expect(first).resolves.toMatchObject({ path: 'board.djs' });
+    await expect(second).rejects.toThrow('已在盘上');
+    expect(writes, '只落第一份，第二份没有盖上去').toEqual(['first']);
+  });
 });
 
 describe('B72 ②：接线源码钉', () => {

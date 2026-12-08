@@ -104,6 +104,14 @@ describe('MCP dynamic facade', () => {
     await waitFor(() => rig.replies.some((reply) => reply.id === 1), 'facade tools/list');
     const tools = rig.replies[0].result!.tools!;
     expect(tools.map((tool) => tool.name)).toEqual(['tools.list', 'tools.describe', 'tools.call']);
+    const callTool = tools.find((tool) => tool.name === 'tools.call') as {
+      description: string;
+      inputSchema: { properties: Record<string, unknown>; additionalProperties: boolean };
+    };
+    // R669：目标实参平铺在根上——schema 不再露 args 第二层，否则 qwen 写长文会漏根右括号
+    expect(callTool.inputSchema.properties).not.toHaveProperty('args');
+    expect(callTool.inputSchema.additionalProperties).toBe(true);
+    expect(callTool.description).toContain('top level');
     expect(Buffer.byteLength(JSON.stringify(tools))).toBeLessThan(2500);
     expect(rig.downstream).toEqual([]);
   });
@@ -112,7 +120,9 @@ describe('MCP dynamic facade', () => {
     const rig = await startRig('list');
     rig.send(call(1, 'tools.list'));
     await waitFor(() => rig.replies.some((reply) => reply.id === 1), 'dynamic list');
-    const listed = rig.replies[0].result as { total: number; tools: Record<string, unknown>[]; hint?: string };
+    // MCP tools/call 的正文只认 content[]；名册不能裸挂在 result 上（否则合规客户端读到空输出）。
+    expect(rig.replies[0].result?.content).toHaveLength(1);
+    const listed = JSON.parse(textOf(rig.replies[0])) as { total: number; tools: Record<string, unknown>[]; hint?: string };
     expect(listed.total).toBe(1);
     expect(listed.tools).toEqual([{
       name: 'x.tool',
@@ -138,7 +148,7 @@ describe('MCP dynamic facade', () => {
     const rig = await startRig('fatlist', { tools: fat });
     rig.send(call(1, 'tools.list'));
     await waitFor(() => rig.replies.some((reply) => reply.id === 1), 'fat roster reply');
-    const listed = rig.replies[0].result as { total: number; tools: Record<string, unknown>[] };
+    const listed = JSON.parse(textOf(rig.replies[0])) as { total: number; tools: Record<string, unknown>[] };
     expect(listed.total).toBe(150);
     const bytes = Buffer.byteLength(JSON.stringify(rig.replies[0]));
     expect(bytes).toBeLessThan(60_000);   // 定罪线：全文形同规模 ≈ 1MB＋；轻名册形必须 <60KB
@@ -163,6 +173,29 @@ describe('MCP dynamic facade', () => {
     expect(JSON.parse(textOf(rig.replies[0]))).toEqual({ tool: 'x.tool', ready: true });
   });
 
+  it('normalizes the OpenCode server prefix back to a bare registry id', async () => {
+    const rig = await startRig('prefixed');
+    rig.answer((socket, request) => {
+      if (request.tool === 'sys.describeTool') socket.write(okLine(request, { tool: request.args.tool }));
+      else socket.destroy();
+    });
+    rig.send(call(1, 'tools.describe', { tool: 'verilog-visualizer_x_tool' }));
+    await waitFor(() => rig.replies.some((reply) => reply.id === 1), 'prefixed describe');
+    expect(rig.downstream[0].args.tool).toBe('x.tool');
+    expect(JSON.parse(textOf(rig.replies[0]))).toEqual({ tool: 'x.tool' });
+  });
+
+  it('describes its own facade tools instead of reporting them unregistered', async () => {
+    const rig = await startRig('facadedescribe');
+    rig.send(call(1, 'tools.describe', { tool: 'verilog-visualizer_tools_list' }));
+    await waitFor(() => rig.replies.some((reply) => reply.id === 1), 'facade describe');
+    expect(rig.downstream).toEqual([]);
+    const described = JSON.parse(textOf(rig.replies[0])) as { tool: string; gates: { verdict: string }; card: { id: string } };
+    expect(described.tool).toBe('tools.list');
+    expect(described.gates.verdict).toBe('ready');
+    expect(described.card.id).toBe('tools.list');
+  });
+
   it('calls the selected tool through the existing pipe execution path', async () => {
     const rig = await startRig('call');
     rig.send(call(1, 'tools.call', { tool: 'x.tool', args: { value: 'payload' } }));
@@ -170,6 +203,22 @@ describe('MCP dynamic facade', () => {
     expect(rig.downstream.map((request) => request.tool)).toEqual(['sys.listTools', 'x.tool']);
     expect(rig.downstream[1].args).toEqual({ value: 'payload' });
     expect(JSON.parse(textOf(rig.replies[0]))).toEqual({ called: 'x.tool', args: { value: 'payload' } });
+  });
+
+  it('R669: accepts flat target arguments next to tool (no nested args brace)', async () => {
+    const rig = await startRig('flat-call');
+    rig.send(call(1, 'tools.call', {
+      tool: 'x.tool',
+      value: 'multi\nline\ncontent',
+      overwrite: true,
+    }));
+    await waitFor(() => rig.replies.some((reply) => reply.id === 1), 'flat dynamic call');
+    expect(rig.downstream.map((request) => request.tool)).toEqual(['sys.listTools', 'x.tool']);
+    expect(rig.downstream[1].args).toEqual({ value: 'multi\nline\ncontent', overwrite: true });
+    expect(JSON.parse(textOf(rig.replies[0]))).toEqual({
+      called: 'x.tool',
+      args: { value: 'multi\nline\ncontent', overwrite: true },
+    });
   });
 
   it('rejects unknown facade names and malformed target arguments before the pipe', async () => {

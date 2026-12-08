@@ -20,5 +20,5 @@ export default function InputPanel({ canvasRef, open, onClose }: InputPanelProps
     toggleInput: (id: string) => canvasRef.current?.toggleInput(id),
     toggleInputBit: (id: string, bit: number) => (canvasRef.current as any)?.toggleInputBit?.(id, bit),
   }), [canvasRef]);
-  return <IOPanel host={host} open={open} onClose={onClose} inputsTitle="Inputs" outputsTitle="Outputs" />;
+  return <IOPanel host={host} open={open} onClose={onClose} />;
 }

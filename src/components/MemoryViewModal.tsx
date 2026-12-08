@@ -32,7 +32,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
   const capped = Math.min(abits, 8); // 最多展示 256 字，防止巨表卡死
   const words = 1 << capped;
   const mem: any = (cell as any).memdata ?? null;
-  const [rows, setRows] = useState<string[]>(() => {
+  const readRows = (): string[] => {
     const arr: string[] = [];
     for (let a = 0; a < words; a++) {
       try {
@@ -40,7 +40,8 @@ export function MemoryViewModal({ cell, onClose }: Props) {
       } catch { arr.push('x'); }
     }
     return arr;
-  });
+  };
+  const [rows, setRows] = useState<string[]>(readRows);
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState('');
@@ -68,9 +69,15 @@ export function MemoryViewModal({ cell, onClose }: Props) {
   const commit = (addr: number, input: string) => {
     const s = input.trim().toLowerCase();
     let bin: string;
+    // 63-1：空草稿⛔ 等同全 x（失焦/切行会把已知数据无确认写成未知值）。空输入按校验失败，
+    // 原值与草稿都保留；只有显式 x 串才写未知值。
+    if (s === '') {
+      setErr(t('输入为空，未写入存储器；请按 Esc 取消，或输入十进制、等长二进制或 x。'));
+      return false;
+    }
     // R640：'x' 单字符旧独苗——显示行形是**全宽位串**（如 '00x0'），等长 'xxxx' 位串却走
     // else 静默拒＝输入面与显示面自相矛盾。放行 x 串（归一为全宽）。
-    if (s === '' || /^x+$/i.test(s)) {
+    if (/^x+$/.test(s)) {
       bin = 'x'.repeat(bits);
     } else if (/^[01]+$/.test(s) && s.length === bits) {
       bin = s; // 直接按二进制输入
@@ -88,14 +95,20 @@ export function MemoryViewModal({ cell, onClose }: Props) {
       setErr(t('请输入 0–{max} 的十进制、{bits} 位二进制或 x', { max: String((1n << BigInt(bits)) - 1n), bits }));
       return false;
     }
-    if (mem) {
-      try {
-        const v0 = mem.get(0);
-        const Ctor = v0.constructor; // Vector3vl（digitaljs 未导出，从实例取）
-        mem.set(addr, Ctor.fromBin(bin, bits));
-        // engine 原生监听 manualMemChange —— 重新入队，修改立即生效
-        cell.trigger('manualMemChange', cell);
-      } catch { /* ignore */ }
+    if (!mem) {
+      setErr(t('引擎还没就绪，无法写入存储器。'));
+      return false;
+    }
+    try {
+      const v0 = mem.get(0);
+      const Ctor = v0.constructor; // Vector3vl（digitaljs 未导出，从实例取）
+      mem.set(addr, Ctor.fromBin(bin, bits));
+      // engine 原生监听 manualMemChange —— 重新入队，修改立即生效
+      cell.trigger('manualMemChange', cell);
+    } catch (e) {
+      // UI-53：写失败绝不能照样更新界面行——那会让用户以为改成功了。
+      setErr(t('写入存储器失败：{msg}', { msg: String((e as { message?: string })?.message ?? e) }));
+      return false;
     }
     setRows(prev => { const n = [...prev]; n[addr] = bin; return n; });
     setEditing(null); setDraft(''); setErr('');
@@ -105,17 +118,37 @@ export function MemoryViewModal({ cell, onClose }: Props) {
   /** 批量填充全部字（运行中立即生效 + rows 同步）；展示帽 256 之外的字一并填——
    *  「清零/全置 1」的「全部」＝整片内存（G9，22 号档），⛔ 只填看得见的前 256。 */
   const fillAll = (bit: '0' | '1') => {
-    setRows(prev => prev.map(() => bit.repeat(bits)));
-    if (mem) {
-      try {
-        const v0 = mem.get(0);
-        const Ctor = v0.constructor;
-        const vec = bit === '1' ? Ctor.fromBin('1'.repeat(bits), bits) : Ctor.zeros(bits);
-        const total = 1 << Math.min(Math.max(abits, 1), 12); // 防御帽与 sandboxCellMenu.fillMem 同尺
-        for (let a = 0; a < total; a++) mem.set(a, vec);
-        cell.trigger('manualMemChange', cell);
-      } catch { /* ignore */ }
+    if (!mem) {
+      setErr(t('引擎还没就绪，无法写入存储器。'));
+      return;
     }
+    const total = 1 << Math.min(Math.max(abits, 1), 12); // 防御帽与 sandboxCellMenu.fillMem 同尺
+    // 63-2：批量写是事务——先快照全部旧值；中途失败回滚已写地址，并从引擎重读可见行。
+    // 旧形只报笼统失败、rows 不动＝屏幕/运行中电路/保存快照三幅面孔。
+    const before: any[] = [];
+    let written = 0;
+    let failedAt = 0;
+    try {
+      const v0 = mem.get(0);
+      const Ctor = v0.constructor;
+      for (let a = 0; a < total; a++) { failedAt = a; before.push(mem.get(a)); }
+      const vec = bit === '1' ? Ctor.fromBin('1'.repeat(bits), bits) : Ctor.zeros(bits);
+      for (let a = 0; a < total; a++) { failedAt = a; mem.set(a, vec); written++; }
+      cell.trigger('manualMemChange', cell);
+    } catch (e) {
+      let rolledBack = true;
+      for (let a = 0; a < written; a++) {
+        try { mem.set(a, before[a]); } catch { rolledBack = false; }
+      }
+      try { cell.trigger('manualMemChange', cell); } catch { /* 回滚后的重入队 best-effort */ }
+      setRows(readRows());
+      setErr(rolledBack
+        ? t('批量写入在第 {n} 个字失败，已回滚已写入的 {done} 个字：{msg}', { n: failedAt + 1, done: written, msg: String((e as { message?: string })?.message ?? e) })
+        : t('批量写入在第 {n} 个字失败，已写入的 {done} 个字未能全部回滚；行值已按引擎现状刷新：{msg}', { n: failedAt + 1, done: written, msg: String((e as { message?: string })?.message ?? e) }));
+      return;
+    }
+    setRows(readRows());
+    setErr('');
   };
 
   return (
@@ -177,8 +210,11 @@ export function MemoryViewModal({ cell, onClose }: Props) {
                   style={{ width: 90, minHeight: 24, padding: '0 5px', fontSize: 'var(--fs-xs, 11px)',
                     border: '1px solid var(--accent, #2563eb)', borderRadius: 3 }} />
               ) : (
-                <button type="button" data-mem-edit={addr} className="mem-edit" aria-label={t('编辑地址 #{addr}', { addr })} onClick={() => { skipBlurCommitRef.current = false; setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); setErr(''); }}
-                  style={{ minHeight: 24, minWidth: 24, padding: '0 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
+                <button type="button" data-mem-edit={addr} className="mem-edit" aria-label={t('编辑地址 #{addr}', { addr })} disabled={!mem}
+                  title={!mem ? t('引擎还没就绪，无法写入存储器。') : undefined}
+                  onClick={() => { skipBlurCommitRef.current = false; setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); setErr(''); }}
+                  style={{ minHeight: 24, minWidth: 24, padding: '0 8px', fontSize: 'var(--fs-xs, 11px)', cursor: mem ? 'pointer' : 'not-allowed',
+                    opacity: mem ? 1 : 0.5,
                     border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3,
                     background: 'transparent', color: 'var(--text, #333)' }}>
                   {t('编辑')}

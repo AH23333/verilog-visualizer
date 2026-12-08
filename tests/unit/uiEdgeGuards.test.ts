@@ -132,7 +132,7 @@ describe('R516·U3/U6/U2：IdeShell 三刀钉（粘贴让路／Ctrl+S 修饰键�
     expect(preventAt, 'preventDefault 在场').toBeGreaterThanOrEqual(0);
     expect(guardAt, '让路在拦下**之前**').toBeLessThan(preventAt);
     expect(shell, 'import 判官（R531·U13 改口：import 面扩进 escUnclaimed——zen 双击计票让路面）')
-      .toContain("import { monacoWidgetInput, escUnclaimed } from './keyboardGuards';");
+      .toContain("import { monacoWidgetInput, escUnclaimed, imeComposing } from './keyboardGuards';");
   });
 
   it('② U6：Ctrl+S 枪让 Alt/Shift 修饰（AltGr 报 ctrl+alt 双修饰——注册表只认纯 Ctrl/Cmd+S）', () => {

@@ -28,13 +28,13 @@
 
 use crate::audit;
 use crate::protocol::errf;
-use crate::user_tools;   // #13 P3-e：user.* 五颗的实体主人（校验/沙箱/落盘/名册）
+use crate::user_tools; // #13 P3-e：user.* 五颗的实体主人（校验/沙箱/落盘/名册）
 use serde_json::{json, Value};
 use std::path::Path;
 use std::path::PathBuf;
-use tauri::{AppHandle, Emitter, Manager, State};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// 单行请求的硬帽（与 mcpBridge 同数：agent 塞 50MB 的 args 不是想伺候的调用方）。
 /// 单位＝**字节**（`String::len()` 本来就是 UTF-8 字节）；扩展壳旧形数的是 UTF-16 位＝同一句
@@ -48,7 +48,9 @@ const MAX_LIVE_CONNS: usize = 32;
 static LIVE_CONNS: AtomicUsize = AtomicUsize::new(0);
 struct ConnPermit;
 impl Drop for ConnPermit {
-    fn drop(&mut self) { LIVE_CONNS.fetch_sub(1, Ordering::SeqCst); }
+    fn drop(&mut self) {
+        LIVE_CONNS.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 /// R456（审查 §4 稳定性残余③）：换根退役 probe 的重试窗常量化＋硬预算；窗耗尽仍戳不醒旧环
@@ -81,7 +83,9 @@ pub(crate) fn take_lines(pending: &mut Vec<u8>, chunk: &[u8]) -> Option<Vec<Stri
 /// 数字/串两形（handle_line 的 id 取法同族；扫不到＝Null 照旧，⛔ 猜）。
 fn salvage_frame_id(head: &[u8]) -> Value {
     let s = String::from_utf8_lossy(head);
-    let Some(i) = s.find("\"id\":") else { return Value::Null };
+    let Some(i) = s.find("\"id\":") else {
+        return Value::Null;
+    };
     let rest = s[i + 5..].trim_start();
     if let Some(q) = rest.strip_prefix('"') {
         if let Some(end) = q.find('"') {
@@ -89,8 +93,19 @@ fn salvage_frame_id(head: &[u8]) -> Value {
         }
         return Value::Null;
     }
-    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).take(20).collect();
-    if digits.is_empty() { Value::Null } else { digits.parse::<u64>().map(|n| json!(n)).unwrap_or(Value::Null) }
+    let digits: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .take(20)
+        .collect();
+    if digits.is_empty() {
+        Value::Null
+    } else {
+        digits
+            .parse::<u64>()
+            .map(|n| json!(n))
+            .unwrap_or(Value::Null)
+    }
 }
 
 /// 超帽帧拒单的唯一构造处（RT-13「回拒单⛔ 掐线」＋指挥定案「工具侧预量＋结构化拒＋上账」2026-11-08）：
@@ -103,9 +118,17 @@ fn oversized_frame_refusal(root: &Path, head: &[u8], measured: usize) -> Value {
     let id = salvage_frame_id(head);
     let over = measured.saturating_sub(MAX_LINE);
     let msg = format!("请求帧超帽：实发 {measured}B（帽 {MAX_LINE}B，超 {over}B）。装不下的产物请分批发（多枪小帧，各 ≤1MB）或直接写盘（先 fs.writeTextFile 分批落进工程、再按名引）。连接照活。");
-    audit::log(root, "(超帽帧)", crate::gates::verdict_for("TOO_LARGE"), 0, &audit::trace_id(),
+    audit::log(
+        root,
+        "(超帽帧)",
+        crate::gates::verdict_for("TOO_LARGE"),
+        0,
+        &audit::trace_id(),
         &json!({ "frameBytes": measured, "capBytes": MAX_LINE, "idRecovered": !id.is_null() }),
-        Some("帧级拒收：单帧超帽（内容未进内存/未分发，账只记颗数与尺寸）"), "agent", "mcp");
+        Some("帧级拒收：单帧超帽（内容未进内存/未分发，账只记颗数与尺寸）"),
+        "agent",
+        "mcp",
+    );
     json!({ "id": id, "ok": false, "code": "TOO_LARGE", "message": msg })
 }
 
@@ -187,7 +210,11 @@ pub fn pipe_name_for(root_fs_path: &str) -> String {
 /// ⛔ 生产设它＝推导性回潮）。随机源缺席＝None＝桥不起（fail-closed，⛔ 降级成可猜 nonce）。
 fn pipe_nonce() -> Option<String> {
     if let Ok(n) = std::env::var("VV_MCP_NONCE") {
-        let n: String = n.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(32).collect();
+        let n: String = n
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+            .take(32)
+            .collect();
         if !n.is_empty() {
             return Some(n);
         }
@@ -197,9 +224,18 @@ fn pipe_nonce() -> Option<String> {
         .get_or_init(|| {
             #[cfg(windows)]
             {
-                use windows_sys::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+                use windows_sys::Win32::Security::Cryptography::{
+                    BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+                };
                 let mut buf = [0u8; 8];
-                let st = unsafe { BCryptGenRandom(std::ptr::null_mut(), buf.as_mut_ptr(), 8, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
+                let st = unsafe {
+                    BCryptGenRandom(
+                        std::ptr::null_mut(),
+                        buf.as_mut_ptr(),
+                        8,
+                        BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+                    )
+                };
                 if st == 0 {
                     return Some(buf.iter().map(|b| format!("{b:02x}")).collect());
                 }
@@ -209,7 +245,10 @@ fn pipe_nonce() -> Option<String> {
             {
                 use std::io::Read as _;
                 let mut buf = [0u8; 8];
-                if std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut buf)).is_ok() {
+                if std::fs::File::open("/dev/urandom")
+                    .and_then(|mut f| f.read_exact(&mut buf))
+                    .is_ok()
+                {
                     return Some(buf.iter().map(|b| format!("{b:02x}")).collect());
                 }
                 None
@@ -222,7 +261,11 @@ fn pipe_nonce() -> Option<String> {
 fn live_base(root_fs_path: &str) -> Option<String> {
     let base = pipe_name_for(root_fs_path);
     let n = pipe_nonce()?;
-    Some(if cfg!(windows) { format!("{base}-{n}") } else { base.replace(".sock", &format!("-{n}.sock")) })
+    Some(if cfg!(windows) {
+        format!("{base}-{n}")
+    } else {
+        base.replace(".sock", &format!("-{n}.sock"))
+    })
 }
 
 /// 活根管名（外部 agent 的门——先起先得的让位纪律照旧，但门牌外部推不出来）。
@@ -287,7 +330,7 @@ fn schema_write_text() -> Value {
         "uri": { "type": "string", "description": "目标文件（根相对或工程内 fsPath，且⛔ 工程外）" },
         "content": { "type": "string", "description": "整段新正文（覆写式；这颗工具⛔ diff／补丁语义）" },
         "overwrite": { "type": "boolean", "description": "覆写确认位（2026-11-05 方向 A 起两壳同形：覆写前自动留版可回退、⛔ 额外确认——这颗只作类型闸判据，overwrite:\"yes\" 那族坏形状当场 BAD_ARGS）" }
-    } })   // R226／#123：`required` 归名册（`published_schema` 注入），这里⛔ 再手写第二份
+    } }) // R226／#123：`required` 归名册（`published_schema` 注入），这里⛔ 再手写第二份
 }
 fn schema_copy_sandbox() -> Value {
     json!({ "type": "object", "properties": { "files": { "type": "array", "description": "第 0 颗＝主电路；其余为子部件（逐颗落 <name>.djs 并写所在目录绑定表）",
@@ -311,7 +354,7 @@ fn schema_save_export() -> Value {
         "base64": { "type": "string", "description": "要写出去的字节（base64）" },
         "defaultName": { "type": "string", "description": "默认文件名（决定落盘名；重名 (n) 让位）" },
         "mime": { "type": "string", "description": "调用方语义标注（当前仅用于日志/文档）" },
-    } })   // R226／#123：`required` 归名册；mime 2026-11-05 补齐（扩展壳 RPC_SCHEMAS 真身同位）
+    } }) // R226／#123：`required` 归名册；mime 2026-11-05 补齐（扩展壳 RPC_SCHEMAS 真身同位）
 }
 fn schema_shell_exec() -> Value {
     json!({ "type": "object", "properties": { "command": { "type": "string", "description": "要跑的命令整句（Windows＝cmd /C 语义）。审批卡上只念头 160 字，长句请自己拆短" } } })
@@ -325,7 +368,6 @@ fn schema_run_tests() -> Value {
     }, "required": ["suite"] })
 }
 fn schema_import_legacy() -> Value {
-
     json!({ "type": "object", "properties": { "items": { "type": "array", "description": "旧 localStorage 档条目（name/content，可带 key/role/bindings 身份三颗）",
         "items": { "type": "object", "properties": {
             "name": { "type": "string", "description": "无扩展名的条目按 `.v` 落盘" },
@@ -389,7 +431,7 @@ fn schema_self_check() -> Value {
                 "subject": { "type": "string", "description": "按哪个身份判闸③（缺省＝agent）" },
             },
         }
-    } })   // 嵌套四条 2026-11-05 补齐（审计发现的声明欠账：扩展壳 toolsDomain.ts:1026-1035 同位）
+    } }) // 嵌套四条 2026-11-05 补齐（审计发现的声明欠账：扩展壳 toolsDomain.ts:1026-1035 同位）
 }
 fn schema_bindings_get() -> Value {
     json!({
@@ -494,7 +536,7 @@ fn schema_append_text() -> Value {
     json!({ "type": "object", "properties": {
         "uri": { "type": "string", "description": "目标文件（根相对或 fsPath/file: uri，必须在工程内）" },
         "content": { "type": "string", "description": "追加的正文段（原样接到末尾；要换行自己带 \\n）" },
-    } })   // required:["uri","content"] 归 shared/apiRequired.json 的 mcp 段
+    } }) // required:["uri","content"] 归 shared/apiRequired.json 的 mcp 段
 }
 
 fn schema_fs_create_file() -> Value {
@@ -568,7 +610,7 @@ fn schema_project_doctor() -> Value {
         "dir": { "type": "string", "description": "只体检这个目录子树（根相对；缺省全工程）" },
         "probe": { "type": "string", "description": "顺带预演一颗工具的闸（名字=sys.listTools；⛔ 执行＝零副作用）" },
         "deep": { "type": "boolean", "description": "true＝展开 info 级读数（默认只 error/warn）" },
-    } })   // 三颗全可选（契约无 required 段）＝名册空数组钉着，这里⛔ 手写第二份
+    } }) // 三颗全可选（契约无 required 段）＝名册空数组钉着，这里⛔ 手写第二份
 }
 
 fn schema_parse_file() -> Value {
@@ -586,7 +628,7 @@ fn schema_search_project() -> Value {
         "wholeWord": { "type": "boolean", "description": "全词匹配（缺省 false）" },
         "include": { "type": "array", "items": { "type": "string" }, "description": "只扫这些 glob" },
         "exclude": { "type": "array", "items": { "type": "string" }, "description": "跳过这些 glob" },
-    } })   // required:["query"] 归 shared/apiRequired.json 的 mcp 段
+    } }) // required:["query"] 归 shared/apiRequired.json 的 mcp 段
 }
 
 fn schema_graph_read() -> Value {
@@ -594,7 +636,7 @@ fn schema_graph_read() -> Value {
         "path": { "type": "string", "description": "根相对 .djs" },
         "expand": { "type": "string", "enum": ["none", "shallow", "full"], "description": "缺省 shallow：Subcircuit 由嵌图推端口但⛔ 内联；none＝不透明（进 unknownPorts）；full＝递归内联" },
         "include": { "type": "array", "items": { "type": "string", "enum": ["cells", "nets", "ports"] }, "description": "收窄回包段（缺省全交）；ports 管 cells 里的端口表" },
-    } })   // R226／#123：required:["path"] 归名册
+    } }) // R226／#123：required:["path"] 归名册
 }
 
 fn schema_graph_cone() -> Value {
@@ -605,14 +647,14 @@ fn schema_graph_cone() -> Value {
         "depth": { "type": "integer", "description": "BFS 层数帽 0..64（缺省 ∞，撞帽记 boundary.why='depth'）" },
         "stopAt": { "type": "string", "enum": ["sequential", "io", "none"], "description": "缺省 sequential：时序单元（Dff）边界停；io＝IO 边界停；none＝全穿（预算仍会截）" },
         "crossHierarchy": { "type": "boolean", "description": "缺省 false＝锥在子电路边界停（要穿透传 true＝expand full）" },
-    } })   // R226／#123：required:["path","from"] 归名册（apiRequired.json mcp 段；direction 有缺省⇒⛔ 必填）
+    } }) // R226／#123：required:["path","from"] 归名册（apiRequired.json mcp 段；direction 有缺省⇒⛔ 必填）
 }
 
 fn schema_graph_loops() -> Value {
     json!({ "type": "object", "properties": {
         "path": { "type": "string", "description": "根相对 .djs" },
         "crossHierarchy": { "type": "boolean", "description": "缺省 false＝不穿透子电路（跨层环漏报，caveats 写明）；true＝expand full" },
-    } })   // R226／#123：required:["path"] 归名册
+    } }) // R226／#123：required:["path"] 归名册
 }
 
 fn schema_graph_paths() -> Value {
@@ -623,18 +665,18 @@ fn schema_graph_paths() -> Value {
         "mode": { "type": "string", "enum": ["shortest", "all"], "description": "缺省 shortest＝BFS 一条最短；all＝限深简单路径全枚举（路径内去重）" },
         "maxPaths": { "type": "integer", "description": "all 档路径数帽 1..32（缺省 32，撞帽 truncated:true）" },
         "maxDepth": { "type": "integer", "description": "路径长帽 1..64 边（缺省 64）" },
-    } })   // R226／#123：required:["path","from","to"] 归名册
+    } }) // R226／#123：required:["path","from","to"] 归名册
 }
 
 fn schema_host_get_config() -> Value {
-    json!({ "type": "object", "properties": {} })   // 无实参（R226／#123：required:[] 归名册 apiRequired.json）
+    json!({ "type": "object", "properties": {} }) // 无实参（R226／#123：required:[] 归名册 apiRequired.json）
 }
 
 fn schema_graph_drc() -> Value {
     json!({ "type": "object", "properties": {
         "path": { "type": "string", "description": "根相对 .djs" },
         "rules": { "type": "array", "items": { "type": "string", "enum": ["dangling-wire", "dead-link", "missing-port", "self-loop", "bad-direction", "width-mismatch", "multi-driver", "undriven-input", "unused-output", "subcircuit-port-gap", "slice-gap", "param-sanity"] }, "description": "只跑子集（缺省全十二条）；词表外名 BAD_ARGS 点名" },
-    } })   // R226／#123：required:["path"] 归名册
+    } }) // R226／#123：required:["path"] 归名册
 }
 
 fn schema_graph_hierarchy() -> Value {
@@ -642,7 +684,7 @@ fn schema_graph_hierarchy() -> Value {
         "path": { "type": "string", "description": "根相对 .djs" },
         "depth": { "type": "number", "description": "展开深度（1..8，缺省 8＝安全帽）；帽外 BAD_ARGS" },
         "reportShadowNets": { "type": "boolean", "description": "true＝带 shadowNets 跨层同名对账（缺省 false）" },
-    } })   // R226／#123：required:["path"] 归名册
+    } }) // R226／#123：required:["path"] 归名册
 }
 
 fn schema_graph_impact() -> Value {
@@ -650,20 +692,20 @@ fn schema_graph_impact() -> Value {
         "path": { "type": "string", "description": "根相对 .djs" },
         "target": { "type": "object", "properties": { "cell": { "type": "string" }, "port": { "type": "string" }, "net": { "type": "string" } }, "description": "{cell:string, port?:string} ｜ {net:string} 二选一（都在/都不在＝BAD_ARGS）" },
         "crossHierarchy": { "type": "boolean", "description": "穿透 Subcircuit（缺省 true——与 graph.cone 缺省相反）" },
-    } })   // R226／#123：required:["path","target"] 归名册
+    } }) // R226／#123：required:["path","target"] 归名册
 }
 
 fn schema_graph_timing_shape() -> Value {
     json!({ "type": "object", "properties": {
         "path": { "type": "string", "description": "根相对 .djs" },
         "include": { "type": "array", "items": { "type": "string", "enum": ["inputToReg", "regToReg", "clockTree", "resetTree"] }, "description": "只跑子集（缺省全四件）；词表外名 BAD_ARGS 点名" },
-    } })   // R226／#123：required:["path"] 归名册
+    } }) // R226／#123：required:["path"] 归名册
 }
 
 fn schema_graph_cdc() -> Value {
     json!({ "type": "object", "properties": {
         "path": { "type": "string", "description": "根相对 .djs" },
-    } })   // R226／#123：required:["path"] 归名册
+    } }) // R226／#123：required:["path"] 归名册
 }
 
 fn schema_graph_expr() -> Value {
@@ -671,7 +713,7 @@ fn schema_graph_expr() -> Value {
         "path": { "type": "string", "description": "根相对 .djs" },
         "expand": { "type": "string", "enum": ["none", "shallow", "full"], "description": "Subcircuit 展开档：none（不透明＝unknownPorts）/shallow（缺省，嵌图推端口不内联）/full（内层递归进平图，宿主不发行）" },
         "outputs": { "type": "array", "items": { "type": "string" }, "description": "按输出锥收窄（本图 net 名走 graph.read 的 nets[].name；空数组/未知名＝BAD_ARGS）" },
-    } })   // R488／#227：required:["path"] 归名册
+    } }) // R488／#227：required:["path"] 归名册
 }
 
 // #13 P3-e：user.* 五颗的 schema（required 归名册——apiRequired.json 的 mcp 段；类型路径与 mcpArgTypes 逐颗对账）
@@ -742,7 +784,7 @@ fn schema_sim_set_inputs() -> Value {
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
-    } })   // R407／W3：`required` 归名册（apiRequired.json 的 mcp 段＝["doc"]），这里⛔ 手写第二份
+    } }) // R407／W3：`required` 归名册（apiRequired.json 的 mcp 段＝["doc"]），这里⛔ 手写第二份
 }
 
 fn schema_describe_tool() -> Value {
@@ -758,7 +800,7 @@ fn schema_describe_tool() -> Value {
             },
             "subject": { "type": "string", "description": "按哪个身份判闸③（缺省＝agent）。⛔ 绕闸通道：只回一份判断，⛔ 执行" }
         }
-    })   // R226／#123：`required` 归名册（`sys.describeTool` 那颗必填住在 apiRequired.json 的 mcp 段）
+    }) // R226／#123：`required` 归名册（`sys.describeTool` 那颗必填住在 apiRequired.json 的 mcp 段）
 }
 
 /// 注册表 v1：三颗只读，每颗都有桌面真实现（⛔ 挂扩展壳有而桌面没有的名字＝假同名牌子）。
@@ -1679,7 +1721,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 归画布报——桌面加闸＝又造两壳两张脸）。幂等（重推覆盖）。
         id: "compile.compileAndShow",
         title: "编译并查看电路",
-        description: "把一颗编译域源码（根相对 .v/.sv/.vh）送进画布格并触发画布异步编译（重推覆盖）。⚠ 桌面口径在册：path 必填——缺省＝活动编辑器那支在桌面壳没有对应物（BAD_ARGS 诚实拒）；后缀/在场不预检。⚠ R456 语义说清：本工具只发 ideOpen push，编译在 webview 里由画布自行执行，回包⛔ 含编译结果或错误（两壳同形）；要看诊断请用 project.doctor / compile.closure / 输出通道，别把 {via:'path'} 当成编译成功。",
+        description: "把一颗编译域源码（根相对 .v/.sv/.vh）送进画布格并触发画布异步编译（重推覆盖；后台换图，不抢用户当前焦点）。⚠ 桌面口径在册：path 必填——缺省＝活动编辑器那支在桌面壳没有对应物（BAD_ARGS 诚实拒）；后缀/在场不预检。⚠ path 若含连续同名目录（如 microcomputer/microcomputer/microcpu.v），很可能是 dir 与 name 重复拼接出的空壳，先核对父级同名档。⚠ R456 语义说清：本工具只发 ideOpen push，编译在 webview 里由画布自行执行，回包⛔ 含编译结果或错误（两壳同形）；要看诊断请用 project.doctor / compile.closure / 输出通道，别把 {via:'path'} 当成编译成功，也别对用户宣称“编译成功”。",
         returns: "via:'path'",
         perm: "process",
         side_effects: "process",
@@ -1809,7 +1851,11 @@ fn sim_canvas_cmd(tool: &str) -> &'static str {
 /// **之前**——回执比注册先到＝永远等不到）→ push → `CanvasWait::wait` 吃
 /// `CANVAS_ACK_TIMEOUT_MS` 帽：ok:true 回 `{ok:true, payload}`；ok:false＝UNSUPPORTED
 /// （画布诚实拒，reason 透传）；到帽没等到＝TOOL_TIMEOUT（⛔ 永久挂骗调用方）。
-fn sim_push_tool(tool: &str, args: &Value, push: &dyn Fn(&str, &Value)) -> Result<(Value, bool), String> {
+fn sim_push_tool(
+    tool: &str,
+    args: &Value,
+    push: &dyn Fn(&str, &Value),
+) -> Result<(Value, bool), String> {
     let mut effective = args.clone();
     if tool == "sim.reset" && args.get("canvas").is_none() {
         if let Some(obj) = effective.as_object_mut() {
@@ -1819,7 +1865,10 @@ fn sim_push_tool(tool: &str, args: &Value, push: &dyn Fn(&str, &Value)) -> Resul
     // ① canvas 点名枚举（reset 缺省＝只投沙盒；其余五颗缺省＝两画布广播；类型闸只判 string——枚举在这里收口）。
     if let Some(c) = effective.get("canvas") {
         if !matches!(c.as_str(), Some("compile") | Some("sandbox")) {
-            return Err(errf("BAD_ARGS", format!("{tool} 只认 compile/sandbox：{c}")));
+            return Err(errf(
+                "BAD_ARGS",
+                format!("{tool} 只认 compile/sandbox：{c}"),
+            ));
         }
     }
     // ② sim.speed 的 ms 范围（必填/类型由通用闸把门——这里只收范围，与扩展壳 handler 同芯）。
@@ -1827,7 +1876,13 @@ fn sim_push_tool(tool: &str, args: &Value, push: &dyn Fn(&str, &Value)) -> Resul
         let ok = matches!(args.get("ms").and_then(|v| v.as_f64()),
             Some(m) if m.fract() == 0.0 && (1.0..=2000.0).contains(&m));
         if !ok {
-            return Err(errf("BAD_ARGS", format!("{tool} 只收 1..2000 的数字（毫秒，含端点）：{}", args.get("ms").cloned().unwrap_or(Value::Null))));
+            return Err(errf(
+                "BAD_ARGS",
+                format!(
+                    "{tool} 只收 1..2000 的数字（毫秒，含端点）：{}",
+                    args.get("ms").cloned().unwrap_or(Value::Null)
+                ),
+            ));
         }
     }
     // ③ 投递＋等回执（id＝审计那一行的 traceId——回执配不上时 agent 还能去账上对）。
@@ -1841,22 +1896,45 @@ fn sim_push_tool(tool: &str, args: &Value, push: &dyn Fn(&str, &Value)) -> Resul
         }
         // 画布诚实拒（能力矩阵缺的那格）：reason 透传，⛔ 编一颗"不支持"了事。
         Some(ack) => {
-            let reason = ack.pointer("/payload/reason").and_then(|v| v.as_str()).unwrap_or("画布没说原因").to_string();
-            let message = ack.pointer("/payload/message").and_then(|v| v.as_str())
-                .filter(|s| !s.is_empty()).unwrap_or(&reason).to_string();
+            let reason = ack
+                .pointer("/payload/reason")
+                .and_then(|v| v.as_str())
+                .unwrap_or("画布没说原因")
+                .to_string();
+            let message = ack
+                .pointer("/payload/message")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or(&reason)
+                .to_string();
             match reason.as_str() {
                 "sandbox-doc-mismatch" => Err(errf("BAD_ARGS", format!("{tool}：{message}"))),
-                "sandbox-observation-failed" => Err(errf("HANDLER_ERROR", format!("{tool}：{message}"))),
-                _ => Err(errf("UNSUPPORTED", format!("{tool} 画布拒了这一发：{reason}"))),
+                "sandbox-observation-failed" => {
+                    Err(errf("HANDLER_ERROR", format!("{tool}：{message}")))
+                }
+                _ => Err(errf(
+                    "UNSUPPORTED",
+                    format!("{tool} 画布拒了这一发：{reason}"),
+                )),
             }
         }
-        None => Err(errf("TOOL_TIMEOUT", format!("{tool} 发出后 {}ms 内没等到画布回执（画布没开/不在点名那类？）", crate::canvas_ack::CANVAS_ACK_TIMEOUT_MS))),
+        None => Err(errf(
+            "TOOL_TIMEOUT",
+            format!(
+                "{tool} 发出后 {}ms 内没等到画布回执（画布没开/不在点名那类？）",
+                crate::canvas_ack::CANVAS_ACK_TIMEOUT_MS
+            ),
+        )),
     }
 }
 
 /// 沙盒观察三颗（snapshot/setInputs/readWave）：path 过 api_rel（⇔ 扩展壳 sanitizeRel），
 /// 宿主固定点名 sandbox，回执 payload 必须是对象；否则「命令送达」不能冒充「观察结果」。
-fn sim_observation_tool(tool: &str, args: &Value, push: &dyn Fn(&str, &Value)) -> Result<(Value, bool), String> {
+fn sim_observation_tool(
+    tool: &str,
+    args: &Value,
+    push: &dyn Fn(&str, &Value),
+) -> Result<(Value, bool), String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     let path = crate::protocol::api_rel(raw)?;
     let mut forced = args.clone();
@@ -1867,7 +1945,10 @@ fn sim_observation_tool(tool: &str, args: &Value, push: &dyn Fn(&str, &Value)) -
     let (v, outside) = sim_push_tool(tool, &forced, &|id, a| push(id, a))?;
     let payload = v.get("payload").cloned().unwrap_or(Value::Null);
     if !payload.is_object() {
-        return Err(errf("HANDLER_ERROR", format!("{tool}：沙盒画布没交回观察结果")));
+        return Err(errf(
+            "HANDLER_ERROR",
+            format!("{tool}：沙盒画布没交回观察结果"),
+        ));
     }
     Ok((payload, outside))
 }
@@ -1877,7 +1958,9 @@ mod sim_observation_tests {
     use super::*;
 
     fn ack(id: &str, ok: bool, payload: Value) {
-        let _ = crate::canvas_ack::deliver(&json!({ "vvh": "res", "op": "canvasAck", "id": id, "ok": ok, "payload": payload }));
+        let _ = crate::canvas_ack::deliver(
+            &json!({ "vvh": "res", "op": "canvasAck", "id": id, "ok": ok, "payload": payload }),
+        );
     }
 
     #[test]
@@ -1894,12 +1977,17 @@ mod sim_observation_tests {
             *seen.borrow_mut() = Some(a.clone());
             ack(id, true, json!({ "running": false, "paused": true }));
         };
-        let (v, outside) = sim_observation_tool("sim.snapshot", &json!({ "path": "demo\\mini.djs" }), &push).unwrap();
+        let (v, outside) =
+            sim_observation_tool("sim.snapshot", &json!({ "path": "demo\\mini.djs" }), &push)
+                .unwrap();
         assert_eq!(v, json!({ "running": false, "paused": true }));
         assert!(!outside);
         let a = seen.borrow().clone().unwrap();
         assert_eq!(a.get("canvas").and_then(|x| x.as_str()), Some("sandbox"));
-        assert_eq!(a.get("path").and_then(|x| x.as_str()), Some("demo/mini.djs"));
+        assert_eq!(
+            a.get("path").and_then(|x| x.as_str()),
+            Some("demo/mini.djs")
+        );
     }
 
     #[test]
@@ -1912,7 +2000,11 @@ mod sim_observation_tests {
             };
             sim_push_tool(tool, &json!({}), &push).unwrap();
             let sent = seen.borrow().clone().unwrap();
-            assert_eq!(sent.get("canvas").and_then(|x| x.as_str()), expected, "{tool} 的缺省投递靶");
+            assert_eq!(
+                sent.get("canvas").and_then(|x| x.as_str()),
+                expected,
+                "{tool} 的缺省投递靶"
+            );
         }
     }
 
@@ -1921,7 +2013,11 @@ mod sim_observation_tests {
         let seen = std::cell::RefCell::new(None);
         let push = |id: &str, a: &Value| {
             *seen.borrow_mut() = Some(a.clone());
-            ack(id, false, json!({ "reason": "unsupported on compile canvas" }));
+            ack(
+                id,
+                false,
+                json!({ "reason": "unsupported on compile canvas" }),
+            );
         };
         let err = sim_push_tool("sim.reset", &json!({ "canvas": "compile" }), &push).unwrap_err();
         assert!(err.contains("UNSUPPORTED"), "{err}");
@@ -1934,34 +2030,61 @@ mod sim_observation_tests {
             *seen.borrow_mut() = None;
             let err = sim_push_tool("sim.reset", &json!({ "canvas": canvas }), &push).unwrap_err();
             assert!(err.contains("BAD_ARGS"), "{err}");
-            assert!(seen.borrow().is_none(), "显式 null/词表外值必须在投递前拒绝");
+            assert!(
+                seen.borrow().is_none(),
+                "显式 null/词表外值必须在投递前拒绝"
+            );
         }
     }
 
     #[test]
     fn observation_rejects_traversal_before_push() {
-        let err = sim_observation_tool("sim.readWave", &json!({ "path": "../escape.djs" }), &|_, _| {}).unwrap_err();
+        let err = sim_observation_tool(
+            "sim.readWave",
+            &json!({ "path": "../escape.djs" }),
+            &|_, _| {},
+        )
+        .unwrap_err();
         assert!(err.contains("BAD_ARGS"), "{err}");
     }
 
     #[test]
     fn observation_maps_doc_mismatch_to_bad_args() {
-        let push = |id: &str, _: &Value| ack(id, false, json!({ "reason": "sandbox-doc-mismatch", "message": "target differs" }));
-        let err = sim_observation_tool("sim.snapshot", &json!({ "path": "demo/mini.djs" }), &push).unwrap_err();
+        let push = |id: &str, _: &Value| {
+            ack(
+                id,
+                false,
+                json!({ "reason": "sandbox-doc-mismatch", "message": "target differs" }),
+            )
+        };
+        let err = sim_observation_tool("sim.snapshot", &json!({ "path": "demo/mini.djs" }), &push)
+            .unwrap_err();
         assert!(err.contains("BAD_ARGS"), "{err}");
     }
 
     #[test]
     fn observation_maps_failure_to_handler_error() {
-        let push = |id: &str, _: &Value| ack(id, false, json!({ "reason": "sandbox-observation-failed", "message": "unknown pin" }));
-        let err = sim_observation_tool("sim.setInputs", &json!({ "path": "demo/mini.djs", "inputs": { "a": 1 } }), &push).unwrap_err();
+        let push = |id: &str, _: &Value| {
+            ack(
+                id,
+                false,
+                json!({ "reason": "sandbox-observation-failed", "message": "unknown pin" }),
+            )
+        };
+        let err = sim_observation_tool(
+            "sim.setInputs",
+            &json!({ "path": "demo/mini.djs", "inputs": { "a": 1 } }),
+            &push,
+        )
+        .unwrap_err();
         assert!(err.contains("HANDLER_ERROR"), "{err}");
     }
 
     #[test]
     fn observation_requires_object_payload() {
         let push = |id: &str, _: &Value| ack(id, true, json!([]));
-        let err = sim_observation_tool("sim.readWave", &json!({ "path": "demo/mini.djs" }), &push).unwrap_err();
+        let err = sim_observation_tool("sim.readWave", &json!({ "path": "demo/mini.djs" }), &push)
+            .unwrap_err();
         assert!(err.contains("HANDLER_ERROR"), "{err}");
     }
 }
@@ -1973,27 +2096,60 @@ fn compile_copy_to_sandbox_tool(push: &dyn Fn(&str)) -> Result<(Value, bool), St
     let id = crate::audit::trace_id();
     let wait = crate::canvas_ack::register(&id);
     push(&id);
-    match wait.wait() {
+    match wait.wait_long() {
         Some(ack) if ack.get("ok") == Some(&json!(true)) => {
-            let written = ack.pointer("/payload/written").cloned().unwrap_or(Value::Null);
-            let valid = written.as_array().map(|paths| !paths.is_empty()
-                && paths.iter().all(|p| p.as_str().map(|s| !s.is_empty()).unwrap_or(false))).unwrap_or(false);
+            let written = ack
+                .pointer("/payload/written")
+                .cloned()
+                .unwrap_or(Value::Null);
+            let valid = written
+                .as_array()
+                .map(|paths| {
+                    !paths.is_empty()
+                        && paths
+                            .iter()
+                            .all(|p| p.as_str().map(|s| !s.is_empty()).unwrap_or(false))
+                })
+                .unwrap_or(false);
             if !valid {
-                return Err(errf("HANDLER_ERROR", "host.copyToSandbox 画布回执缺少非空 written:string[]（未把投递当落盘）"));
+                return Err(errf(
+                    "HANDLER_ERROR",
+                    "host.copyToSandbox 画布回执缺少非空 written:string[]（未把投递当落盘）",
+                ));
             }
             Ok((written, false))
         }
         Some(ack) => {
-            let reason = ack.pointer("/payload/reason").and_then(|v| v.as_str()).unwrap_or("画布没说原因");
-            let message = ack.pointer("/payload/message").and_then(|v| v.as_str())
-                .filter(|s| !s.is_empty()).unwrap_or(reason);
+            let reason = ack
+                .pointer("/payload/reason")
+                .and_then(|v| v.as_str())
+                .unwrap_or("画布没说原因");
+            let message = ack
+                .pointer("/payload/message")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or(reason);
             match reason {
-                "no-compiled-circuit" => Err(errf("NOT_FOUND", format!("host.copyToSandbox：{message}"))),
-                "copy-failed" => Err(errf("HANDLER_ERROR", format!("host.copyToSandbox：{message}"))),
-                _ => Err(errf("UNSUPPORTED", format!("host.copyToSandbox 画布拒了这一发：{message}"))),
+                "no-compiled-circuit" => {
+                    Err(errf("NOT_FOUND", format!("host.copyToSandbox：{message}")))
+                }
+                "copy-failed" => Err(errf(
+                    "HANDLER_ERROR",
+                    format!("host.copyToSandbox：{message}"),
+                )),
+                _ => Err(errf(
+                    "UNSUPPORTED",
+                    format!("host.copyToSandbox 画布拒了这一发：{message}"),
+                )),
             }
         }
-        None => Err(errf("TOOL_TIMEOUT", format!("host.copyToSandbox 发出后 {}ms 内没等到画布回执（编译画布没开？）", crate::canvas_ack::CANVAS_ACK_TIMEOUT_MS))),
+        None => Err(errf(
+            "TOOL_TIMEOUT",
+            format!(
+                "host.copyToSandbox 发出后 {}ms 内没等到画布回执（编译画布没开？）",
+                crate::canvas_ack::COPY_ACK_TIMEOUT_MS
+            ),
+        )),
     }
 }
 
@@ -2016,7 +2172,9 @@ pub trait BridgeHost {
     /// R441／#205：工作台上下文读面（sys.ctxSnapshot 的 activeEditor/lastTextUri/visibleTabs 正本）：
     /// 进程级槽的最新一次上行推送（`reportWorkbenchContext` 臂写的——webview 随 dockview 事件防抖推）。
     /// 默认 None＝台架/boot 窗/重载窗 ⛔ 有工作台（那三面对「没有工作台」照旧交诚实值）。
-    fn workbench_ctx(&self) -> Option<Value> { None }
+    fn workbench_ctx(&self) -> Option<Value> {
+        None
+    }
     /// F2（P2-1·设计稿 §4.1）：MCP 调用上屏——每枪一对 agent 事件（tool_use＝invoke／shell＝回执摘要）。
     /// 形状＝共享前端词表在册的那两颗（agentHost.ts 的 AgentEvent——⛔ 自造新词）；sessionId 恒空串
     /// （MCP 枪不属于任何聊天 session；AIPanel 的全局订阅吃得到，run 流的 sid 过滤与这条互不干扰）。
@@ -2031,10 +2189,12 @@ pub trait BridgeHost {
     /// 本机信任域②：这颗连接对面的调用方脸（管道客户端 pid＋进程名）——审批卡 `caller` 键的正本。
     /// 台架默认 None＝卡上⛔ 编一行（⛔ 给台架枪编身份）。审计 note 尾那半仍欠（#211：两壳 noteBits
     /// 要同位同串，单边加＝同一颗事实在两份账里长两个样）。
-    fn caller_face(&self) -> Option<&str> { None }
+    fn caller_face(&self) -> Option<&str> {
+        None
+    }
     /// 生产侧连接出生时由 serve_conn 现读现塞（GetNamedPipeClientProcessId）；台架用槽预置。
     fn set_caller_face(&mut self, _face: &str) {}
-/// 完全访问同意只给本窗私有实例管；根管/台架默认 false，外部 MCP 客户端不能借面板选择绕过审批。
+    /// 完全访问同意只给本窗私有实例管；根管/台架默认 false，外部 MCP 客户端不能借面板选择绕过审批。
     fn agent_full_access(&self) -> bool {
         false
     }
@@ -2043,7 +2203,9 @@ pub trait BridgeHost {
     /// R504（#193·A4 导航批）：`host.openDoc` 的效应半（登记当前文档＋读盘推 init）。
     /// 生产 TauriHost 覆写＝`protocol::open_doc_effect`（emit 走真窗）；默认 Ok＝台架宿主
     /// 不背窗，校验半（open_doc_rel_of）的拒单形状照真打，效应归真机点验。
-    fn open_doc(&mut self, _rel: &str) -> Result<(), String> { Ok(()) }
+    fn open_doc(&mut self, _rel: &str) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 /// `fs.writeTextFile` 的写面臂（R305／#197 从 TauriHost 抽成自由函数——失败面尺的台架宿主
@@ -2052,11 +2214,25 @@ pub trait BridgeHost {
 fn write_text_tool(root: &Path, args: &Value) -> Result<Value, String> {
     let raw = args.get("uri").and_then(|v| v.as_str()).unwrap_or("");
     let rel = root_rel_of(root, raw, "fs.writeTextFile")?;
-    let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "fs.writeTextFile 的 content 不是字符串"))?;
+    let content = args
+        .get("content")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| errf("BAD_ARGS", "fs.writeTextFile 的 content 不是字符串"))?;
     // R301／#193：`write_text_at` 是 rpc 面 `host.writeTextFile` 那颗本体，交回的是根相对的 `path`；
     // 而 mcp 面这张牌与契约都写着 `uri`（扩展壳同面交 `uriOut`＝fsPath 斜杠形）。
     // 旧形状把 rpc 面的名字与口径原样递给 agent ⇒ 同一颗 mcp 工具在两壳两种落点话（牌⛔ 说、尺⛔ 量）。
-    Ok(uri_form(root, crate::protocol::write_text_at(root, &rel, content, args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false), "fs.writeTextFile")?))
+    Ok(uri_form(
+        root,
+        crate::protocol::write_text_at(
+            root,
+            &rel,
+            content,
+            args.get("overwrite")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+            "fs.writeTextFile",
+        )?,
+    ))
 }
 
 /// R491 §8.4-3（AGENT_PRODUCT_GAP G10）：diff 预览的**单侧帽**（字节）——与前端 DiffReviewCard 的
@@ -2074,7 +2250,9 @@ const WRITE_DIFF_CAP: usize = 200 * 1024;
 /// `unavailable` 旗。⛔ 空串冒充「没有旧文」——三颗旗各折各的诚实注（前端 t()），卡面⛔ 假装看过。
 /// 非写正文那三颗＝None（刀面只这三颗；其余写面各有自己的主人与卡面）。
 fn write_diff_preview(root: &Path, tool: &str, args: &Value) -> Option<Value> {
-    if tool != "fs.writeTextFile" && tool != "fs.appendTextFile" && tool != "host.restoreSnapshot" { return None; }
+    if tool != "fs.writeTextFile" && tool != "fs.appendTextFile" && tool != "host.restoreSnapshot" {
+        return None;
+    }
     // 回退面实参叫 `path`（根相对），写正文面叫 `uri`（root_rel_of 双形通吃）。
     let raw = if tool == "host.restoreSnapshot" {
         args.get("path").and_then(|v| v.as_str()).unwrap_or("")
@@ -2098,7 +2276,9 @@ fn write_diff_preview(root: &Path, tool: &str, args: &Value) -> Option<Value> {
         // 「索引也没这一版」与「随保留帽剪掉」两说，预览⛔ 代答；槽内容非 UTF-8＝`unreadable`
         //（⛔ 拿替换符冒充——那正是要被盖掉的旧文，得让用户看见原样）。
         let seq = args.get("seq").and_then(|v| v.as_u64()).unwrap_or(0);
-        let slot = crate::snapshots::root_of_snapshots(root).join(seq.to_string()).join(&rel);
+        let slot = crate::snapshots::root_of_snapshots(root)
+            .join(seq.to_string())
+            .join(&rel);
         match std::fs::read(&slot) {
             Ok(b) => match String::from_utf8(b) {
                 Ok(s) => s,
@@ -2111,7 +2291,9 @@ fn write_diff_preview(root: &Path, tool: &str, args: &Value) -> Option<Value> {
         match tool {
             // 追加面＝合并预览（R494）：右档是「追完之后整颗档长什么样」——与 append_text_tool
             // 的 merged 同款算式（预览只读⛔ 落笔；父目录不在的 NOT_FOUND 拒留给实体那半）。
-            "fs.appendTextFile" => format!("{old}{}", args.get("content").and_then(|v| v.as_str())?),
+            "fs.appendTextFile" => {
+                format!("{old}{}", args.get("content").and_then(|v| v.as_str())?)
+            }
             _ => args.get("content").and_then(|v| v.as_str())?.to_string(),
         }
     };
@@ -2131,19 +2313,36 @@ fn write_diff_preview(root: &Path, tool: &str, args: &Value) -> Option<Value> {
 ///    `host.restoreSnapshot` 回包没这颗 ⇒ 由 `uri_form(root, {path:rel})` 现算同一形。
 ///  · `rel`＝根相对正斜杠（＝审阅面写回要喂给桥的那颗路径，也是 restoreSnapshot 回包的 `path` 形）。
 ///  ⛔ 用模型实参原形当键：那是第三份形（`target` 可写 `./x`／`\`／绝对），与回包不同形＝配不上。
-fn write_review_event(trace: &str, tool: &str, root: &Path, args: &Value, preview: Option<&Value>, result: &Value) -> Option<Value> {
+fn write_review_event(
+    trace: &str,
+    tool: &str,
+    root: &Path,
+    args: &Value,
+    preview: Option<&Value>,
+    result: &Value,
+) -> Option<Value> {
     let d = preview?;
     let old = d.get("old").and_then(|v| v.as_str())?;
     let new = d.get("new").and_then(|v| v.as_str())?;
-    if old.is_empty() || old == new { return None; }
+    if old.is_empty() || old == new {
+        return None;
+    }
     let raw = if tool == "host.restoreSnapshot" {
         args.get("path").and_then(|v| v.as_str()).unwrap_or("")
     } else {
         args.get("uri").and_then(|v| v.as_str()).unwrap_or("")
     };
     let rel = root_rel_of(root, raw, tool).ok()?;
-    let uri = result.get("uri").and_then(|v| v.as_str()).map(str::to_string)
-        .or_else(|| uri_form(root, json!({ "path": rel })).get("uri").and_then(|v| v.as_str()).map(str::to_string))?;
+    let uri = result
+        .get("uri")
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
+        .or_else(|| {
+            uri_form(root, json!({ "path": rel }))
+                .get("uri")
+                .and_then(|v| v.as_str())
+                .map(str::to_string)
+        })?;
     Some(json!({ "traceId": trace, "tool": tool, "rel": rel, "uri": uri, "old": old, "new": new }))
 }
 
@@ -2155,7 +2354,9 @@ static APPEND_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn append_text_tool(root: &Path, args: &Value) -> Result<Value, String> {
     let raw = args.get("uri").and_then(|v| v.as_str()).unwrap_or("");
     let rel = root_rel_of(root, raw, "fs.appendTextFile")?;
-    let add = args.get("content").and_then(|v| v.as_str())
+    let add = args
+        .get("content")
+        .and_then(|v| v.as_str())
         .ok_or_else(|| errf("BAD_ARGS", "fs.appendTextFile 的 content 不是字符串"))?;
     let _gate = APPEND_GATE.lock().unwrap_or_else(|e| e.into_inner());
     let path = root.join(&rel);
@@ -2175,7 +2376,7 @@ fn append_text_tool(root: &Path, args: &Value) -> Result<Value, String> {
     let reply = crate::protocol::write_text_at(root, &rel, &merged, true, "fs.appendTextFile")?;
     let mut out = uri_form(root, reply);
     if let Some(o) = out.as_object_mut() {
-        o.remove("replacedBytes");                       // 追加面的契约没有这颗键
+        o.remove("replacedBytes"); // 追加面的契约没有这颗键
         o.insert("appended".to_string(), json!(add.len()));
         o.insert("created".to_string(), json!(created));
     }
@@ -2188,18 +2389,22 @@ pub struct TauriHost {
     pub root: PathBuf,
     /// 本机信任域②：这连接对面的调用方脸（serve_conn 在接客时现读现塞；空串＝还没塞/读不到）。
     pub caller: String,
-/// true 只可能由 serve_one_pipe 的实例管路径设置；根管与直接构造恒 false。
+    /// true 只可能由 serve_one_pipe 的实例管路径设置；根管与直接构造恒 false。
     pub instance_pipe: bool,
 }
 impl BridgeHost for TauriHost {
-fn set_instance_pipe(&mut self, instance: bool) {
+    fn set_instance_pipe(&mut self, instance: bool) {
         self.instance_pipe = instance;
     }
     fn agent_full_access(&self) -> bool {
         self.instance_pipe && crate::agent::explicit_full_access(&self.root)
     }
     fn caller_face(&self) -> Option<&str> {
-        if self.caller.is_empty() { None } else { Some(&self.caller) }
+        if self.caller.is_empty() {
+            None
+        } else {
+            Some(&self.caller)
+        }
     }
     fn set_caller_face(&mut self, face: &str) {
         self.caller = face.to_string();
@@ -2211,13 +2416,19 @@ fn set_instance_pipe(&mut self, instance: bool) {
         crate::protocol::open_doc_effect(&self.app, &state, rel)
     }
     fn note_tool_event(&mut self, event: Value) {
-        let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": event }));
+        let _ = self.app.emit(
+            "vvh-message",
+            json!({ "vvh": "push", "op": "agent", "event": event }),
+        );
     }
     /// R585（A 方案）：门面写审阅面——与审批卡同一条 `vvh-message` 通道、另一颗 op
     /// （`app.html`/`index.html` 那颗垫片把整包原样转 window message，⛔ 新加第二份 IPC）。
     /// 广播＝全部窗都收（同审批那颗口径：⛔ 赌"发起窗是哪颗"＝第三份状态）。
     fn push_write_review(&mut self, event: Value) {
-        let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "writeReview", "event": event }));
+        let _ = self.app.emit(
+            "vvh-message",
+            json!({ "vvh": "push", "op": "writeReview", "event": event }),
+        );
     }
     fn approval(&mut self, tool: &str, facts: &Value, diff: Option<&Value>) -> bool {
         crate::approval::request(&self.app, tool, facts, diff, self.caller_face())
@@ -2227,8 +2438,11 @@ fn set_instance_pipe(&mut self, instance: bool) {
         // 本机信任域②：这一枪的调用方脸只取一次（serve_conn 接客时现读现塞）——下面每颗审批臂
         //  递同一颗值，⛔ 各臂自己再读一遍（那会让"卡上说的"与"账上记的"有机会分家）。
         let caller = self.caller_face();
-        let direct_doc_write = matches!(tool, "fs.writeTextFile" | "fs.appendTextFile" | "host.restoreSnapshot")
-            .then(|| state.doc_write.lock().unwrap());
+        let direct_doc_write = matches!(
+            tool,
+            "fs.writeTextFile" | "fs.appendTextFile" | "host.restoreSnapshot"
+        )
+        .then(|| state.doc_write.lock().unwrap());
         let out = match tool {
             "fs.writeTextFile" => write_text_tool(&self.root, args).map(|v| (v, false)),
             "fs.appendTextFile" => append_text_tool(&self.root, args).map(|v| (v, false)),
@@ -2238,24 +2452,45 @@ fn set_instance_pipe(&mut self, instance: bool) {
                     use tauri::Emitter;
                     let app = &self.app;
                     compile_copy_to_sandbox_tool(&|id| {
-                        let _ = app.emit("vvh-message", json!({
-                            "vvh": "push", "op": "canvasCmd", "cmd": "copyToSandbox", "id": id,
-                            "args": { "canvas": "compile" }
-                        }));
+                        let _ = app.emit(
+                            "vvh-message",
+                            json!({
+                                "vvh": "push", "op": "canvasCmd", "cmd": "copyToSandbox", "id": id,
+                                "args": { "canvas": "compile" }
+                            }),
+                        );
                     })
                 } else {
-                    crate::protocol::copy_to_sandbox(&self.app, &state, args.clone()).map(|v| (v, false))
+                    crate::protocol::copy_to_sandbox(&self.app, &state, args.clone())
+                        .map(|v| (v, false))
                 }
             }
-            "host.setDocBindings" => crate::protocol::set_doc_bindings(&self.app, &state, args.clone()).map(|v| (v, false)),
-            "bindings.materialize" => crate::protocol::materialize_bindings(&self.app, &state, args.clone()).map(|v| (v, false)),
-            "host.saveExportFile" => crate::protocol::save_export(&self.app, &state, args.clone()).map(|v| (v, false)),
-            "host.importLegacyData" => crate::protocol::import_legacy(&self.app, &state, args.clone()).map(|v| (v, false)),
+            "host.setDocBindings" => {
+                crate::protocol::set_doc_bindings(&self.app, &state, args.clone())
+                    .map(|v| (v, false))
+            }
+            "bindings.materialize" => {
+                crate::protocol::materialize_bindings(&self.app, &state, args.clone())
+                    .map(|v| (v, false))
+            }
+            "host.saveExportFile" => {
+                crate::protocol::save_export(&self.app, &state, args.clone()).map(|v| (v, false))
+            }
+            "host.importLegacyData" => {
+                crate::protocol::import_legacy(&self.app, &state, args.clone()).map(|v| (v, false))
+            }
             // R503（#193）：回退面——root-only 实体直调（与 RPC 桥 route 那颗同一实现体，⛔ 复制第二份）。
-            "host.restoreSnapshot" => crate::protocol::restore_snapshot_at(&self.root, args.clone()).map(|v| (v, false)),
+            "host.restoreSnapshot" => {
+                crate::protocol::restore_snapshot_at(&self.root, args.clone()).map(|v| (v, false))
+            }
             // R505（#193·A6）：agent 侧设置写——root-only 实体直调（与 RPC 桥 updateConfig 同一颗本体：
             // 推送＝push_desktop_op 的 configChanged；回包＝新鲜 getConfig 同形）。
-            "host.setConfig" => crate::protocol::update_config_at(&self.root, &|op| crate::protocol::push_desktop_op(&self.app, &state, op), args.clone()).map(|v| (v, false)),
+            "host.setConfig" => crate::protocol::update_config_at(
+                &self.root,
+                &|op| crate::protocol::push_desktop_op(&self.app, &state, op),
+                args.clone(),
+            )
+            .map(|v| (v, false)),
             // R506（#193·A8）：工程初始化——root-only 实体直调（与桌面 rpc 桥同一实现体；
             // 免审批（fs.createFile 先例），零参，回 {created, kept}）。
             "host.initProject" => crate::protocol::init_project_at(&self.root).map(|v| (v, false)),
@@ -2271,14 +2506,19 @@ fn set_instance_pipe(&mut self, instance: bool) {
                 });
                 Ok((json!({ "restarting": true }), false))
             }
-            "circuits.toggle" => crate::protocol::circuits_toggle(&self.app, &state, args.clone()).map(|v| (v, false)),
+            "circuits.toggle" => crate::protocol::circuits_toggle(&self.app, &state, args.clone())
+                .map(|v| (v, false)),
             "circuits.patchCell" => {
                 let mut v = crate::protocol::circuits_patch_cell(&self.app, &state, args.clone())?;
                 // 设计稿 §5 绑定联动：patch 成功后未录/悬空计数随回执交（⛔ 静默留脏表）——
                 // 摘要跑 mcp 面现成 bindings_audit_json（protocol.rs ⛔ 反向依赖这颗——摘要归臂层，
                 // 扩展壳 toolsDomain.ts 同位补）。verdict 支（无 ok 键）⛔ 补——那是读数不是回执。
                 if v.get("ok") == Some(&json!(true)) {
-                    if let Some(p) = v.get("path").and_then(|x| x.as_str()).map(|s| s.to_string()) {
+                    if let Some(p) = v
+                        .get("path")
+                        .and_then(|x| x.as_str())
+                        .map(|s| s.to_string())
+                    {
                         if let Ok(a) = bindings_audit_json(&self.root, &json!({ "doc": p })) {
                             if let Some(o) = v.as_object_mut() {
                                 o.insert("bindingsAudit".to_string(), json!({
@@ -2296,7 +2536,11 @@ fn set_instance_pipe(&mut self, instance: bool) {
             "circuits.editGraph" => {
                 let mut v = crate::protocol::circuits_edit_graph(&self.app, &state, args.clone())?;
                 if v.get("ok") == Some(&json!(true)) {
-                    if let Some(p) = v.get("path").and_then(|x| x.as_str()).map(|s| s.to_string()) {
+                    if let Some(p) = v
+                        .get("path")
+                        .and_then(|x| x.as_str())
+                        .map(|s| s.to_string())
+                    {
                         if let Ok(a) = bindings_audit_json(&self.root, &json!({ "doc": p })) {
                             if let Some(o) = v.as_object_mut() {
                                 o.insert("bindingsAudit".to_string(), json!({
@@ -2309,27 +2553,163 @@ fn set_instance_pipe(&mut self, instance: bool) {
                 }
                 Ok((v, false))
             }
-            "circuits.undoEdit" => crate::protocol::circuits_undo_edit(&self.app, &state, args.clone()).map(|v| (v, false)),
-            "bindings.set" => crate::protocol::bindings_set(&self.app, &state, args.clone()).map(|v| (v, false)),
-            "bindings.complete" => bindings_complete_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args).map(|v| (v, false)),
-            "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args).map(|v| (v, false)),
-            "fs.rename" => fs_rename_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.rename", f, o, matches!(k, AskKind::OutsideThree), caller)),
-            "fs.move" => fs_move_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.move", f, o, matches!(k, AskKind::OutsideThree), caller)),
-            "fs.delete" => fs_delete_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| match k {
-                AskKind::OutsideThree => crate::approval::request_outside(&self.app, "fs.delete", f, o, true, caller),
-                AskKind::OutsideBinary => crate::approval::request_outside(&self.app, "fs.delete", f, o, false, caller),
-                AskKind::WarnBinary => String::from(if crate::approval::request_warn(&self.app, "fs.delete", f, o, caller) { "allow" } else { "deny" }),
-            }),
-            "fs.duplicateFile" => fs_duplicate_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.duplicateFile", f, o, matches!(k, AskKind::OutsideThree), caller)),
-            "fs.duplicateFolder" => fs_duplicate_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.duplicateFolder", f, o, matches!(k, AskKind::OutsideThree), caller)),
-            "fs.createFile" => fs_create_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFile", f, o, matches!(k, AskKind::OutsideThree), caller)),
-            "fs.createFolder" => fs_create_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFolder", f, o, matches!(k, AskKind::OutsideThree), caller)),
-            "fs.import" => fs_import_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.import", f, o, matches!(k, AskKind::OutsideThree), caller)),
+            "circuits.undoEdit" => {
+                crate::protocol::circuits_undo_edit(&self.app, &state, args.clone())
+                    .map(|v| (v, false))
+            }
+            "bindings.set" => {
+                crate::protocol::bindings_set(&self.app, &state, args.clone()).map(|v| (v, false))
+            }
+            "bindings.complete" => bindings_complete_tool(
+                &self.root,
+                &|op| crate::protocol::desktop_push(&self.app, &state, op),
+                args,
+            )
+            .map(|v| (v, false)),
+            "compile.completeBindings" => compile_complete_bindings_tool(
+                &self.root,
+                &|op| crate::protocol::desktop_push(&self.app, &state, op),
+                args,
+            )
+            .map(|v| (v, false)),
+            "fs.rename" => fs_rename_tool(
+                &self.root,
+                args,
+                &|op| crate::protocol::desktop_push(&self.app, &state, op),
+                &|f, o, k| {
+                    crate::approval::request_outside(
+                        &self.app,
+                        "fs.rename",
+                        f,
+                        o,
+                        matches!(k, AskKind::OutsideThree),
+                        caller,
+                    )
+                },
+            ),
+            "fs.move" => fs_move_tool(
+                &self.root,
+                args,
+                &|op| crate::protocol::desktop_push(&self.app, &state, op),
+                &|f, o, k| {
+                    crate::approval::request_outside(
+                        &self.app,
+                        "fs.move",
+                        f,
+                        o,
+                        matches!(k, AskKind::OutsideThree),
+                        caller,
+                    )
+                },
+            ),
+            "fs.delete" => fs_delete_tool(
+                &self.root,
+                args,
+                &|op| crate::protocol::desktop_push(&self.app, &state, op),
+                &|f, o, k| match k {
+                    AskKind::OutsideThree => {
+                        crate::approval::request_outside(&self.app, "fs.delete", f, o, true, caller)
+                    }
+                    AskKind::OutsideBinary => crate::approval::request_outside(
+                        &self.app,
+                        "fs.delete",
+                        f,
+                        o,
+                        false,
+                        caller,
+                    ),
+                    AskKind::WarnBinary => String::from(
+                        if crate::approval::request_warn(&self.app, "fs.delete", f, o, caller) {
+                            "allow"
+                        } else {
+                            "deny"
+                        },
+                    ),
+                },
+            ),
+            "fs.duplicateFile" => fs_duplicate_file_tool(
+                &self.root,
+                args,
+                &|op| crate::protocol::desktop_push(&self.app, &state, op),
+                &|f, o, k| {
+                    crate::approval::request_outside(
+                        &self.app,
+                        "fs.duplicateFile",
+                        f,
+                        o,
+                        matches!(k, AskKind::OutsideThree),
+                        caller,
+                    )
+                },
+            ),
+            "fs.duplicateFolder" => fs_duplicate_folder_tool(
+                &self.root,
+                args,
+                &|op| crate::protocol::desktop_push(&self.app, &state, op),
+                &|f, o, k| {
+                    crate::approval::request_outside(
+                        &self.app,
+                        "fs.duplicateFolder",
+                        f,
+                        o,
+                        matches!(k, AskKind::OutsideThree),
+                        caller,
+                    )
+                },
+            ),
+            "fs.createFile" => fs_create_file_tool(
+                &self.root,
+                args,
+                &|op| crate::protocol::desktop_push(&self.app, &state, op),
+                &|f, o, k| {
+                    crate::approval::request_outside(
+                        &self.app,
+                        "fs.createFile",
+                        f,
+                        o,
+                        matches!(k, AskKind::OutsideThree),
+                        caller,
+                    )
+                },
+            ),
+            "fs.createFolder" => fs_create_folder_tool(
+                &self.root,
+                args,
+                &|op| crate::protocol::desktop_push(&self.app, &state, op),
+                &|f, o, k| {
+                    crate::approval::request_outside(
+                        &self.app,
+                        "fs.createFolder",
+                        f,
+                        o,
+                        matches!(k, AskKind::OutsideThree),
+                        caller,
+                    )
+                },
+            ),
+            "fs.import" => fs_import_tool(
+                &self.root,
+                args,
+                &|op| crate::protocol::desktop_push(&self.app, &state, op),
+                &|f, o, k| {
+                    crate::approval::request_outside(
+                        &self.app,
+                        "fs.import",
+                        f,
+                        o,
+                        matches!(k, AskKind::OutsideThree),
+                        caller,
+                    )
+                },
+            ),
             "compile.compileAndShow" => {
                 use tauri::Emitter;
                 let mut open = |src: &str| {
                     // ideOpen push → 垫片转 window message → ideOpenDock → ideBus（⛔ 碰 IdeShell——他线在途）
-                    let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "ideOpen", "kind": "canvas", "src": src }));
+                    let _ = self.app.emit(
+                        "vvh-message",
+                        json!({ "vvh": "push", "op": "ideOpen", "kind": "canvas", "src": src, "focus": false }),
+                    );
                 };
                 compile_and_show_tool(&self.root, args, &mut open)
             }
@@ -2352,7 +2732,10 @@ fn set_instance_pipe(&mut self, instance: bool) {
                     let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "canvasCmd", "cmd": cmd, "id": id, "args": a }));
                 })
             }
-            other => Err(errf("NOT_REGISTERED", format!("{other}：在册而不能写面分发臂（注册表与 match 分家）"))),
+            other => Err(errf(
+                "NOT_REGISTERED",
+                format!("{other}：在册而不能写面分发臂（注册表与 match 分家）"),
+            )),
         };
         drop(direct_doc_write);
         crate::protocol::refresh_current_doc_if_changed(&self.app, &state);
@@ -2368,10 +2751,17 @@ fn set_instance_pipe(&mut self, instance: bool) {
         out
     }
     fn current_doc(&self) -> Option<String> {
-        self.app.state::<crate::AppState>().open_doc.lock().unwrap().clone()
+        self.app
+            .state::<crate::AppState>()
+            .open_doc
+            .lock()
+            .unwrap()
+            .clone()
     }
     /// R441／#205：生产宿主读进程级槽（webview 那窗的最近一次上行；FakeHost 用槽预置＝同一颗 trait 面）。
-    fn workbench_ctx(&self) -> Option<Value> { workbench_ctx() }
+    fn workbench_ctx(&self) -> Option<Value> {
+        workbench_ctx()
+    }
 }
 
 /// agent 递的 uri＝根相对或工程内 fsPath 两形都收（扩展壳 argUri 同语义）：
@@ -2379,13 +2769,17 @@ fn set_instance_pipe(&mut self, instance: bool) {
 fn root_rel_of(root: &Path, raw: &str, tool: &str) -> Result<String, String> {
     let norm = raw.replace('\\', "/");
     let rootn = root.to_string_lossy().replace('\\', "/");
-    let rest: &str = if norm.len() > rootn.len() && norm[..rootn.len()].eq_ignore_ascii_case(&rootn) {
+    let rest: &str = if norm.len() > rootn.len() && norm[..rootn.len()].eq_ignore_ascii_case(&rootn)
+    {
         norm[rootn.len()..].trim_start_matches('/')
     } else {
         &norm
     };
     if rest.is_empty() {
-        return Err(errf("BAD_ARGS", format!("{tool}：目标是工程根本身（要操作的是颗文件）")));
+        return Err(errf(
+            "BAD_ARGS",
+            format!("{tool}：目标是工程根本身（要操作的是颗文件）"),
+        ));
     }
     crate::protocol::api_rel(rest)
 }
@@ -2398,9 +2792,16 @@ fn percent_decode(s: &str) -> String {
     let mut i = 0usize;
     while i < b.len() {
         if b[i] == b'%' {
-            match s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                Some(h) => { out.push(h); i += 3; continue; }
-                None => return s.to_string(),   // JS：任一 %XX 不合法＝decodeURIComponent 抛＝catch 后整串原样
+            match s
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+            {
+                Some(h) => {
+                    out.push(h);
+                    i += 3;
+                    continue;
+                }
+                None => return s.to_string(), // JS：任一 %XX 不合法＝decodeURIComponent 抛＝catch 后整串原样
             }
         }
         out.push(b[i]);
@@ -2416,7 +2817,13 @@ fn percent_decode(s: &str) -> String {
 fn arg_uri_rel(root: &Path, raw: &str, tool: &str) -> Result<String, (String, String)> {
     let parsed = parse_uri_arg(raw);
     if parsed.is_empty() {
-        return Err(("BAD_ARGS".into(), errf("BAD_ARGS", format!("{tool}：uri/path 实参为空（这颗工具要一颗路径）"))));
+        return Err((
+            "BAD_ARGS".into(),
+            errf(
+                "BAD_ARGS",
+                format!("{tool}：uri/path 实参为空（这颗工具要一颗路径）"),
+            ),
+        ));
     }
     root_rel_of(root, &parsed, tool).map_err(|e| ("BAD_ARGS".to_string(), e))
 }
@@ -2432,7 +2839,12 @@ fn parse_uri_arg(raw: &str) -> String {
         s0.to_string()
     };
     // `/d:/…`（vscode uri.path 形）剥前导斜杠（argUri 同支）
-    if s1.len() > 3 && s1.starts_with('/') && (s1.as_bytes()[1] as char).is_ascii_alphabetic() && s1.as_bytes()[2] == b':' && (s1.as_bytes()[3] == b'/' || s1.as_bytes()[3] == b'\\') {
+    if s1.len() > 3
+        && s1.starts_with('/')
+        && (s1.as_bytes()[1] as char).is_ascii_alphabetic()
+        && s1.as_bytes()[2] == b':'
+        && (s1.as_bytes()[3] == b'/' || s1.as_bytes()[3] == b'\\')
+    {
         s1[1..].to_string()
     } else {
         s1
@@ -2450,7 +2862,11 @@ fn parse_uri_arg(raw: &str) -> String {
 
 /// 工程外权限档（词表＝扩展壳 `OutsidePerm` 同串小写化）。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum OutsidePerm { Ask, Auto, Full }
+enum OutsidePerm {
+    Ask,
+    Auto,
+    Full,
+}
 
 /// 「本会话允许」会话旗＝进程级内存态（扩展壳模块级 `outsideSessionEscalated` 的同构；重启即消）。
 /// P1-①（授权跨工程泄漏）修法：旗子**带根**（存规范化根串，判旗先比根）——旧形是进程级 AtomicBool，
@@ -2462,7 +2878,10 @@ static OUTSIDE_SESSION: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Ve
 
 /// 根的旗键（规范化三步同 `pipe_name_for`——⛔ 第二份折法）。
 fn root_session_key(root: &Path) -> String {
-    root.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase()
+    root.to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_lowercase()
 }
 /// 「本会话允许」记旗（唯一写入点＝outside_gate 的 session 臂）。集形：各根各记各的（生产单根＝退化成单旗，
 /// 语义不变；并行台架多根互⛔ 踩——clear 也只摘调用方自己那颗根）。
@@ -2476,11 +2895,17 @@ fn outside_session_mark(root: &Path) {
 /// 测试清场——只摘**这颗根**的旗（⛔ 生产路径不调；全局清零在并行台架里＝摘别人刚记下的旗）。
 #[cfg(test)]
 fn outside_session_clear_for(root: &Path) {
-    OUTSIDE_SESSION.lock().unwrap_or_else(|p| p.into_inner()).retain(|k| k != &root_session_key(root));
+    OUTSIDE_SESSION
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .retain(|k| k != &root_session_key(root));
 }
 /// 判旗先比根：这颗根有没有点过「本会话允许」。
 fn outside_session_for(root: &Path) -> bool {
-    OUTSIDE_SESSION.lock().unwrap_or_else(|p| p.into_inner()).contains(&root_session_key(root))
+    OUTSIDE_SESSION
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .contains(&root_session_key(root))
 }
 
 /// 判定唯一入口（扩展壳 `outsidePermNow` 镜像）：设置 OR 会话旗，⛔ 各处自拼第二份。
@@ -2508,11 +2933,17 @@ fn outside_perm_now(root: &Path) -> OutsidePerm {
 /// %SystemRoot%／Program Files(*)＝等值或**在其之下**。桌面/文档/下载等常用目录必须放行（用户原话）。⛔ 再扩。
 fn disaster_dir_of(fs_path: &str) -> Option<String> {
     let norm = fs_path.replace('\\', "/").trim_end_matches('/').to_string();
-    if norm.len() == 2 && norm.as_bytes()[1] == b':' && (norm.as_bytes()[0] as char).is_ascii_alphabetic() {
+    if norm.len() == 2
+        && norm.as_bytes()[1] == b':'
+        && (norm.as_bytes()[0] as char).is_ascii_alphabetic()
+    {
         return Some(format!("{norm}/（盘符根本身）"));
     }
     let lower = norm.to_lowercase();
-    let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default().replace('\\', "/");
+    let home = std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .unwrap_or_default()
+        .replace('\\', "/");
     let home = home.trim_end_matches('/').to_string();
     if !home.is_empty() && lower == home.to_lowercase() {
         return Some(format!("{home}（用户主目录根本身）"));
@@ -2520,7 +2951,9 @@ fn disaster_dir_of(fs_path: &str) -> Option<String> {
     for key in ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)"] {
         if let Ok(r0) = std::env::var(key) {
             let r = r0.replace('\\', "/").trim_end_matches('/').to_string();
-            if r.is_empty() { continue; }
+            if r.is_empty() {
+                continue;
+            }
             let rl = r.to_lowercase();
             if lower == rl || lower.starts_with(&format!("{rl}/")) {
                 return Some(format!("{r}/（系统目录）"));
@@ -2533,7 +2966,12 @@ fn disaster_dir_of(fs_path: &str) -> Option<String> {
 /// `argUriScoped` 的判定结果（扩展壳 `ScopedUri` 镜像）：abs＝归一后的绝对形（斜杠串）；
 /// outside＝工程外；rel＝根相对名（工程外＝绝对形状）；disaster＝命中的黑名单条目（仅工程外才算）。
 #[derive(Debug, Clone)]
-struct Scope { abs: String, outside: bool, rel: String, disaster: Option<String> }
+struct Scope {
+    abs: String,
+    outside: bool,
+    rel: String,
+    disaster: Option<String>,
+}
 
 /// 段级归一（`.` 丢、`..` 回退）——⛔ canonicalize：目标可能还不在盘上（写面的常态）。
 /// 输入可以是绝对形或「根/相对」已拼好的串；盘符大写保持原样（等值比较在调用方做 ignore-case）。
@@ -2542,8 +2980,14 @@ fn normalize_abs_slashed(s: &str) -> String {
     let mut out: Vec<&str> = Vec::new();
     for seg in folded.split('/') {
         match seg {
-            "" | "." => { if out.is_empty() && seg.is_empty() && s.starts_with('/') { out.push(""); } }
-            ".." => { out.pop(); }
+            "" | "." => {
+                if out.is_empty() && seg.is_empty() && s.starts_with('/') {
+                    out.push("");
+                }
+            }
+            ".." => {
+                out.pop();
+            }
             _ => out.push(seg),
         }
     }
@@ -2554,8 +2998,14 @@ fn normalize_abs_slashed(s: &str) -> String {
 /// 与扩展壳「钩子里只吃 ScopeOf，真拒单在 handler 的 argUriScoped」同一条分工）。
 fn arg_uri_scope(root: &Path, raw: &str) -> Scope {
     let parsed = parse_uri_arg(raw);
-    let rootn = root.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_string();
-    let drive_abs = parsed.len() > 1 && parsed.as_bytes()[1] == b':' && (parsed.as_bytes()[0] as char).is_ascii_alphabetic();
+    let rootn = root
+        .to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_string();
+    let drive_abs = parsed.len() > 1
+        && parsed.as_bytes()[1] == b':'
+        && (parsed.as_bytes()[0] as char).is_ascii_alphabetic();
     let cand = if drive_abs {
         normalize_abs_slashed(&parsed)
     } else if parsed.starts_with('/') {
@@ -2566,13 +3016,25 @@ fn arg_uri_scope(root: &Path, raw: &str) -> Scope {
         normalize_abs_slashed(&format!("{rootn}/{parsed}"))
     };
     let (outside, rel) = if cand.eq_ignore_ascii_case(&rootn) {
-        (false, String::new())                     // 根本身＝工程内（调用方的臂自己拒"是目录/是根"）
-    } else if cand.len() > rootn.len() && cand[..rootn.len()].eq_ignore_ascii_case(&rootn) && cand.as_bytes()[rootn.len()] == b'/' {
+        (false, String::new()) // 根本身＝工程内（调用方的臂自己拒"是目录/是根"）
+    } else if cand.len() > rootn.len()
+        && cand[..rootn.len()].eq_ignore_ascii_case(&rootn)
+        && cand.as_bytes()[rootn.len()] == b'/'
+    {
         (false, cand[rootn.len() + 1..].to_string())
     } else {
         (true, cand.clone())
     };
-    let mut scope = Scope { disaster: if outside { disaster_dir_of(&cand) } else { None }, abs: cand, outside, rel };
+    let mut scope = Scope {
+        disaster: if outside {
+            disaster_dir_of(&cand)
+        } else {
+            None
+        },
+        abs: cand,
+        outside,
+        rel,
+    };
     // P1-②（junction/symlink 绕过·审查线挖的）＋A2 批父链补齐（2026-11-08）：字面分域只认字符串——
     // 根内 junction 指向根外时，删除/重命名/落笔全按「工程内」直放（⛔ 过三档）。判法：自目标沿父链
     // 找**最深已在盘上的那层**（symlink_metadata＝⛔ 跟链接，断链也算在），canonicalize 成真路径再拼回
@@ -2591,9 +3053,14 @@ fn arg_uri_scope(root: &Path, raw: &str) -> Scope {
             if std::fs::symlink_metadata(&cursor).is_ok() {
                 break Some(cursor);
             }
-            let Some(name) = cursor.file_name().map(|n| n.to_string_lossy().to_string()) else { break None };
+            let Some(name) = cursor.file_name().map(|n| n.to_string_lossy().to_string()) else {
+                break None;
+            };
             match cursor.parent() {
-                Some(p) => { tail.push(name); cursor = p.to_path_buf(); }
+                Some(p) => {
+                    tail.push(name);
+                    cursor = p.to_path_buf();
+                }
                 None => break None,
             }
         };
@@ -2606,7 +3073,10 @@ fn arg_uri_scope(root: &Path, raw: &str) -> Scope {
             let root_canon = std::fs::canonicalize(root)
                 .map(|p| {
                     let s = p.to_string_lossy().replace('\\', "/");
-                    s.strip_prefix("//?/").unwrap_or(&s).trim_end_matches('/').to_string()
+                    s.strip_prefix("//?/")
+                        .unwrap_or(&s)
+                        .trim_end_matches('/')
+                        .to_string()
                 })
                 .unwrap_or_else(|_| rootn.clone());
             if let Ok(canon) = std::fs::canonicalize(&anc) {
@@ -2615,9 +3085,15 @@ fn arg_uri_scope(root: &Path, raw: &str) -> Scope {
                 let true_target = if tail.is_empty() {
                     canon_s
                 } else {
-                    format!("{}/{}", canon_s.trim_end_matches('/'), tail.iter().rev().cloned().collect::<Vec<_>>().join("/"))
+                    format!(
+                        "{}/{}",
+                        canon_s.trim_end_matches('/'),
+                        tail.iter().rev().cloned().collect::<Vec<_>>().join("/")
+                    )
                 };
-                let under_root = true_target.len() > root_canon.len() && true_target[..root_canon.len()].eq_ignore_ascii_case(&root_canon) && true_target.as_bytes()[root_canon.len()] == b'/';
+                let under_root = true_target.len() > root_canon.len()
+                    && true_target[..root_canon.len()].eq_ignore_ascii_case(&root_canon)
+                    && true_target.as_bytes()[root_canon.len()] == b'/';
                 if !true_target.eq_ignore_ascii_case(&root_canon) && !under_root {
                     scope.outside = true;
                     scope.disaster = disaster_dir_of(&true_target);
@@ -2636,7 +3112,7 @@ fn outside_targets_of(tool: &str) -> &'static [(&'static str, bool)] {
         "fs.rename" => &[("uri", true)],
         "fs.move" => &[("src", true), ("destDir", true)],
         "fs.delete" => &[("uri", true)],
-        "fs.import" => &[("sources", true), ("destDir", true)],   // RT-33①：来源也判——工程外源一律过卡（旧判词「sources 天然在外＝语义本身」＝任意盘档零审批拷进工程再被读回，红队实证把审计钥匙整颗搬走）
+        "fs.import" => &[("sources", true), ("destDir", true)], // RT-33①：来源也判——工程外源一律过卡（旧判词「sources 天然在外＝语义本身」＝任意盘档零审批拷进工程再被读回，红队实证把审计钥匙整颗搬走）
         "fs.duplicateFile" => &[("uri", false)],
         "fs.duplicateFolder" => &[("uri", false)],
         "fs.createFile" => &[("dir", false)],
@@ -2648,28 +3124,46 @@ fn outside_targets_of(tool: &str) -> &'static [(&'static str, bool)] {
 /// 闸的产出：scopes＝**所有**路径实参的折叠（内＋外都在——臂干活要用它们，⛔ 闸折一遍臂又折一遍）；
 /// approved_by_card＝这一枪的放行是卡上点来的（⛔ 与静态 requiresApproval 双弹——扩展壳同一颗 modal 只吃一颗分支）。
 #[derive(Debug)]
-struct GatePass { scopes: Vec<(String, Scope)>, approved_by_card: bool }
+struct GatePass {
+    scopes: Vec<(String, Scope)>,
+    approved_by_card: bool,
+}
 
 impl GatePass {
-    fn scope_of(&self, arg: &str) -> Option<&Scope> { self.scopes.iter().find(|(a, _)| a == arg).map(|(_, s)| s) }
+    fn scope_of(&self, arg: &str) -> Option<&Scope> {
+        self.scopes.iter().find(|(a, _)| a == arg).map(|(_, s)| s)
+    }
     /// 工程外目标子集（审计 note／回包 outsideProject／提示通道的产者）。
     /// **只在测试里读**（生产侧闸折完臂直接用 scopes——r352 同族边界，⛔ 留生产半成品）。
     #[cfg(test)]
-    fn outside(&self) -> Vec<&(String, Scope)> { self.scopes.iter().filter(|(_, s)| s.outside).collect() }
+    fn outside(&self) -> Vec<&(String, Scope)> {
+        self.scopes.iter().filter(|(_, s)| s.outside).collect()
+    }
 }
 
 /// 浮卡三态（§2.3 第二梯队）：OutsideThree＝ask 档三选一授权卡；OutsideBinary＝auto 档破坏性警示卡；
 /// WarnBinary＝降级警示卡（fs.delete 快照不可用支——`display` 那颗串是**原因**不是路径，浮卡句子各归各的 t()）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum AskKind { OutsideThree, OutsideBinary, WarnBinary }
+pub(crate) enum AskKind {
+    OutsideThree,
+    OutsideBinary,
+    WarnBinary,
+}
 
 /// 写面臂第一行的同一颗闸（扩展壳 approvalWhen＋argUriScoped 的桌面同位）：
 /// 全内→None；有外→按档：full 直放／ask 三选一卡（session 记会话旗、permanent 写设置升 auto、其余＝拒）／
 /// auto 破坏性二值警示卡、非破坏直放。`ask` 闭包＝浮卡通路（生产＝approval::request_outside；台架＝预置答案）。
 /// 拒单三族文案与扩展壳逐字（灾难 BAD_ARGS／ask 拒 NOT_APPROVED／永久写失败 HANDLER_ERROR）。
-fn outside_gate(root: &Path, tool: &str, args: &Value, ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<Option<GatePass>, String> {
+fn outside_gate(
+    root: &Path,
+    tool: &str,
+    args: &Value,
+    ask: &dyn Fn(&Value, &str, AskKind) -> String,
+) -> Result<Option<GatePass>, String> {
     let targets = outside_targets_of(tool);
-    if targets.is_empty() { return Ok(None); }
+    if targets.is_empty() {
+        return Ok(None);
+    }
     let mut scopes: Vec<(String, Scope)> = Vec::new();
     for (arg, _) in targets {
         // 数组形路径实参（fs.import 的 sources——RT-33①：来源逐颗判，工程外一律过卡）：
@@ -2677,8 +3171,14 @@ fn outside_gate(root: &Path, tool: &str, args: &Value, ask: &dyn Fn(&Value, &str
         // **空串照样折**（''＝工程根——扩展壳 argUri('') 同形，fs.move 的 destDir:'' 是合法值（移到根），⛔ 把空串当缺席吞掉）。
         let mut raws: Vec<String> = Vec::new();
         match args.get(*arg) {
-            Some(Value::Array(arr)) => raws.extend(arr.iter().map(|v| v.as_str().unwrap_or("").to_string())),
-            Some(v) => { if let Some(s) = v.as_str() { raws.push(s.to_string()); } }
+            Some(Value::Array(arr)) => {
+                raws.extend(arr.iter().map(|v| v.as_str().unwrap_or("").to_string()))
+            }
+            Some(v) => {
+                if let Some(s) = v.as_str() {
+                    raws.push(s.to_string());
+                }
+            }
             None => continue,
         }
         for raw in raws {
@@ -2694,10 +3194,22 @@ fn outside_gate(root: &Path, tool: &str, args: &Value, ask: &dyn Fn(&Value, &str
             scopes.push((arg.to_string(), scope));
         }
     }
-    let destructive = scopes.iter().any(|(a, s)| s.outside && targets.iter().any(|(ta, d)| ta == a && *d));
-    if !scopes.iter().any(|(_, s)| s.outside) { return Ok(Some(GatePass { scopes, approved_by_card: false })); }
+    let destructive = scopes
+        .iter()
+        .any(|(a, s)| s.outside && targets.iter().any(|(ta, d)| ta == a && *d));
+    if !scopes.iter().any(|(_, s)| s.outside) {
+        return Ok(Some(GatePass {
+            scopes,
+            approved_by_card: false,
+        }));
+    }
     // 显示串＝纯路径标点（句子归浮卡的 t()）：多目标（move）照扩展壳 `src → dest` 复合形
-    let display = scopes.iter().filter(|(_, s)| s.outside).map(|(_, s)| s.rel.clone()).collect::<Vec<_>>().join(" → ");
+    let display = scopes
+        .iter()
+        .filter(|(_, s)| s.outside)
+        .map(|(_, s)| s.rel.clone())
+        .collect::<Vec<_>>()
+        .join(" → ");
     let facts = crate::approval::facts_for(tool, args);
     match outside_perm_now(root) {
         OutsidePerm::Full => Ok(Some(GatePass { scopes, approved_by_card: false })),   // 完全无限制（黑名单也不拦），只记审计
@@ -2734,14 +3246,17 @@ fn outside_gate(root: &Path, tool: &str, args: &Value, ask: &dyn Fn(&Value, &str
 fn uri_form(root: &Path, reply: Value) -> Value {
     let rel = match reply.get("path").and_then(|p| p.as_str()) {
         Some(r) => r.to_string(),
-        None => return reply,                       // 交不出落点＝原样交，⛔ 在这里编一颗 uri
+        None => return reply, // 交不出落点＝原样交，⛔ 在这里编一颗 uri
     };
     let mut obj = match reply {
         Value::Object(o) => o,
         other => return other,
     };
     obj.remove("path");
-    obj.insert("uri".to_string(), Value::String(root.join(rel).to_string_lossy().replace('\\', "/")));
+    obj.insert(
+        "uri".to_string(),
+        Value::String(root.join(rel).to_string_lossy().replace('\\', "/")),
+    );
     Value::Object(obj)
 }
 
@@ -2751,9 +3266,17 @@ fn uri_form(root: &Path, reply: Value) -> Value {
 /// roles 跟键（`roles_follow_rename`）。⛔ 静默顶替：落点已在＝BAD_REQUEST（G8 同判据）。
 /// 工程外目标（在册分岔）：盘操作照走（闸放行后），绑定/roles 随迁**不跑**——层表是工程内的账，
 /// 扩展壳那支也只盖得住根表 '../' 形引用的窄面；⛔ 假装随迁。回包 `{ok, uri}`＋工程外时 `outsideProject`。
-fn fs_rename_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
+fn fs_rename_tool(
+    root: &Path,
+    args: &Value,
+    push: &dyn Fn(&str),
+    ask: &dyn Fn(&Value, &str, AskKind) -> String,
+) -> Result<(Value, bool), String> {
     let Some(pass) = outside_gate(root, "fs.rename", args, ask)? else {
-        return Err(errf("HANDLER_ERROR", "fs.rename：闸没收也没放（outside_targets_of 名册与闸分家）"));
+        return Err(errf(
+            "HANDLER_ERROR",
+            "fs.rename：闸没收也没放（outside_targets_of 名册与闸分家）",
+        ));
     };
     let carded = pass.approved_by_card;
     let Some(scope) = pass.scope_of("uri").cloned() else {
@@ -2761,36 +3284,66 @@ fn fs_rename_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
     };
     let src_abs = std::path::PathBuf::from(&scope.abs);
     let name = scope.abs.rsplit('/').next().unwrap_or_default();
-    let clean = crate::protocol::sanitize_single_name(args.get("newName").and_then(|v| v.as_str()).unwrap_or(""));
+    let clean = crate::protocol::sanitize_single_name(
+        args.get("newName").and_then(|v| v.as_str()).unwrap_or(""),
+    );
     // 跳目录闸在在场判断**前面**（同族纪律：连「在不在盘上」都⛔ 泄漏）；with_tail=true＝两端末段都可能是目录
     if !scope.outside {
         crate::protocol::refuse_excluded_dirs(&scope.rel, "fs.rename", "改", true)?;
-        crate::protocol::refuse_excluded_dirs(&format!("{}/{}", crate::protocol::dir_rel_of(&scope.rel), clean), "fs.rename", "改", true)?;
+        crate::protocol::refuse_excluded_dirs(
+            &format!("{}/{}", crate::protocol::dir_rel_of(&scope.rel), clean),
+            "fs.rename",
+            "改",
+            true,
+        )?;
     }
     if !src_abs.exists() {
-        return Err(errf("NOT_FOUND", format!("[API_NOT_FOUND] fs.rename 没改：{} 不在盘上", scope.rel)));
+        return Err(errf(
+            "NOT_FOUND",
+            format!("[API_NOT_FOUND] fs.rename 没改：{} 不在盘上", scope.rel),
+        ));
     }
     let is_dir = src_abs.is_dir();
     if clean.is_empty() || clean == name {
         return Err(errf("BAD_REQUEST", "[API_BAD_REQUEST] fs.rename 没执行：新名消毒后为空、与现名相同，或目标已存在——换一个名字（不会覆盖已存在的文件）"));
     }
-    let new_abs = format!("{}/{clean}", scope.abs.rsplit_once('/').map(|(d, _)| d).unwrap_or(""));
+    let new_abs = format!(
+        "{}/{clean}",
+        scope.abs.rsplit_once('/').map(|(d, _)| d).unwrap_or("")
+    );
     let dst_abs = std::path::PathBuf::from(&new_abs);
     if dst_abs.exists() {
         return Err(errf("BAD_REQUEST", "[API_BAD_REQUEST] fs.rename 没执行：新名消毒后为空、与现名相同，或目标已存在——换一个名字（不会覆盖已存在的文件）"));
     }
     let mut reply = json!({});
-    std::fs::rename(&src_abs, &dst_abs).map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.rename 没改成：{} → {clean}（{e}）", scope.rel)))?;
+    std::fs::rename(&src_abs, &dst_abs).map_err(|e| {
+        errf(
+            "HANDLER_ERROR",
+            format!(
+                "[API_HANDLER_ERROR] fs.rename 没改成：{} → {clean}（{e}）",
+                scope.rel
+            ),
+        )
+    })?;
     if !scope.outside {
         let dir = crate::protocol::dir_rel_of(&scope.rel);
-        let new_rel = if dir.is_empty() { clean.clone() } else { format!("{dir}/{clean}") };
+        let new_rel = if dir.is_empty() {
+            clean.clone()
+        } else {
+            format!("{dir}/{clean}")
+        };
         if is_dir {
             crate::protocol::migrate_prefix(root, &scope.rel, Some(&new_rel))?;
         } else {
             crate::protocol::migrate_file_ref(root, &scope.rel, Some(&new_rel))?;
             crate::protocol::roles_follow_rename(root, &scope.rel, &new_rel)?;
         }
-        if is_dir || crate::protocol::ext_of(&scope.rel) == "djs" || crate::protocol::ext_of(&new_rel) == "djs" { push("siblings"); }
+        if is_dir
+            || crate::protocol::ext_of(&scope.rel) == "djs"
+            || crate::protocol::ext_of(&new_rel) == "djs"
+        {
+            push("siblings");
+        }
         push("bindingsChanged");
         reply["uri"] = json!(new_abs);
     } else {
@@ -2814,27 +3367,43 @@ fn copy_entry_rec(src: &Path, dst: &Path) -> Result<(u64, Vec<String>), String> 
         let mut dir_list: Vec<String> = Vec::new();
         let mut links: Vec<String> = Vec::new();
         let base = src.to_string_lossy().replace('\\', "/");
-        crate::protocol::walk_subtree(&base, src, 0, &mut files, &mut dirs_seen, &mut dir_list, &mut links)?;
+        crate::protocol::walk_subtree(
+            &base,
+            src,
+            0,
+            &mut files,
+            &mut dirs_seen,
+            &mut dir_list,
+            &mut links,
+        )?;
         let mut total = 0u64;
         let pre = format!("{base}/");
         // 空目录保真拷（差分台格八·空目录 copy 族定案：目录的存在本身是被拷对象——扩展壳
         // fs.duplicateFolder 连空目录一起拷；旧形只按 files 单建父链，空夹静默丢）。先序单＝父先于子。
         for d in &dir_list {
             let rest = d.strip_prefix(&pre).unwrap_or(d);
-            std::fs::create_dir_all(dst.join(rest)).map_err(|e| errf("HANDLER_ERROR", format!("建子目录失败：{e}")))?;
+            std::fs::create_dir_all(dst.join(rest))
+                .map_err(|e| errf("HANDLER_ERROR", format!("建子目录失败：{e}")))?;
         }
         for (rel, size) in &files {
             let rest = rel.strip_prefix(&pre).unwrap_or(rel);
             let target = dst.join(rest);
             if let Some(p) = target.parent() {
-                std::fs::create_dir_all(p).map_err(|e| errf("HANDLER_ERROR", format!("建子目录失败：{e}")))?;
+                std::fs::create_dir_all(p)
+                    .map_err(|e| errf("HANDLER_ERROR", format!("建子目录失败：{e}")))?;
             }
-            std::fs::copy(src.join(rest), &target).map_err(|e| errf("HANDLER_ERROR", format!("拷贝失败：{rest}（{e}）")))?;
+            std::fs::copy(src.join(rest), &target)
+                .map_err(|e| errf("HANDLER_ERROR", format!("拷贝失败：{rest}（{e}）")))?;
             total += size;
         }
         Ok((total, links))
     } else {
-        let n = std::fs::copy(src, dst).map_err(|e| errf("HANDLER_ERROR", format!("拷贝失败：{}（{e}）", src.display())))?;
+        let n = std::fs::copy(src, dst).map_err(|e| {
+            errf(
+                "HANDLER_ERROR",
+                format!("拷贝失败：{}（{e}）", src.display()),
+            )
+        })?;
         Ok((n, Vec::new()))
     }
 }
@@ -2842,13 +3411,24 @@ fn copy_entry_rec(src: &Path, dst: &Path) -> Result<(u64, Vec<String>), String> 
 /// `fs.duplicateFile`（§2.3 第二梯队 8/13）的桌面臂：扩展壳 `duplicateFile` 镜像——同目录 `(n)` 去重拷
 /// （`unique_name` 同一颗），副本角色不随（新副本默认 circuit＝roles ⛔ 跟拷）。非破坏颗：auto 档直做。
 /// 工程外目标：盘拷照走（闸放行后）；层表与 roles 是工程内的账 ⇒ ⛔ 写（在册）。
-fn fs_duplicate_file_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
+fn fs_duplicate_file_tool(
+    root: &Path,
+    args: &Value,
+    _push: &dyn Fn(&str),
+    ask: &dyn Fn(&Value, &str, AskKind) -> String,
+) -> Result<(Value, bool), String> {
     let Some(pass) = outside_gate(root, "fs.duplicateFile", args, ask)? else {
-        return Err(errf("HANDLER_ERROR", "fs.duplicateFile：闸没收也没放（outside_targets_of 名册与闸分家）"));
+        return Err(errf(
+            "HANDLER_ERROR",
+            "fs.duplicateFile：闸没收也没放（outside_targets_of 名册与闸分家）",
+        ));
     };
     let carded = pass.approved_by_card;
     let Some(scope) = pass.scope_of("uri").cloned() else {
-        return Err(errf("BAD_ARGS", "[API_BAD_ARGS] fs.duplicateFile 缺必填实参：uri"));
+        return Err(errf(
+            "BAD_ARGS",
+            "[API_BAD_ARGS] fs.duplicateFile 缺必填实参：uri",
+        ));
     };
     let src = std::path::PathBuf::from(&scope.abs);
     // 跳目录闸在在场判断**前面**（同族纪律：连「在不在盘上」都⛔ 泄漏）；with_tail=true＝uri 可能指着目录
@@ -2856,18 +3436,38 @@ fn fs_duplicate_file_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: 
         crate::protocol::refuse_excluded_dirs(&scope.rel, "fs.duplicateFile", "拷", true)?;
     }
     if !src.is_file() {
-        return Err(errf(if src.exists() { "BAD_REQUEST" } else { "NOT_FOUND" },
-            format!("[API_{}] fs.duplicateFile 没复制：{} {}", if src.exists() { "BAD_REQUEST" } else { "NOT_FOUND" }, scope.rel,
-                if src.exists() { "是目录——文件夹的副本归 fs.duplicateFolder" } else { "不在盘上" })));
+        return Err(errf(
+            if src.exists() {
+                "BAD_REQUEST"
+            } else {
+                "NOT_FOUND"
+            },
+            format!(
+                "[API_{}] fs.duplicateFile 没复制：{} {}",
+                if src.exists() {
+                    "BAD_REQUEST"
+                } else {
+                    "NOT_FOUND"
+                },
+                scope.rel,
+                if src.exists() {
+                    "是目录——文件夹的副本归 fs.duplicateFolder"
+                } else {
+                    "不在盘上"
+                }
+            ),
+        ));
     }
     let dir = src.parent().unwrap_or(root);
     let name = scope.abs.rsplit('/').next().unwrap_or_default();
     let final_name = crate::protocol::unique_name(dir, name);
     let copy = dir.join(&final_name);
-    let _ = copy_entry_rec(&src, &copy)?;   // 单文件支：links 恒空
+    let _ = copy_entry_rec(&src, &copy)?; // 单文件支：links 恒空
     let copy_slash = copy.to_string_lossy().replace('\\', "/");
     let mut reply = json!({ "ok": true, "uri": copy_slash });
-    if scope.outside { reply["outsideProject"] = json!(copy_slash); }
+    if scope.outside {
+        reply["outsideProject"] = json!(copy_slash);
+    }
     Ok((reply, carded))
 }
 
@@ -2878,13 +3478,16 @@ fn has_djs_under(dir: &Path, depth: u8) -> bool {
     if depth == 0 {
         return false;
     }
-    let Ok(rd) = std::fs::read_dir(dir) else { return false };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return false;
+    };
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
         if crate::protocol::ext_of(&name) == "djs" {
             return true;
         }
-        if e.file_type().map(|t| t.is_dir()).unwrap_or(false) && has_djs_under(&e.path(), depth - 1) {
+        if e.file_type().map(|t| t.is_dir()).unwrap_or(false) && has_djs_under(&e.path(), depth - 1)
+        {
             return true;
         }
     }
@@ -2896,13 +3499,24 @@ fn has_djs_under(dir: &Path, depth: u8) -> bool {
 /// （copy_entry_rec 同一颗体力活）；副本内（深 8）有 .djs ⇒ `ensure_dir_meta`＝副本层表缺席才建
 /// {circuits:[],bindings:{}}（⛔ 覆盖手编）。**仅工程内副本落表**——层表是工程内的账，工程外⛔；
 /// roles ⛔ 跟拷（与 duplicateFile 同判据：副本默认 circuit）。非破坏颗：auto 档直做。
-fn fs_duplicate_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
+fn fs_duplicate_folder_tool(
+    root: &Path,
+    args: &Value,
+    _push: &dyn Fn(&str),
+    ask: &dyn Fn(&Value, &str, AskKind) -> String,
+) -> Result<(Value, bool), String> {
     let Some(pass) = outside_gate(root, "fs.duplicateFolder", args, ask)? else {
-        return Err(errf("HANDLER_ERROR", "fs.duplicateFolder：闸没收也没放（outside_targets_of 名册与闸分家）"));
+        return Err(errf(
+            "HANDLER_ERROR",
+            "fs.duplicateFolder：闸没收也没放（outside_targets_of 名册与闸分家）",
+        ));
     };
     let carded = pass.approved_by_card;
     let Some(scope) = pass.scope_of("uri").cloned() else {
-        return Err(errf("BAD_ARGS", "[API_BAD_ARGS] fs.duplicateFolder 缺必填实参：uri"));
+        return Err(errf(
+            "BAD_ARGS",
+            "[API_BAD_ARGS] fs.duplicateFolder 缺必填实参：uri",
+        ));
     };
     let src = std::path::PathBuf::from(&scope.abs);
     // 跳目录闸在在场判断**前面**（同族纪律：连「在不在盘上」都⛔ 泄漏）；with_tail=true＝uri 就指着目录
@@ -2910,9 +3524,27 @@ fn fs_duplicate_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask
         crate::protocol::refuse_excluded_dirs(&scope.rel, "fs.duplicateFolder", "拷", true)?;
     }
     if !src.is_dir() {
-        return Err(errf(if src.exists() { "BAD_REQUEST" } else { "NOT_FOUND" },
-            format!("[API_{}] fs.duplicateFolder 没复制：{} {}", if src.exists() { "BAD_REQUEST" } else { "NOT_FOUND" }, scope.rel,
-                if src.exists() { "是文件——文件的副本归 fs.duplicateFile" } else { "不在盘上" })));
+        return Err(errf(
+            if src.exists() {
+                "BAD_REQUEST"
+            } else {
+                "NOT_FOUND"
+            },
+            format!(
+                "[API_{}] fs.duplicateFolder 没复制：{} {}",
+                if src.exists() {
+                    "BAD_REQUEST"
+                } else {
+                    "NOT_FOUND"
+                },
+                scope.rel,
+                if src.exists() {
+                    "是文件——文件的副本归 fs.duplicateFile"
+                } else {
+                    "不在盘上"
+                }
+            ),
+        ));
     }
     let dir = src.parent().unwrap_or(root);
     let name = scope.abs.rsplit('/').next().unwrap_or_default();
@@ -2922,15 +3554,23 @@ fn fs_duplicate_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask
     // 副本含 .djs ⇒ 副本层表缺席才建（仅工程内——工程外⛔ 落表，在册分岔）
     if !scope.outside && has_djs_under(&copy, 8) {
         let parent_rel = crate::protocol::dir_rel_of(&scope.rel);
-        let copy_rel = if parent_rel.is_empty() { final_name.clone() } else { format!("{parent_rel}/{final_name}") };
+        let copy_rel = if parent_rel.is_empty() {
+            final_name.clone()
+        } else {
+            format!("{parent_rel}/{final_name}")
+        };
         crate::protocol::ensure_dir_meta(root, &copy_rel)?;
     }
     let copy_slash = copy.to_string_lossy().replace('\\', "/");
     let mut reply = json!({ "ok": true, "uri": copy_slash });
     // R457 审查 P1-3：与 protocol.rs::copy_path_at 同款——树里的链接条目（不跟＝环/外锚
     // 纪律）回包点名；非空才带＝不动形状基准，⛔ 让用户以为拷全了。
-    if !links.is_empty() { reply["links"] = json!(links); }
-    if scope.outside { reply["outsideProject"] = json!(copy_slash); }
+    if !links.is_empty() {
+        reply["links"] = json!(links);
+    }
+    if scope.outside {
+        reply["outsideProject"] = json!(copy_slash);
+    }
     Ok((reply, carded))
 }
 
@@ -2941,28 +3581,65 @@ fn fs_duplicate_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask
 /// name 含 '/' ⇒ 子目录一并建（仅 verilog 支——正本沙盒支⛔ 建，镜像跟代码）。name 消毒后为空 ⇒ BAD_REQUEST
 /// （正本两颗 ToolError 句镜像）；(n) 去重＝`unique_name` 同一颗（对**目标目录**判）；写走 `write_with_snapshot`
 /// （工程外①直写同族）。dir 缺席＝工程根（闸跳过缺席）；dir:''＝根。回包 `{uri}`——契约脸⛔ ok 键。
-fn fs_create_file_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
+fn fs_create_file_tool(
+    root: &Path,
+    args: &Value,
+    push: &dyn Fn(&str),
+    ask: &dyn Fn(&Value, &str, AskKind) -> String,
+) -> Result<(Value, bool), String> {
     let Some(pass) = outside_gate(root, "fs.createFile", args, ask)? else {
-        return Err(errf("HANDLER_ERROR", "fs.createFile：闸没收也没放（outside_targets_of 名册与闸分家）"));
+        return Err(errf(
+            "HANDLER_ERROR",
+            "fs.createFile：闸没收也没放（outside_targets_of 名册与闸分家）",
+        ));
     };
     let carded = pass.approved_by_card;
     let (dir_abs, dir_rel, dir_outside) = match pass.scope_of("dir") {
         Some(s) => (s.abs.clone(), s.rel.clone(), s.outside),
-        None => (root.to_string_lossy().replace('\\', "/"), String::new(), false),   // 缺省＝工程根
+        None => (
+            root.to_string_lossy().replace('\\', "/"),
+            String::new(),
+            false,
+        ), // 缺省＝工程根
     };
     let sandbox = args.get("kind").and_then(|v| v.as_str()) == Some("sandbox");
-    let cleaned = crate::protocol::sanitize_single_name(args.get("name").and_then(|v| v.as_str()).unwrap_or(""));
+    let cleaned = crate::protocol::sanitize_single_name(
+        args.get("name").and_then(|v| v.as_str()).unwrap_or(""),
+    );
     if cleaned.is_empty() {
         return Err(errf("BAD_REQUEST", format!("[API_BAD_REQUEST] fs.createFile(kind={}) 没执行：{}消毒后为空（只剩空格、标点或 `../`）",
             if sandbox { "sandbox" } else { "verilog" }, if sandbox { "电路名" } else { "文件名" })));
     }
     let low = cleaned.to_lowercase();
     let name = if sandbox {
-        if low.ends_with(".djs") { cleaned } else { format!("{cleaned}.djs") }
-    } else if low.ends_with(".v") { cleaned } else { format!("{cleaned}.v") };
+        if low.ends_with(".djs") {
+            cleaned
+        } else {
+            format!("{cleaned}.djs")
+        }
+    } else if low.ends_with(".v") {
+        cleaned
+    } else {
+        format!("{cleaned}.v")
+    };
+    // 2026-12-08 真机（D:\VV1）：AI 调 fs.createFile 时把 dir 和 name 都写成
+    // 「microcomputer」+「microcomputer/microcpu.v」，落成
+    // microcomputer/microcomputer/microcpu.v 的空壳；随后 compile.compileAndShow
+    // 编的就是这颗空壳 ⇒ 画布“编译成功但什么都没有”。这里在落笔前拒掉重复前缀，
+    // 让调用方立刻改成 dir 留空或 name 只写文件名，而不是静默制造第二颗同名档。
+    let dir_prefix = dir_rel.trim_matches('/');
+    if !dir_prefix.is_empty() && name.starts_with(&format!("{dir_prefix}/")) {
+        return Err(errf("BAD_REQUEST", format!(
+            "[API_BAD_REQUEST] fs.createFile 没建：name「{name}」已包含 dir「{dir_prefix}/」前缀——落点会变成「{dir_prefix}/{name}」（重复嵌套同名目录）。dir 留空，或 name 只写文件名/相对 dir 的子路径。"
+        )));
+    }
     // 跳目录闸在落笔**前面**（同族纪律）；with_tail=true＝落点末段可能撞排除集名
     if !dir_outside {
-        let rel_name = if dir_rel.is_empty() { name.clone() } else { format!("{dir_rel}/{name}") };
+        let rel_name = if dir_rel.is_empty() {
+            name.clone()
+        } else {
+            format!("{dir_rel}/{name}")
+        };
         crate::protocol::refuse_excluded_dirs(&rel_name, "fs.createFile", "建", true)?;
     }
     let dir_path = std::path::PathBuf::from(&dir_abs);
@@ -2991,8 +3668,14 @@ fn fs_create_file_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn
                         i + 1, seg, cur.to_string_lossy())));
                 }
             }
-            std::fs::create_dir_all(dir_path.join(parent))
-                .map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.createFile 没建成：子目录 {parent} 建不起来（{e}）")))?;
+            std::fs::create_dir_all(dir_path.join(parent)).map_err(|e| {
+                errf(
+                    "HANDLER_ERROR",
+                    format!(
+                        "[API_HANDLER_ERROR] fs.createFile 没建成：子目录 {parent} 建不起来（{e}）"
+                    ),
+                )
+            })?;
         }
     }
     let final_name = crate::protocol::unique_name(&dir_path, &name);
@@ -3002,22 +3685,40 @@ fn fs_create_file_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn
     } else {
         // 模板逐字镜像（stem 取**name**（去重前）去后缀、非法字符换_ 后的末段——正本就是这颗，⛔ 换成去重后的名）
         let lown = name.to_lowercase();
-        let no_ext = if lown.ends_with(".v") { &name[..name.len() - 2] } else { &name };
+        let no_ext = if lown.ends_with(".v") {
+            &name[..name.len() - 2]
+        } else {
+            &name
+        };
         let stem = no_ext.replace(['\\', '/', ':', '*', '?', '"', '<', '>', '|'], "_");
         let leaf = stem.rsplit('/').next().unwrap_or(&stem);
-        format!("module {leaf} (\n    // input  a,\n    // output y\n);\n\nendmodule\n").into_bytes()
+        format!("module {leaf} (\n    // input  a,\n    // output y\n);\n\nendmodule\n")
+            .into_bytes()
     };
-    crate::snapshots::write_with_snapshot(root, &target, &bytes)
-        .map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.createFile 没建成：{}（{e}）", target.to_string_lossy().replace('\\', "/"))))?;
+    crate::snapshots::write_with_snapshot(root, &target, &bytes).map_err(|e| {
+        errf(
+            "HANDLER_ERROR",
+            format!(
+                "[API_HANDLER_ERROR] fs.createFile 没建成：{}（{e}）",
+                target.to_string_lossy().replace('\\', "/")
+            ),
+        )
+    })?;
     if sandbox && !dir_outside {
-        let target_rel = if dir_rel.is_empty() { final_name.clone() } else { format!("{dir_rel}/{final_name}") };
+        let target_rel = if dir_rel.is_empty() {
+            final_name.clone()
+        } else {
+            format!("{dir_rel}/{final_name}")
+        };
         crate::protocol::ensure_dir_meta(root, &crate::protocol::dir_rel_of(&target_rel))?;
         push("siblings");
         push("bindingsChanged");
     }
     let uri = target.to_string_lossy().replace('\\', "/");
     let mut reply = json!({ "uri": uri });
-    if dir_outside { reply["outsideProject"] = json!(uri); }
+    if dir_outside {
+        reply["outsideProject"] = json!(uri);
+    }
     Ok((reply, carded))
 }
 
@@ -3026,30 +3727,57 @@ fn fs_create_file_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn
 /// `create_dir_all` 幂等递归建（已在＝no-op 成功，与正本 createDirectory 同下落）。消毒后为空 ⇒ BAD_REQUEST（正本 ToolError 句镜像）；
 /// 文件占名 ⇒ HANDLER_ERROR（create_dir_all 的原话折进，⛔ 发明第二码）。dir 缺席＝工程根；dir:''＝根。
 /// 回包 `{uri}`——契约脸⛔ ok 键。
-fn fs_create_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
+fn fs_create_folder_tool(
+    root: &Path,
+    args: &Value,
+    _push: &dyn Fn(&str),
+    ask: &dyn Fn(&Value, &str, AskKind) -> String,
+) -> Result<(Value, bool), String> {
     let Some(pass) = outside_gate(root, "fs.createFolder", args, ask)? else {
-        return Err(errf("HANDLER_ERROR", "fs.createFolder：闸没收也没放（outside_targets_of 名册与闸分家）"));
+        return Err(errf(
+            "HANDLER_ERROR",
+            "fs.createFolder：闸没收也没放（outside_targets_of 名册与闸分家）",
+        ));
     };
     let carded = pass.approved_by_card;
     let (dir_abs, dir_rel, dir_outside) = match pass.scope_of("dir") {
         Some(s) => (s.abs.clone(), s.rel.clone(), s.outside),
-        None => (root.to_string_lossy().replace('\\', "/"), String::new(), false),   // 缺省＝工程根
+        None => (
+            root.to_string_lossy().replace('\\', "/"),
+            String::new(),
+            false,
+        ), // 缺省＝工程根
     };
-    let cleaned = crate::protocol::sanitize_folder_name(args.get("name").and_then(|v| v.as_str()).unwrap_or(""));
+    let cleaned = crate::protocol::sanitize_folder_name(
+        args.get("name").and_then(|v| v.as_str()).unwrap_or(""),
+    );
     if cleaned.is_empty() {
         return Err(errf("BAD_REQUEST", "[API_BAD_REQUEST] fs.createFolder 没执行：文件夹名消毒后为空（每段都是空格、点或非法字符）"));
     }
     // 跳目录闸在落笔**前面**（同族纪律）；with_tail=true＝建的就是目录
     if !dir_outside {
-        let rel_name = if dir_rel.is_empty() { cleaned.clone() } else { format!("{dir_rel}/{cleaned}") };
+        let rel_name = if dir_rel.is_empty() {
+            cleaned.clone()
+        } else {
+            format!("{dir_rel}/{cleaned}")
+        };
         crate::protocol::refuse_excluded_dirs(&rel_name, "fs.createFolder", "建", true)?;
     }
     let target = std::path::PathBuf::from(&dir_abs).join(&cleaned);
-    std::fs::create_dir_all(&target)
-        .map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.createFolder 没建成：{}（{e}）", target.to_string_lossy().replace('\\', "/"))))?;
+    std::fs::create_dir_all(&target).map_err(|e| {
+        errf(
+            "HANDLER_ERROR",
+            format!(
+                "[API_HANDLER_ERROR] fs.createFolder 没建成：{}（{e}）",
+                target.to_string_lossy().replace('\\', "/")
+            ),
+        )
+    })?;
     let uri = target.to_string_lossy().replace('\\', "/");
     let mut reply = json!({ "uri": uri });
-    if dir_outside { reply["outsideProject"] = json!(uri); }
+    if dir_outside {
+        reply["outsideProject"] = json!(uri);
+    }
     Ok((reply, carded))
 }
 
@@ -3063,13 +3791,24 @@ fn fs_create_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: &
 /// written 工程内＝根相对、外＝绝对斜杠；.djs 落点父目录 ensure_dir_meta（**仅工程内**＝工程内的账）；
 /// written 非空 ⇒ push bindingsChanged（正本不域分的广播，镜像跟代码）。destDir/源不在盘上＝拷失败折
 /// HANDLER_ERROR（⛔ 发明 NOT_FOUND——正本没有在场预检）。
-fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
+fn fs_import_tool(
+    root: &Path,
+    args: &Value,
+    push: &dyn Fn(&str),
+    ask: &dyn Fn(&Value, &str, AskKind) -> String,
+) -> Result<(Value, bool), String> {
     let Some(pass) = outside_gate(root, "fs.import", args, ask)? else {
-        return Err(errf("HANDLER_ERROR", "fs.import：闸没收也没放（outside_targets_of 名册与闸分家）"));
+        return Err(errf(
+            "HANDLER_ERROR",
+            "fs.import：闸没收也没放（outside_targets_of 名册与闸分家）",
+        ));
     };
     let carded = pass.approved_by_card;
     let Some(dscope) = pass.scope_of("destDir").cloned() else {
-        return Err(errf("BAD_ARGS", "[API_BAD_ARGS] fs.import 缺必填实参：destDir"));
+        return Err(errf(
+            "BAD_ARGS",
+            "[API_BAD_ARGS] fs.import 缺必填实参：destDir",
+        ));
     };
     // 跳目录闸在落笔**前面**（台账移交⑧ 两壳同批补；扩展壳 toolsFs fs.import 同臂）——
     // 拷进排除集目录＝写进扫描盲区（档在盘上而读面全看不见＝幽灵档）。with_tail=true＝落点本身就是目录。
@@ -3077,8 +3816,11 @@ fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
         crate::protocol::refuse_excluded_dirs(&dscope.rel, "fs.import", "导入", true)?;
     }
     let allowed: Vec<String> = match args.get("exts") {
-        Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
-        Some(Value::String(s)) => s.split(',').map(|x| x.trim().to_string()).collect(),   // csv 容错支（闸后死路，与正本同形留档）
+        Some(Value::Array(a)) => a
+            .iter()
+            .filter_map(|v| v.as_str().map(|s| s.to_string()))
+            .collect(),
+        Some(Value::String(s)) => s.split(',').map(|x| x.trim().to_string()).collect(), // csv 容错支（闸后死路，与正本同形留档）
         _ => vec!["v".to_string(), "sv".to_string(), "djs".to_string()],
     };
     let dir_path = std::path::PathBuf::from(&dscope.abs);
@@ -3086,16 +3828,32 @@ fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
     let mut skipped: u64 = 0;
     let mut meta_dirs: Vec<String> = Vec::new();
     let empty: Vec<Value> = Vec::new();
-    let sources = args.get("sources").and_then(|v| v.as_array()).unwrap_or(&empty);
+    let sources = args
+        .get("sources")
+        .and_then(|v| v.as_array())
+        .unwrap_or(&empty);
     // 闸已把 sources 逐颗折成 scope（同序）——臂直接用（⛔ 闸折一遍臂又折一遍）；scope.abs＝绝对形。
-    let src_scopes: Vec<&Scope> = pass.scopes.iter().filter(|(a, _)| a == "sources").map(|(_, s)| s).collect();
+    let src_scopes: Vec<&Scope> = pass
+        .scopes
+        .iter()
+        .filter(|(a, _)| a == "sources")
+        .map(|(_, s)| s)
+        .collect();
     for (i, s) in sources.iter().enumerate() {
         let src_abs = match src_scopes.get(i) {
             Some(sc) => sc.abs.clone(),
-            None => arg_uri_scope(root, s.as_str().unwrap_or("")).abs,   // 闸没折到这颗＝兜底现折（对齐⛔ 漂移）
+            None => arg_uri_scope(root, s.as_str().unwrap_or("")).abs, // 闸没折到这颗＝兜底现折（对齐⛔ 漂移）
         };
-        let base = src_abs.split('/').filter(|seg| !seg.is_empty()).last().unwrap_or("imported.v").to_string();
-        let ext = base.rfind('.').map(|i| base[i + 1..].to_lowercase()).unwrap_or_default();
+        let base = src_abs
+            .split('/')
+            .filter(|seg| !seg.is_empty())
+            .last()
+            .unwrap_or("imported.v")
+            .to_string();
+        let ext = base
+            .rfind('.')
+            .map(|i| base[i + 1..].to_lowercase())
+            .unwrap_or_default();
         if !allowed.iter().any(|a| a == &ext) {
             skipped += 1;
             continue;
@@ -3106,8 +3864,11 @@ fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
         // 与 fs.createFile 同臂：`refuse_excluded_dirs` 扫**拼接后的完整相对落点**。
         // dscope.outside 时跳过是正当的：排除集是工程内扫描口径，工程外落点已过三档审批卡。
         if !dscope.outside {
-            let rel_of_dest = if dscope.rel.is_empty() { final_name.clone() }
-                else { format!("{}/{}", dscope.rel, final_name) };
+            let rel_of_dest = if dscope.rel.is_empty() {
+                final_name.clone()
+            } else {
+                format!("{}/{}", dscope.rel, final_name)
+            };
             crate::protocol::refuse_excluded_dirs(&rel_of_dest, "fs.import", "导入", true)?;
         }
         let dest = dir_path.join(&final_name);
@@ -3117,7 +3878,11 @@ fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
         if dscope.outside {
             written.push(dest.to_string_lossy().replace('\\', "/"));
         } else {
-            let rel = if dscope.rel.is_empty() { final_name.clone() } else { format!("{}/{}", dscope.rel, final_name) };
+            let rel = if dscope.rel.is_empty() {
+                final_name.clone()
+            } else {
+                format!("{}/{}", dscope.rel, final_name)
+            };
             if ext == "djs" {
                 meta_dirs.push(crate::protocol::dir_rel_of(&rel));
             }
@@ -3128,7 +3893,7 @@ fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
         meta_dirs.sort();
         meta_dirs.dedup();
         for d in meta_dirs {
-            crate::protocol::ensure_dir_meta(root, &d)?;   // 目录有部件就有表（缺席才建）
+            crate::protocol::ensure_dir_meta(root, &d)?; // 目录有部件就有表（缺席才建）
         }
     }
     if !written.is_empty() {
@@ -3136,7 +3901,7 @@ fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
     }
     let mut reply = json!({ "written": written, "skipped": skipped });
     if dscope.outside {
-        reply["outsideProject"] = json!(dscope.rel);   // outsideMark(s) 无产物 at → 被判定的落点串（工程外 scope 的 rel＝绝对斜杠）
+        reply["outsideProject"] = json!(dscope.rel); // outsideMark(s) 无产物 at → 被判定的落点串（工程外 scope 的 rel＝绝对斜杠）
     }
     Ok((reply, carded))
 }
@@ -3181,14 +3946,21 @@ fn fs_reveal_in_os_tool(root: &Path, args: &Value) -> Result<Value, (String, Str
 /// **不预检**（编译错误归画布报，两壳同脸）。缺 path＝BAD_ARGS 诚实拒：桌面壳读不到活动编辑器
 /// （via:'activeEditor' 支在这具壳没有对应物），⛔ 拿当前文档槽猜一颗（current_doc 是画布文档⛔ 是
 /// "活动文本编辑器"）。效应只有一发 `open`——生产＝emit ideOpen push（前端 ideOpenDock → ideBus 换格，
-/// 画布首帧自动编译）；台架＝记录器。幂等（重推覆盖）。
-fn compile_and_show_tool(root: &Path, args: &Value, open: &mut dyn FnMut(&str)) -> Result<(Value, bool), String> {
+/// 画布首帧自动编译）；台架＝记录器。幂等（重推覆盖）。`focus:false`＝AI 编译只换画布内容、
+/// 不抢用户当前焦点（真机：每编一次就把正在打字的格拽回画布＝“无法点击其他区域”）。
+/// 回包仍只有 `{via:"path"}`（契约脸）——**不是**编译结果；AI 不得据此宣称“编译成功”，
+/// 空图/失败看画布 Problems 与 `.vv/logs/compile.log`。
+fn compile_and_show_tool(
+    root: &Path,
+    args: &Value,
+    open: &mut dyn FnMut(&str),
+) -> Result<(Value, bool), String> {
     let Some(raw) = args.get("path") else {
         return Err(errf("BAD_ARGS",
             "[API_BAD_ARGS] compile.compileAndShow 缺 path：桌面壳读不到活动编辑器（via:'activeEditor' 支在这具壳没有对应物）——显式给根相对的编译域源档，如 \"top.v\"；要编译画布当前文档直接点画布工具条"));
     };
     let rel = crate::protocol::api_rel(raw.as_str().unwrap_or(""))?;
-    let _ = root;   // 效应不碰盘（画布自取源编译）——根只参与签名同族形状
+    let _ = root; // 效应不碰盘（画布自取源编译）——根只参与签名同族形状
     open(&rel);
     Ok((json!({ "via": "path" }), false))
 }
@@ -3199,9 +3971,17 @@ fn compile_and_show_tool(root: &Path, args: &Value, open: &mut dyn FnMut(&str)) 
 /// 那颗⛔ 是这颗工程的账，snapshots.rs①在册）。随迁：文件 migrate_file_ref(→None)／目录 migrate_prefix(→None)
 /// ＋桌面自家 roles_forget（孤儿角色条目随清）。
 /// ⚠ 在册分岔两处：桌面**永久删**（Rust 无回收站 API——快照网就是回退网）；工程外目标⛔ 留版（同上①）。
-fn fs_delete_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
+fn fs_delete_tool(
+    root: &Path,
+    args: &Value,
+    push: &dyn Fn(&str),
+    ask: &dyn Fn(&Value, &str, AskKind) -> String,
+) -> Result<(Value, bool), String> {
     let Some(pass) = outside_gate(root, "fs.delete", args, ask)? else {
-        return Err(errf("HANDLER_ERROR", "fs.delete：闸没收也没放（outside_targets_of 名册与闸分家）"));
+        return Err(errf(
+            "HANDLER_ERROR",
+            "fs.delete：闸没收也没放（outside_targets_of 名册与闸分家）",
+        ));
     };
     let carded = pass.approved_by_card;
     let Some(scope) = pass.scope_of("uri").cloned() else {
@@ -3214,24 +3994,42 @@ fn fs_delete_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
         crate::protocol::refuse_excluded_dirs(&scope.rel, "fs.delete", "删", true)?;
     }
     if !target.exists() {
-        return Err(errf("NOT_FOUND", format!("[API_NOT_FOUND] fs.delete 没删：{} 不在盘上", scope.rel)));
+        return Err(errf(
+            "NOT_FOUND",
+            format!("[API_NOT_FOUND] fs.delete 没删：{} 不在盘上", scope.rel),
+        ));
     }
     let is_dir = target.is_dir();
     // 降级预检（工程内才查——快照网只兜工程内）：目录树读不全／成员颗数超帽。
     // ⚠ 桌面网**没有**单颗字节帽（snapshots.rs 一族从不按字节拒——write_with_snapshot 同）⇒ 大文件照留版，
     //    ⛔ 学扩展壳那颗 2MB 预检喊降级（喊了而网其实兜得住＝假降级）。降级只在真读不动/树帽到场。
     let mut degraded: Option<String> = None;
-    let mut tree: Vec<std::path::PathBuf> = Vec::new();   // 目录支：留版用的根相对名清单
+    let mut tree: Vec<std::path::PathBuf> = Vec::new(); // 目录支：留版用的根相对名清单
     if !scope.outside {
         if is_dir {
             let mut files: Vec<(String, u64)> = Vec::new();
             let mut dirs_seen = 0usize;
-            if let Err(e) = crate::protocol::walk_subtree(&scope.rel, &target, 0, &mut files, &mut dirs_seen, &mut Vec::new(), &mut Vec::new()) {
+            if let Err(e) = crate::protocol::walk_subtree(
+                &scope.rel,
+                &target,
+                0,
+                &mut files,
+                &mut dirs_seen,
+                &mut Vec::new(),
+                &mut Vec::new(),
+            ) {
                 degraded = Some(format!("目录树读不全（{e}）"));
             } else if files.len() > crate::protocol::COPY_FILES_CAP {
-                degraded = Some(format!("目录含 {} 颗文件超帽 {}", files.len(), crate::protocol::COPY_FILES_CAP));
+                degraded = Some(format!(
+                    "目录含 {} 颗文件超帽 {}",
+                    files.len(),
+                    crate::protocol::COPY_FILES_CAP
+                ));
             } else {
-                tree = files.iter().map(|(r, _)| std::path::PathBuf::from(r)).collect();
+                tree = files
+                    .iter()
+                    .map(|(r, _)| std::path::PathBuf::from(r))
+                    .collect();
             }
         } else if let Err(e) = std::fs::metadata(&target) {
             degraded = Some(format!("读不到（{e}）"));
@@ -3251,16 +4049,42 @@ fn fs_delete_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
     //    ⛔ 喊了降级又悄悄留版＝假警示）；工程外＝直删）
     let mut snapshot = Value::Null;
     if scope.outside || degraded.is_some() {
-        if is_dir { std::fs::remove_dir_all(&target) } else { std::fs::remove_file(&target) }
-            .map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.delete 没删成：{}（{e}）", scope.rel)))?;
+        if is_dir {
+            std::fs::remove_dir_all(&target)
+        } else {
+            std::fs::remove_file(&target)
+        }
+        .map_err(|e| {
+            errf(
+                "HANDLER_ERROR",
+                format!("[API_HANDLER_ERROR] fs.delete 没删成：{}（{e}）", scope.rel),
+            )
+        })?;
     } else if is_dir {
         snapshot = crate::snapshots::delete_tree_with_snapshot(root, &target, &tree)
             .map(|seq| json!(seq))
-            .map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.delete 没删成：留版/删除中途失败（{e}）——盘上原样")))?;
+            .map_err(|e| {
+                errf(
+                    "HANDLER_ERROR",
+                    format!(
+                        "[API_HANDLER_ERROR] fs.delete 没删成：留版/删除中途失败（{e}）——盘上原样"
+                    ),
+                )
+            })?;
     } else {
         snapshot = crate::snapshots::delete_with_snapshot(root, &target)
-            .map(|s| match s { Some(seq) => json!(seq), None => Value::Null })
-            .map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.delete 没删成：留版/删除中途失败（{e}）——盘上原样")))?;
+            .map(|s| match s {
+                Some(seq) => json!(seq),
+                None => Value::Null,
+            })
+            .map_err(|e| {
+                errf(
+                    "HANDLER_ERROR",
+                    format!(
+                        "[API_HANDLER_ERROR] fs.delete 没删成：留版/删除中途失败（{e}）——盘上原样"
+                    ),
+                )
+            })?;
     }
     // 随迁（工程内才跑；G1 双路＋桌面自家 roles）
     if !scope.outside {
@@ -3270,12 +4094,18 @@ fn fs_delete_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
             crate::protocol::migrate_file_ref(root, &scope.rel, None)?;
             crate::protocol::roles_forget(root, &scope.rel)?;
         }
-        if is_dir || crate::protocol::ext_of(&scope.rel) == "djs" { push("siblings"); }
+        if is_dir || crate::protocol::ext_of(&scope.rel) == "djs" {
+            push("siblings");
+        }
         push("bindingsChanged");
     }
     let mut reply = json!({ "ok": true, "snapshot": snapshot });
-    if let Some(why) = degraded { reply["snapshotDegraded"] = json!(why); }
-    if scope.outside { reply["outsideProject"] = json!(scope.abs); }
+    if let Some(why) = degraded {
+        reply["snapshotDegraded"] = json!(why);
+    }
+    if scope.outside {
+        reply["outsideProject"] = json!(scope.abs);
+    }
     Ok((reply, carded2))
 }
 
@@ -3283,13 +4113,25 @@ fn fs_delete_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
 /// （`unique_name` 同一颗）、目录移进自己子树当场拒、原地移动＝no-op 直回（⛔ 白跑顺延把 `parts` 改成
 /// 「parts (2)」）；随迁＝两颗都在工程内才跑（文件 migrate_file_ref＋roles 跟键／目录 migrate_prefix）。
 /// 工程外目标（在册分岔与 fs.rename 同一条）：盘操作照走、随迁⛔ 跑；任一颗在外 ⇒ outsideProject 标产物。
-fn fs_move_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
+fn fs_move_tool(
+    root: &Path,
+    args: &Value,
+    push: &dyn Fn(&str),
+    ask: &dyn Fn(&Value, &str, AskKind) -> String,
+) -> Result<(Value, bool), String> {
     let Some(pass) = outside_gate(root, "fs.move", args, ask)? else {
-        return Err(errf("HANDLER_ERROR", "fs.move：闸没收也没放（outside_targets_of 名册与闸分家）"));
+        return Err(errf(
+            "HANDLER_ERROR",
+            "fs.move：闸没收也没放（outside_targets_of 名册与闸分家）",
+        ));
     };
     let carded = pass.approved_by_card;
-    let (Some(src_scope), Some(dst_scope)) = (pass.scope_of("src"), pass.scope_of("destDir")) else {
-        return Err(errf("BAD_ARGS", "[API_BAD_ARGS] fs.move 缺必填实参：src/destDir"));
+    let (Some(src_scope), Some(dst_scope)) = (pass.scope_of("src"), pass.scope_of("destDir"))
+    else {
+        return Err(errf(
+            "BAD_ARGS",
+            "[API_BAD_ARGS] fs.move 缺必填实参：src/destDir",
+        ));
     };
     let src_abs = std::path::PathBuf::from(&src_scope.abs);
     // 跳目录闸在在场判断**前面**（同族纪律：连「在不在盘上」都⛔ 泄漏）；两端末段都可能是目录
@@ -3300,45 +4142,90 @@ fn fs_move_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&Va
         crate::protocol::refuse_excluded_dirs(&dst_scope.rel, "fs.move", "移", true)?;
     }
     if !src_abs.exists() {
-        return Err(errf("NOT_FOUND", format!("[API_NOT_FOUND] fs.move 没移：{} 不在盘上", src_scope.rel)));
+        return Err(errf(
+            "NOT_FOUND",
+            format!("[API_NOT_FOUND] fs.move 没移：{} 不在盘上", src_scope.rel),
+        ));
     }
     let dst_dir = std::path::PathBuf::from(&dst_scope.abs);
     if !dst_dir.is_dir() {
-        return Err(errf("NOT_FOUND", format!("[API_NOT_FOUND] fs.move 没移：目标目录 {} 不在盘上（建夹是 fs.createFolder 的活）", dst_scope.rel)));
+        return Err(errf(
+            "NOT_FOUND",
+            format!(
+                "[API_NOT_FOUND] fs.move 没移：目标目录 {} 不在盘上（建夹是 fs.createFolder 的活）",
+                dst_scope.rel
+            ),
+        ));
     }
     let is_dir = src_abs.is_dir();
-    let name = src_scope.abs.rsplit('/').next().unwrap_or_default().to_string();
+    let name = src_scope
+        .abs
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .to_string();
     // 自环拒（目录移进自己/子树）——比的是归一后的绝对形，Windows 大小写不敏感同判
     let src_low = format!("{}/", src_scope.abs.to_lowercase());
-    if is_dir && (dst_scope.abs.eq_ignore_ascii_case(&src_scope.abs) || dst_scope.abs.to_lowercase().starts_with(&src_low)) {
-        return Err(errf("BAD_REQUEST", format!("[API_BAD_REQUEST] fs.move 没执行：不能把目录「{name}」移动到它自己或它的子目录里")));
+    if is_dir
+        && (dst_scope.abs.eq_ignore_ascii_case(&src_scope.abs)
+            || dst_scope.abs.to_lowercase().starts_with(&src_low))
+    {
+        return Err(errf(
+            "BAD_REQUEST",
+            format!(
+                "[API_BAD_REQUEST] fs.move 没执行：不能把目录「{name}」移动到它自己或它的子目录里"
+            ),
+        ));
     }
     // 原地 no-op（⛔ 白跑 (n) 顺延）——父目录同＝回源址
     let src_parent = src_scope.abs.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
     if dst_scope.abs.eq_ignore_ascii_case(src_parent) {
-        push("bindingsChanged");   // 扩展壳 handler 无条件广播（原地 no-op 那支也发——同形照收）
+        push("bindingsChanged"); // 扩展壳 handler 无条件广播（原地 no-op 那支也发——同形照收）
         let mut reply = json!({ "uri": src_scope.abs });
-        if src_scope.outside || dst_scope.outside { reply["outsideProject"] = json!(src_scope.abs); }
+        if src_scope.outside || dst_scope.outside {
+            reply["outsideProject"] = json!(src_scope.abs);
+        }
         return Ok((reply, carded));
     }
     let final_name = crate::protocol::unique_name(&dst_dir, &name);
     let target_abs = dst_dir.join(&final_name);
-    std::fs::rename(&src_abs, &target_abs).map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.move 没移成：{} → {}（{e}）", src_scope.rel, dst_scope.rel)))?;
+    std::fs::rename(&src_abs, &target_abs).map_err(|e| {
+        errf(
+            "HANDLER_ERROR",
+            format!(
+                "[API_HANDLER_ERROR] fs.move 没移成：{} → {}（{e}）",
+                src_scope.rel, dst_scope.rel
+            ),
+        )
+    })?;
     let target_slash = target_abs.to_string_lossy().replace('\\', "/");
     if !src_scope.outside && !dst_scope.outside {
-        let new_rel = format!("{}/{final_name}", dst_scope.rel).trim_start_matches('/').to_string();
-        let new_rel = if dst_scope.rel.is_empty() { final_name.clone() } else { new_rel };
+        let new_rel = format!("{}/{final_name}", dst_scope.rel)
+            .trim_start_matches('/')
+            .to_string();
+        let new_rel = if dst_scope.rel.is_empty() {
+            final_name.clone()
+        } else {
+            new_rel
+        };
         if is_dir {
             crate::protocol::migrate_prefix(root, &src_scope.rel, Some(&new_rel))?;
         } else {
             crate::protocol::migrate_file_ref(root, &src_scope.rel, Some(&new_rel))?;
             crate::protocol::roles_follow_rename(root, &src_scope.rel, &new_rel)?;
         }
-        if is_dir || crate::protocol::ext_of(&src_scope.rel) == "djs" || crate::protocol::ext_of(&new_rel) == "djs" { push("siblings"); }
+        if is_dir
+            || crate::protocol::ext_of(&src_scope.rel) == "djs"
+            || crate::protocol::ext_of(&new_rel) == "djs"
+        {
+            push("siblings");
+        }
         push("bindingsChanged");
     }
     let mut reply = json!({ "uri": target_slash });
-    if src_scope.outside || dst_scope.outside { reply["outsideProject"] = json!(target_slash); }
+    if src_scope.outside || dst_scope.outside {
+        reply["outsideProject"] = json!(target_slash);
+    }
     Ok((reply, carded))
 }
 
@@ -3349,7 +4236,13 @@ fn fs_move_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&Va
 fn bindings_complete_tool(root: &Path, push: &dyn Fn(&str), args: &Value) -> Result<Value, String> {
     let doc_rel = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or(""))?;
     let (hits, _unexpanded) = instance_hits_full(root, &doc_rel);
-    let written = crate::protocol::complete_from_hits_at(root, push, &doc_rel, &hits, (crate::gates::SUBJECT_AGENT, "mcp"))?;
+    let written = crate::protocol::complete_from_hits_at(
+        root,
+        push,
+        &doc_rel,
+        &hits,
+        (crate::gates::SUBJECT_AGENT, "mcp"),
+    )?;
     Ok(json!({ "written": written, "hits": hits.len() }))
 }
 
@@ -3361,33 +4254,60 @@ fn bindings_complete_tool(root: &Path, push: &dyn Fn(&str), args: &Value) -> Res
 /// H2（账本卷七十九）：预取对**逐颗形状闸先行**（`protocol::hits_shape_error`＝扩展壳 `hitsShapeError`
 /// 的镜像）——旧形 `str_of` 把数字 ctx 消毒成 "42" ⇒ 幽灵键 `42::adder` 真落表还回 ok:true。
 /// 坏一颗＝BAD_ARGS 整枪拒（⛔ 静默跳过、⛔ 折怪名落表），句与扩展壳 ToolError 同串。
-fn compile_complete_bindings_tool(root: &Path, push: &dyn Fn(&str), args: &Value) -> Result<Value, String> {
+fn compile_complete_bindings_tool(
+    root: &Path,
+    push: &dyn Fn(&str),
+    args: &Value,
+) -> Result<Value, String> {
     let doc_rel = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or(""))?;
-    let raw_hits: Vec<Value> = args.get("hits").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let raw_hits: Vec<Value> = args
+        .get("hits")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
     if let Some(why) = crate::protocol::hits_shape_error(&raw_hits) {
-        return Err(crate::protocol::errf("BAD_ARGS", format!("compile.completeBindings 没动：{why}；已拒这一枪没动盘")));
+        return Err(crate::protocol::errf(
+            "BAD_ARGS",
+            format!("compile.completeBindings 没动：{why}；已拒这一枪没动盘"),
+        ));
     }
     let prefetched: Vec<(String, String, String)> = raw_hits
-        .iter().map(|h| (
-            crate::protocol::str_of(h.get("ctx").unwrap_or(&Value::Null)),
-            crate::protocol::str_of(h.get("name").unwrap_or(&Value::Null)),
-            crate::protocol::str_of(h.get("file").unwrap_or(&Value::Null)),
-        )).collect();
+        .iter()
+        .map(|h| {
+            (
+                crate::protocol::str_of(h.get("ctx").unwrap_or(&Value::Null)),
+                crate::protocol::str_of(h.get("name").unwrap_or(&Value::Null)),
+                crate::protocol::str_of(h.get("file").unwrap_or(&Value::Null)),
+            )
+        })
+        .collect();
     let (pairs, unexpanded) = if !prefetched.is_empty() {
-        (prefetched, 0)   // 预喂＝调用方自担完整（没有"还剩几颗没展开"可说）
+        (prefetched, 0) // 预喂＝调用方自担完整（没有"还剩几颗没展开"可说）
     } else {
         instance_hits_full(root, &doc_rel)
     };
-    let written = crate::protocol::complete_from_hits_at(root, push, &doc_rel, &pairs, (crate::gates::SUBJECT_AGENT, "mcp"))?.len();
-    Ok(json!({ "doc": doc_rel, "scanned": pairs.len(), "written": written,
-        "truncated": unexpanded > 0, "unexpanded": unexpanded }))
+    let written = crate::protocol::complete_from_hits_at(
+        root,
+        push,
+        &doc_rel,
+        &pairs,
+        (crate::gates::SUBJECT_AGENT, "mcp"),
+    )?
+    .len();
+    Ok(
+        json!({ "doc": doc_rel, "scanned": pairs.len(), "written": written,
+        "truncated": unexpanded > 0, "unexpanded": unexpanded }),
+    )
 }
 
 /// `bindings.get`（mcp 面）的回包＝牌与契约那颗 `{ bindings: … }`。
 /// R301／#193：旧形交的是**裸图**（把 `bindings_chain` 的 map 直接当回包），而牌与契约都写 `bindings:Record<string,string>`
 /// ＝R198 当年只把牌从 `bindings:object` 改细、⛔ 把回包一起改细（名册 413「改了话而⛔ 改那件事」）。
 fn bindings_get_json(root: &Path, args: &Value) -> Value {
-    let chain = crate::protocol::bindings_chain(root, args.get("doc").and_then(|v| v.as_str()).unwrap_or(""));
+    let chain = crate::protocol::bindings_chain(
+        root,
+        args.get("doc").and_then(|v| v.as_str()).unwrap_or(""),
+    );
     json!({ "bindings": Value::Object(chain) })
 }
 
@@ -3427,7 +4347,10 @@ fn res_read_project_file(root: &Path, args: &Value) -> Result<Value, (String, St
     // RT-21（红队 2026-11-08 实证）：凭据档拒读——旧形照读照给＝明文钥匙进 agent 上下文。
     // 拒读那一枪走标准 Err 路落账（verdict=denied，note＝拒句＝点名哪颗档）＝裁断第②条天然满足。
     if crate::protocol::is_credential_path(&rel) {
-        return Err(("CREDENTIAL_FILE".into(), crate::protocol::errf("CREDENTIAL_FILE", crate::protocol::credential_refusal(&rel))));
+        return Err((
+            "CREDENTIAL_FILE".into(),
+            crate::protocol::errf("CREDENTIAL_FILE", crate::protocol::credential_refusal(&rel)),
+        ));
     }
     let path = root.join(&rel);
     // R21（15 号档·读面链接逃逸）：api_rel 只垫词法层——工程内预置 junction/symlink 指根外时
@@ -3437,17 +4360,32 @@ fn res_read_project_file(root: &Path, args: &Value) -> Result<Value, (String, St
     crate::protocol::refuse_link_escape(root, &path, "res.readProjectFile", "读", false)
         .map_err(|e| ("BAD_REQUEST".to_string(), e))?;
     let meta = std::fs::metadata(&path).map_err(|_| {
-        ("NOT_FOUND".to_string(), crate::protocol::errf("NOT_FOUND", format!("「{rel}」查无此档")))
+        (
+            "NOT_FOUND".to_string(),
+            crate::protocol::errf("NOT_FOUND", format!("「{rel}」查无此档")),
+        )
     })?;
     if meta.is_dir() {
-        return Err(("BAD_ARGS".into(), crate::protocol::errf("BAD_ARGS", format!("「{rel}」是目录不是文件"))));
+        return Err((
+            "BAD_ARGS".into(),
+            crate::protocol::errf("BAD_ARGS", format!("「{rel}」是目录不是文件")),
+        ));
     }
     if meta.len() > crate::protocol::SOURCE_READ_CAP_BYTES {
-        return Err(("TOO_LARGE".into(), crate::protocol::errf("TOO_LARGE",
-            format!("文件过大（{}B > 2MB）：不整读", meta.len()))));
+        return Err((
+            "TOO_LARGE".into(),
+            crate::protocol::errf(
+                "TOO_LARGE",
+                format!("文件过大（{}B > 2MB）：不整读", meta.len()),
+            ),
+        ));
     }
-    let bytes = std::fs::read(&path)
-        .map_err(|e| ("HANDLER_ERROR".to_string(), crate::protocol::errf("HANDLER_ERROR", format!("读 {rel} 失败：{e}"))))?;
+    let bytes = std::fs::read(&path).map_err(|e| {
+        (
+            "HANDLER_ERROR".to_string(),
+            crate::protocol::errf("HANDLER_ERROR", format!("读 {rel} 失败：{e}")),
+        )
+    })?;
     Ok(json!({ "path": rel, "size": meta.len(), "content": String::from_utf8_lossy(&bytes) }))
 }
 
@@ -3460,11 +4398,26 @@ const BINDING_TABLE_KEY_CAP: usize = 200;
 /// 先咬字节帽：超 32KB → 键超 200 先切到 200（capHit='keys'）；仍超则折半到装得下（capHit='bytes'）。
 /// ⚠ 键序＝serde_json 的排序序（与桌面 bindings.get 既有口径一致；扩展壳按文件插入序——>200 键
 ///   边缘两壳切出的**子集**可能不同，颗数与字节数两壳同值；这格分岔与 bindings.get 同批登记在册）。
-fn cap_binding_table(bindings: &serde_json::Map<String, Value>) -> (serde_json::Map<String, Value>, usize, usize, usize, Option<&'static str>) {
-    let byte_len = |o: &serde_json::Map<String, Value>| serde_json::to_string(&Value::Object(o.clone())).map(|s| s.len()).unwrap_or(0);
+fn cap_binding_table(
+    bindings: &serde_json::Map<String, Value>,
+) -> (
+    serde_json::Map<String, Value>,
+    usize,
+    usize,
+    usize,
+    Option<&'static str>,
+) {
+    let byte_len = |o: &serde_json::Map<String, Value>| {
+        serde_json::to_string(&Value::Object(o.clone()))
+            .map(|s| s.len())
+            .unwrap_or(0)
+    };
     let keys: Vec<String> = bindings.keys().cloned().collect();
     let slice = |n: usize| -> serde_json::Map<String, Value> {
-        keys.iter().take(n).map(|k| (k.clone(), bindings.get(k).cloned().unwrap_or(Value::Null))).collect()
+        keys.iter()
+            .take(n)
+            .map(|k| (k.clone(), bindings.get(k).cloned().unwrap_or(Value::Null)))
+            .collect()
     };
     let mut take = keys.len();
     let mut cap_hit: Option<&'static str> = None;
@@ -3474,7 +4427,7 @@ fn cap_binding_table(bindings: &serde_json::Map<String, Value>) -> (serde_json::
             cap_hit = Some("keys");
         }
         while take > 1 && byte_len(&slice(take)) > BINDING_TABLE_BYTES_CAP {
-            take = ((take + 1) / 2).max(1);        // Math.ceil(take/2) 的整数形
+            take = ((take + 1) / 2).max(1); // Math.ceil(take/2) 的整数形
             cap_hit = Some("bytes");
         }
     }
@@ -3495,7 +4448,11 @@ fn res_read_binding_tables(root: &Path, args: &Value) -> Result<Value, (String, 
             //（api_rel 拒前导 '/'——同一颗链两种拼法在 TS 同义，取能过闸的那颗）。
             Some(d) => {
                 let d = crate::protocol::str_of(d);
-                if d.is_empty() { "_".to_string() } else { format!("{d}/_") }
+                if d.is_empty() {
+                    "_".to_string()
+                } else {
+                    format!("{d}/_")
+                }
             }
             None => "_".to_string(),
         },
@@ -3504,37 +4461,66 @@ fn res_read_binding_tables(root: &Path, args: &Value) -> Result<Value, (String, 
     // R21（15 号档·读面链接逃逸）：链上每层 meta_table_at 都跟链接读（某层是 junction ⇒ 根外
     // .verilogviz.json 整份进上下文）。闸打**文档目录**一层就够——canonicalize 解的是整条链，
     // 目录真落在根内 ⇒ 链上每一层祖先也都在根内（canon 前缀关系）。
-    crate::protocol::refuse_link_escape(root, &root.join(crate::protocol::dir_rel_of(&doc)), "res.readBindingTables", "读", false)
-        .map_err(|e| ("BAD_REQUEST".to_string(), e))?;
+    crate::protocol::refuse_link_escape(
+        root,
+        &root.join(crate::protocol::dir_rel_of(&doc)),
+        "res.readBindingTables",
+        "读",
+        false,
+    )
+    .map_err(|e| ("BAD_REQUEST".to_string(), e))?;
     // dirChain(doc) 逆序＝根→文档目录（近层在后，与合并序同向）
     let mut chain: Vec<String> = Vec::new();
     let mut cur = crate::protocol::dir_rel_of(&doc);
     loop {
         chain.push(cur.clone());
-        if cur.is_empty() { break; }
-        cur = match cur.rfind('/') { Some(i) => cur[..i].to_string(), None => String::new() };
+        if cur.is_empty() {
+            break;
+        }
+        cur = match cur.rfind('/') {
+            Some(i) => cur[..i].to_string(),
+            None => String::new(),
+        };
     }
     chain.reverse();
     let mut layers: Vec<Value> = Vec::new();
     let mut truncated = false;
     let mut dropped = 0usize;
     for dir in &chain {
-        let label = if dir.is_empty() { "/".to_string() } else { dir.clone() };
+        let label = if dir.is_empty() {
+            "/".to_string()
+        } else {
+            dir.clone()
+        };
         let path = crate::protocol::meta_path(dir);
         let Some(meta) = crate::protocol::meta_table_at(root, dir) else {
             layers.push(json!({ "dir": label, "path": path, "exists": false }));
             continue;
         };
-        let bindings = meta.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
+        let bindings = meta
+            .get("bindings")
+            .and_then(|b| b.as_object())
+            .cloned()
+            .unwrap_or_default();
         let (kept, total, included, bytes, cap_hit) = cap_binding_table(&bindings);
         if included < total {
             truncated = true;
             dropped += total - included;
         }
-        let circuits = meta.get("circuits").and_then(|c| c.as_array()).cloned().unwrap_or_default();
-        let extra_keys: Vec<String> = meta.as_object().map(|o| {
-            o.keys().filter(|k| k.as_str() != "circuits" && k.as_str() != "bindings").cloned().collect()
-        }).unwrap_or_default();
+        let circuits = meta
+            .get("circuits")
+            .and_then(|c| c.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let extra_keys: Vec<String> = meta
+            .as_object()
+            .map(|o| {
+                o.keys()
+                    .filter(|k| k.as_str() != "circuits" && k.as_str() != "bindings")
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
         layers.push(json!({
             "dir": label, "path": path, "exists": true, "circuits": circuits,
             "bindings": Value::Object(kept),
@@ -3549,7 +4535,11 @@ fn res_read_binding_tables(root: &Path, args: &Value) -> Result<Value, (String, 
 /// （⛔ 文件内容——契约写明）。实体＝protocol::closure_job（`shared/compileClosure.buildClosure` 的全量镜像，
 /// R152 绑定权威：未显式绑定的实例进 bindingErrors）。
 fn compile_closure_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
-    let rel = arg_uri_rel(root, args.get("uri").and_then(|v| v.as_str()).unwrap_or(""), "compile.closure")?;
+    let rel = arg_uri_rel(
+        root,
+        args.get("uri").and_then(|v| v.as_str()).unwrap_or(""),
+        "compile.closure",
+    )?;
     let job = crate::protocol::closure_job(root, &rel);
     Ok(json!({
         "topModule": job.top_module,
@@ -3563,13 +4553,22 @@ fn compile_closure_json(root: &Path, args: &Value) -> Result<Value, (String, Str
 /// closureOf 同款分岔（在否/含不含该模块/djs 可不可解析/在不在 circuits 名单）。
 /// 判据全部走共享镜像件（normalize_part_name／resolve_layer_value／djs_celltypes／parse_verilog_*），⛔ 第二套。
 fn bindings_explain_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
-    let doc = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| ("BAD_ARGS".to_string(), e))?;
-    let inst = args.get("instance").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let doc = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or(""))
+        .map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    let inst = args
+        .get("instance")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     // ① 文档可读性
     let text = match std::fs::read_to_string(root.join(&doc)) {
         Ok(t) => t,
-        Err(_) => return Ok(json!({ "doc": doc, "instance": inst, "verdict": "DOC_UNREADABLE",
-            "hint": format!("读不到「{doc}」：路径按根相对给；res.listProject / res.listSandbox 可列真名") })),
+        Err(_) => {
+            return Ok(
+                json!({ "doc": doc, "instance": inst, "verdict": "DOC_UNREADABLE",
+            "hint": format!("读不到「{doc}」：路径按根相对给；res.listProject / res.listSandbox 可列真名") }),
+            )
+        }
     };
     // ② 实例在场性（解析器眼里；文档本身坏＝跳过此检交给轨迹说话）
     let is_djs = doc.to_lowercase().ends_with(".djs");
@@ -3584,17 +4583,24 @@ fn bindings_explain_json(root: &Path, args: &Value) -> Result<Value, (String, St
         declared = crate::protocol::parse_verilog_instances(&text);
     }
     if declared_ok && !declared.is_empty() && !declared.contains(&inst) {
-        return Ok(json!({ "doc": doc, "instance": inst, "verdict": "NO_SUCH_INSTANCE",
+        return Ok(
+            json!({ "doc": doc, "instance": inst, "verdict": "NO_SUCH_INSTANCE",
             "instances": declared.iter().take(50).cloned().collect::<Vec<_>>(),
-            "hint": format!("解析器眼里「{doc}」没有这颗实例；先对名字（res.parseFile 可看解析原样输出）") }));
+            "hint": format!("解析器眼里「{doc}」没有这颗实例；先对名字（res.parseFile 可看解析原样输出）") }),
+        );
     }
     // ③ 逐层轨迹（近→远；与闭包同尺：`merged[`${doc}::${inst}`] ?? merged[inst]`）
     let mut chain: Vec<String> = Vec::new();
     let mut cur = crate::protocol::dir_rel_of(&doc);
     loop {
         chain.push(cur.clone());
-        if cur.is_empty() { break; }
-        cur = match cur.rfind('/') { Some(i) => cur[..i].to_string(), None => String::new() };
+        if cur.is_empty() {
+            break;
+        }
+        cur = match cur.rfind('/') {
+            Some(i) => cur[..i].to_string(),
+            None => String::new(),
+        };
     }
     let merged_key = format!("{doc}::{inst}");
     let mut tried: Vec<Value> = Vec::new();
@@ -3603,23 +4609,47 @@ fn bindings_explain_json(root: &Path, args: &Value) -> Result<Value, (String, St
     for dir in &chain {
         let layer = if dir.is_empty() { "/" } else { dir.as_str() };
         let Some(meta) = crate::protocol::meta_table_at(root, dir) else {
-            tried.push(json!({ "layer": layer, "key": merged_key, "keyKind": "prefix", "hit": false }));
+            tried.push(
+                json!({ "layer": layer, "key": merged_key, "keyKind": "prefix", "hit": false }),
+            );
             tried.push(json!({ "layer": layer, "key": inst, "keyKind": "bare", "hit": false }));
             continue;
         };
-        let bindings = meta.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
+        let bindings = meta
+            .get("bindings")
+            .and_then(|b| b.as_object())
+            .cloned()
+            .unwrap_or_default();
         for (k, v) in &bindings {
             let Some(at) = k.rfind("::") else { continue };
-            if &k[at + 2..] != inst { continue }
-            let folded_key = format!("{}{}", crate::protocol::resolve_layer_value(dir, &crate::protocol::normalize_part_name(&k[..at])), &k[at..]);
+            if &k[at + 2..] != inst {
+                continue;
+            }
+            let folded_key = format!(
+                "{}{}",
+                crate::protocol::resolve_layer_value(
+                    dir,
+                    &crate::protocol::normalize_part_name(&k[..at])
+                ),
+                &k[at..]
+            );
             let is_hit = folded_key == merged_key;
             let mut row = json!({ "layer": layer, "key": k, "keyKind": "prefix", "hit": is_hit });
-            if folded_key != *k { row.as_object_mut().unwrap().insert("foldedKey".to_string(), json!(folded_key)); }
+            if folded_key != *k {
+                row.as_object_mut()
+                    .unwrap()
+                    .insert("foldedKey".to_string(), json!(folded_key));
+            }
             tried.push(row);
             if is_hit && hit.is_none() {
                 let raw = crate::protocol::str_of(v);
-                hit_folded = crate::protocol::resolve_layer_value(dir, &crate::protocol::normalize_part_name(&raw));
-                hit = Some(json!({ "layer": layer, "key": k, "keyKind": "prefix", "raw": raw, "folded": hit_folded.clone() }));
+                hit_folded = crate::protocol::resolve_layer_value(
+                    dir,
+                    &crate::protocol::normalize_part_name(&raw),
+                );
+                hit = Some(
+                    json!({ "layer": layer, "key": k, "keyKind": "prefix", "raw": raw, "folded": hit_folded.clone() }),
+                );
             }
         }
     }
@@ -3627,21 +4657,40 @@ fn bindings_explain_json(root: &Path, args: &Value) -> Result<Value, (String, St
         for dir in &chain {
             let layer = if dir.is_empty() { "/" } else { dir.as_str() };
             let meta = crate::protocol::meta_table_at(root, dir);
-            let bare = meta.as_ref().and_then(|m| m.get("bindings")).and_then(|b| b.as_object()).cloned().unwrap_or_default();
-            let has = bare.get(&inst).map(|v| !crate::protocol::str_of(v).is_empty()).unwrap_or(false);
+            let bare = meta
+                .as_ref()
+                .and_then(|m| m.get("bindings"))
+                .and_then(|b| b.as_object())
+                .cloned()
+                .unwrap_or_default();
+            let has = bare
+                .get(&inst)
+                .map(|v| !crate::protocol::str_of(v).is_empty())
+                .unwrap_or(false);
             tried.push(json!({ "layer": layer, "key": inst, "keyKind": "bare", "hit": has }));
             if has && hit.is_none() {
                 let raw = crate::protocol::str_of(bare.get(&inst).unwrap());
-                hit_folded = crate::protocol::resolve_layer_value(dir, &crate::protocol::normalize_part_name(&raw));
-                hit = Some(json!({ "layer": layer, "key": inst, "keyKind": "bare", "raw": raw, "folded": hit_folded.clone() }));
+                hit_folded = crate::protocol::resolve_layer_value(
+                    dir,
+                    &crate::protocol::normalize_part_name(&raw),
+                );
+                hit = Some(
+                    json!({ "layer": layer, "key": inst, "keyKind": "bare", "raw": raw, "folded": hit_folded.clone() }),
+                );
             }
         }
     }
     if hit.is_none() {
         let doc_dir = crate::protocol::dir_rel_of(&doc);
-        let cell = if doc.contains('/') { inst.clone() } else { format!("{}::{}", doc.rsplit('/').next().unwrap_or(&doc), inst) };
-        return Ok(json!({ "doc": doc, "instance": inst, "verdict": "BINDING_MISSING", "tried": tried,
-            "hint": format!("未录入绑定。写一颗：bindings.set {{ dir:\"{doc_dir}\", celltype:\"{cell}\", part:\"<定义文件根相对>\" }}（不走同名兜底，必须显式）") }));
+        let cell = if doc.contains('/') {
+            inst.clone()
+        } else {
+            format!("{}::{}", doc.rsplit('/').next().unwrap_or(&doc), inst)
+        };
+        return Ok(
+            json!({ "doc": doc, "instance": inst, "verdict": "BINDING_MISSING", "tried": tried,
+            "hint": format!("未录入绑定。写一颗：bindings.set {{ dir:\"{doc_dir}\", celltype:\"{cell}\", part:\"<定义文件根相对>\" }}（不走同名兜底，必须显式）") }),
+        );
     }
     // ④ 终点检查（与 closureOf 同款分岔）
     let v = hit_folded.clone();
@@ -3650,47 +4699,103 @@ fn bindings_explain_json(root: &Path, args: &Value) -> Result<Value, (String, St
     if ["v", "sv", "vh"].contains(&v_ext.as_str()) {
         match std::fs::read_to_string(root.join(&v)) {
             Err(_) => {
-                base.as_object_mut().unwrap().insert("verdict".into(), json!("BINDING_UNRESOLVED_RECORD"));
-                base.as_object_mut().unwrap().insert("hint".into(), json!(format!("记录指向的「{v}」不存在——bindings.set 改值或把文件放回")));
+                base.as_object_mut()
+                    .unwrap()
+                    .insert("verdict".into(), json!("BINDING_UNRESOLVED_RECORD"));
+                base.as_object_mut().unwrap().insert(
+                    "hint".into(),
+                    json!(format!(
+                        "记录指向的「{v}」不存在——bindings.set 改值或把文件放回"
+                    )),
+                );
             }
             Ok(t2) => {
                 let mods = crate::protocol::parse_verilog_modules(&t2);
                 if !mods.contains(&inst) {
                     let defs4 = {
                         let j = mods.iter().take(4).cloned().collect::<Vec<_>>().join("、");
-                        if j.is_empty() { "无".to_string() } else { j }
+                        if j.is_empty() {
+                            "无".to_string()
+                        } else {
+                            j
+                        }
                     };
-                    base.as_object_mut().unwrap().insert("verdict".into(), json!("BINDING_UNRESOLVED_RECORD"));
+                    base.as_object_mut()
+                        .unwrap()
+                        .insert("verdict".into(), json!("BINDING_UNRESOLVED_RECORD"));
                     let defs8: Vec<String> = mods.iter().take(8).cloned().collect();
-                    base.as_object_mut().unwrap().insert("defines".into(), json!(defs8));
-                    base.as_object_mut().unwrap().insert("hint".into(), json!(format!(
-                        "「{v}」里没有模块 {inst}（它定义的是：{defs4}）——改绑定值或补模块")));
+                    base.as_object_mut()
+                        .unwrap()
+                        .insert("defines".into(), json!(defs8));
+                    base.as_object_mut().unwrap().insert(
+                        "hint".into(),
+                        json!(format!(
+                            "「{v}」里没有模块 {inst}（它定义的是：{defs4}）——改绑定值或补模块"
+                        )),
+                    );
                 } else {
-                    base.as_object_mut().unwrap().insert("verdict".into(), json!("resolved"));
-                    base.as_object_mut().unwrap().insert("via".into(), json!("recorded"));
-                    base.as_object_mut().unwrap().insert("file".into(), json!(v));
+                    base.as_object_mut()
+                        .unwrap()
+                        .insert("verdict".into(), json!("resolved"));
+                    base.as_object_mut()
+                        .unwrap()
+                        .insert("via".into(), json!("recorded"));
+                    base.as_object_mut()
+                        .unwrap()
+                        .insert("file".into(), json!(v));
                 }
             }
         }
         return Ok(base);
     }
     if ["djs", "gate"].contains(&v_ext.as_str()) {
-        match std::fs::read_to_string(root.join(&v)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+        match std::fs::read_to_string(root.join(&v))
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        {
             None => {
-                base.as_object_mut().unwrap().insert("verdict".into(), json!("UNRESOLVED_REF"));
-                base.as_object_mut().unwrap().insert("hint".into(), json!(format!("部件「{v}」不存在或不是合法电路 json——bindings.set 改值")));
+                base.as_object_mut()
+                    .unwrap()
+                    .insert("verdict".into(), json!("UNRESOLVED_REF"));
+                base.as_object_mut().unwrap().insert(
+                    "hint".into(),
+                    json!(format!(
+                        "部件「{v}」不存在或不是合法电路 json——bindings.set 改值"
+                    )),
+                );
             }
             Some(parsed) => {
-                let cells = parsed.get("cells").and_then(|c| c.as_array()).map(|a| a.len() as i64).unwrap_or(-1);
+                let cells = parsed
+                    .get("cells")
+                    .and_then(|c| c.as_array())
+                    .map(|a| a.len() as i64)
+                    .unwrap_or(-1);
                 let circuits: Vec<String> = crate::protocol::meta_table_at(root, "")
                     .and_then(|m| m.get("circuits").and_then(|c| c.as_array()).cloned())
-                    .unwrap_or_default().iter().map(|x| crate::protocol::str_of(x)).collect();
-                let role = if circuits.iter().any(|c| *c == v) { "circuit" } else { "part" };
-                base.as_object_mut().unwrap().insert("verdict".into(), json!("resolved"));
-                base.as_object_mut().unwrap().insert("via".into(), json!("recorded"));
-                base.as_object_mut().unwrap().insert("file".into(), json!(v));
-                base.as_object_mut().unwrap().insert("cells".into(), json!(cells));
-                base.as_object_mut().unwrap().insert("role".into(), json!(role));
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|x| crate::protocol::str_of(x))
+                    .collect();
+                let role = if circuits.iter().any(|c| *c == v) {
+                    "circuit"
+                } else {
+                    "part"
+                };
+                base.as_object_mut()
+                    .unwrap()
+                    .insert("verdict".into(), json!("resolved"));
+                base.as_object_mut()
+                    .unwrap()
+                    .insert("via".into(), json!("recorded"));
+                base.as_object_mut()
+                    .unwrap()
+                    .insert("file".into(), json!(v));
+                base.as_object_mut()
+                    .unwrap()
+                    .insert("cells".into(), json!(cells));
+                base.as_object_mut()
+                    .unwrap()
+                    .insert("role".into(), json!(role));
                 if role == "circuit" {
                     base.as_object_mut().unwrap().insert("warn".into(), json!("绑到了一份在 circuits 名单里的电路（名单=显式取消部件）——多数时候这不是本意"));
                 }
@@ -3698,8 +4803,15 @@ fn bindings_explain_json(root: &Path, args: &Value) -> Result<Value, (String, St
         }
         return Ok(base);
     }
-    base.as_object_mut().unwrap().insert("verdict".into(), json!("SCHEMA_INVALID"));
-    base.as_object_mut().unwrap().insert("hint".into(), json!(format!("绑定值「{v}」不支持：只认 .v/.sv/.vh 定义或 .djs/.gate 部件")));
+    base.as_object_mut()
+        .unwrap()
+        .insert("verdict".into(), json!("SCHEMA_INVALID"));
+    base.as_object_mut().unwrap().insert(
+        "hint".into(),
+        json!(format!(
+            "绑定值「{v}」不支持：只认 .v/.sv/.vh 定义或 .djs/.gate 部件"
+        )),
+    );
     Ok(base)
 }
 
@@ -3728,38 +4840,64 @@ fn instance_hits_full(root: &Path, doc_rel: &str) -> (Vec<(String, String, Strin
         let files = crate::protocol::sandbox_roster(root);
         let circuits: Vec<String> = crate::protocol::meta_table_at(root, "")
             .and_then(|m| m.get("circuits").and_then(|c| c.as_array()).cloned())
-            .unwrap_or_default().iter().map(|x| crate::protocol::str_of(x)).collect();
+            .unwrap_or_default()
+            .iter()
+            .map(|x| crate::protocol::str_of(x))
+            .collect();
         // 打分复刻 gateSystem 口径：同目录 part→0→同目录1→根 part2→根3→其他；同级 localeCompare（ASCII＝字节序）
         let resolve = |scope: &str, inst: &str| -> Option<String> {
             let mut cand: Vec<&String> = files.iter().filter(|f| roster_base(f) == inst).collect();
-            if cand.is_empty() { return None; }
+            if cand.is_empty() {
+                return None;
+            }
             let score = |f: &str| -> u8 {
                 let d = crate::protocol::dir_rel_of(f);
                 let part = !circuits.iter().any(|c| c == f);
-                if d == scope { return if part { 0 } else { 1 }; }
-                if d.is_empty() { return if part { 2 } else { 3 }; }
-                if part { 4 } else { 5 }
+                if d == scope {
+                    return if part { 0 } else { 1 };
+                }
+                if d.is_empty() {
+                    return if part { 2 } else { 3 };
+                }
+                if part {
+                    4
+                } else {
+                    5
+                }
             };
             cand.sort_by(|a, b| score(a).cmp(&score(b)).then_with(|| a.cmp(b)));
             Some(cand[0].clone())
         };
-        let mut queue: std::collections::VecDeque<String> = [doc_rel.to_string()].into_iter().collect();
-        let mut visited: std::collections::HashSet<String> = [doc_rel.to_lowercase()].into_iter().collect();
+        let mut queue: std::collections::VecDeque<String> =
+            [doc_rel.to_string()].into_iter().collect();
+        let mut visited: std::collections::HashSet<String> =
+            [doc_rel.to_lowercase()].into_iter().collect();
         // budget-- 的 JS 语义＝先判后减；队列剩多少＝没展开的宿主颗数
-        while !queue.is_empty() && { let ok = budget > 0; budget -= 1; ok } {
+        while !queue.is_empty() && {
+            let ok = budget > 0;
+            budget -= 1;
+            ok
+        } {
             let doc = queue.pop_front().unwrap();
             let recorded = crate::protocol::bindings_chain(root, &doc);
-            let cells: Vec<String> = std::fs::read_to_string(root.join(&doc)).ok()
+            let cells: Vec<String> = std::fs::read_to_string(root.join(&doc))
+                .ok()
                 .and_then(|t| serde_json::from_str::<Value>(&t).ok())
                 .map(|d| crate::protocol::djs_celltypes(&d))
                 .unwrap_or_default();
             for inst in cells {
-                let rec = recorded.get(&format!("{doc}::{inst}")).or_else(|| recorded.get(&inst));
-                if rec.is_some() { continue; }                    // 审计口径：表说了算，⛔ 进 hits
+                let rec = recorded
+                    .get(&format!("{doc}::{inst}"))
+                    .or_else(|| recorded.get(&inst));
+                if rec.is_some() {
+                    continue;
+                } // 审计口径：表说了算，⛔ 进 hits
                 if let Some(f) = resolve(&crate::protocol::dir_rel_of(&doc), &inst) {
                     hits.push((doc.clone(), inst, f.clone()));
                     let fe = f.rsplit('.').next().unwrap_or("").to_lowercase();
-                    if ["djs", "gate", "json"].contains(&fe.as_str()) && !visited.contains(&f.to_lowercase()) {
+                    if ["djs", "gate", "json"].contains(&fe.as_str())
+                        && !visited.contains(&f.to_lowercase())
+                    {
                         visited.insert(f.to_lowercase());
                         queue.push_back(f);
                     }
@@ -3774,9 +4912,15 @@ fn instance_hits_full(root: &Path, doc_rel: &str) -> (Vec<(String, String, Strin
         for (fname, content) in &job.files {
             let recorded = crate::protocol::bindings_chain(root, fname);
             for inst in crate::protocol::parse_verilog_instances(content) {
-                if inst == job.top_module { continue; }
-                let rec = recorded.get(&format!("{fname}::{inst}")).or_else(|| recorded.get(&inst));
-                if rec.is_some() { continue; }                    // 该层已精控/全局已录 ⇒ ⛔ 算未配置
+                if inst == job.top_module {
+                    continue;
+                }
+                let rec = recorded
+                    .get(&format!("{fname}::{inst}"))
+                    .or_else(|| recorded.get(&inst));
+                if rec.is_some() {
+                    continue;
+                } // 该层已精控/全局已录 ⇒ ⛔ 算未配置
                 if let Some((_, def_rel)) = defs.iter().find(|(m, _)| *m == inst) {
                     hits.push((fname.clone(), inst, def_rel.clone()));
                 }
@@ -3791,7 +4935,8 @@ fn instance_hits_full(root: &Path, doc_rel: &str) -> (Vec<(String, String, Strin
 /// 实体＝`instance_hits_full`（`sandboxFiles.collectInstanceHitsFull` 镜像；audit 口径＝opts.all 缺省 false：已录入⛔ 进 hits）；
 /// 300 宿主预算耗尽＝truncated:true＋unexpanded 说还剩几颗没展开（R196：⛔ 静默丢）。
 fn bindings_audit_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
-    let doc_rel = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    let doc_rel = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or(""))
+        .map_err(|e| ("BAD_ARGS".to_string(), e))?;
     let (hits, queue_left) = instance_hits_full(root, &doc_rel);
     Ok(json!({
         "hits": hits.iter().map(|(c, n, f)| json!({ "ctx": c, "name": n, "file": f })).collect::<Vec<Value>>(),
@@ -3804,16 +4949,32 @@ fn bindings_audit_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
 /// 没表的目录也收——「哪层该有表」由调用方逐层探，⛔ 在这里预筛）。
 fn collect_table_dirs(root: &Path) -> Vec<String> {
     fn walk(root: &Path, dir_rel: &str, depth: i32, acc: &mut Vec<String>) {
-        if depth <= 0 { return; }
-        let abs = if dir_rel.is_empty() { root.to_path_buf() } else { root.join(dir_rel) };
-        let Ok(entries) = std::fs::read_dir(&abs) else { return };
+        if depth <= 0 {
+            return;
+        }
+        let abs = if dir_rel.is_empty() {
+            root.to_path_buf()
+        } else {
+            root.join(dir_rel)
+        };
+        let Ok(entries) = std::fs::read_dir(&abs) else {
+            return;
+        };
         for e in entries.flatten() {
             // DirEntry::file_type ⛔ 跟软链 ⇒ 链目录 is_dir=false＝VS Code 侧 `type!==2` 的同义（环锚整支跳过）
             let Ok(ft) = e.file_type() else { continue };
-            if !ft.is_dir() { continue; }
+            if !ft.is_dir() {
+                continue;
+            }
             let name = e.file_name().to_string_lossy().to_string();
-            if name == "node_modules" || name.starts_with('.') { continue; }
-            let child = if dir_rel.is_empty() { name } else { format!("{dir_rel}/{name}") };
+            if name == "node_modules" || name.starts_with('.') {
+                continue;
+            }
+            let child = if dir_rel.is_empty() {
+                name
+            } else {
+                format!("{dir_rel}/{name}")
+            };
             acc.push(child.clone());
             walk(root, &child, depth - 1, acc);
         }
@@ -3833,33 +4994,56 @@ fn collect_table_dirs(root: &Path) -> Vec<String> {
 /// （超帽那颗轮回包数 301——两壳同一颗算术，⛔ 顺手修单边）。
 fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
     // dir 过滤：缺省/空串＝全工程；给了就过 api_rel 三态拒（＝扩展壳 relOrBadArgs 同规）
-    let dir_f = match args.get("dir").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+    let dir_f = match args
+        .get("dir")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+    {
         Some(s) => crate::protocol::api_rel(s).map_err(|e| ("BAD_ARGS".to_string(), e))?,
         None => String::new(),
     };
-    let in_dir = |rel: &str| dir_f.is_empty() || rel == dir_f || rel.starts_with(&format!("{dir_f}/"));
+    let in_dir =
+        |rel: &str| dir_f.is_empty() || rel == dir_f || rel.starts_with(&format!("{dir_f}/"));
     // dirRel 版谓词（根 '' 合法）：多一颗「dirF 的祖先层也算」（I1 那批用）
     let in_dir0 = |dir_rel: &str| {
-        dir_f.is_empty() || dir_rel == dir_f || dir_rel.starts_with(&format!("{dir_f}/"))
+        dir_f.is_empty()
+            || dir_rel == dir_f
+            || dir_rel.starts_with(&format!("{dir_f}/"))
             || (!dir_rel.is_empty() && dir_f.starts_with(&format!("{dir_rel}/")))
     };
     const HOST_CAP: usize = 60;
     let (vf, _) = crate::protocol::project_store_walk(root, &crate::protocol::VERILOG_EXT);
     let (df, _) = crate::protocol::project_store_walk(root, &crate::protocol::SANDBOX_EXT);
-    let vfiles: Vec<String> = vf.into_iter().map(|(n, _)| n).filter(|n| in_dir(n)).collect();
-    let dfiles: Vec<String> = df.into_iter().map(|(n, _)| n).filter(|n| in_dir(n)).collect();
+    let vfiles: Vec<String> = vf
+        .into_iter()
+        .map(|(n, _)| n)
+        .filter(|n| in_dir(n))
+        .collect();
+    let dfiles: Vec<String> = df
+        .into_iter()
+        .map(|(n, _)| n)
+        .filter(|n| in_dir(n))
+        .collect();
 
     // ① .djs 体检（帽 300）：JSON.parse 失败与「顶层没有 cells 数组」两格（res.parseFile 同式）；
     //    引擎原生错误串（JS＝JSON.parse 文案，Rust＝serde 文案）截 160＝在册的引擎差，形状两壳同。
     let mut parse_errors: Vec<Value> = Vec::new();
     let mut djs_scanned: i64 = 0;
     for name in &dfiles {
-        if { let old = djs_scanned; djs_scanned += 1; old >= 300 } { break; }
+        if {
+            let old = djs_scanned;
+            djs_scanned += 1;
+            old >= 300
+        } {
+            break;
+        }
         let prob: Option<String> = match std::fs::read(root.join(name)) {
             Err(e) => Some(e.to_string().chars().take(160).collect()),
             Ok(bytes) => match serde_json::from_slice::<Value>(&bytes) {
                 Err(e) => Some(e.to_string().chars().take(160).collect()),
-                Ok(pj) if !pj.get("cells").map(|c| c.is_array()).unwrap_or(false) => Some("顶层没有 cells 数组".to_string()),
+                Ok(pj) if !pj.get("cells").map(|c| c.is_array()).unwrap_or(false) => {
+                    Some("顶层没有 cells 数组".to_string())
+                }
                 Ok(_) => None,
             },
         };
@@ -3874,22 +5058,40 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
     let mut table_dirs: Vec<String> = vec![String::new()];
     table_dirs.extend(collect_table_dirs(root));
     for dir_rel in &table_dirs {
-        let probe_rel = if dir_rel.is_empty() { "x".to_string() } else { format!("{dir_rel}/x") };
-        if !in_dir(&probe_rel) { continue; }
+        let probe_rel = if dir_rel.is_empty() {
+            "x".to_string()
+        } else {
+            format!("{dir_rel}/x")
+        };
+        if !in_dir(&probe_rel) {
+            continue;
+        }
         let path = crate::protocol::meta_path(dir_rel);
-        let Ok(raw) = std::fs::read(root.join(&path)) else { continue };
+        let Ok(raw) = std::fs::read(root.join(&path)) else {
+            continue;
+        };
         match serde_json::from_slice::<Value>(&raw) {
-            Err(e) => malformed.push((path.clone(), format!("JSON 解析失败：{}", e.to_string().chars().take(120).collect::<String>()))),
+            Err(e) => malformed.push((
+                path.clone(),
+                format!(
+                    "JSON 解析失败：{}",
+                    e.to_string().chars().take(120).collect::<String>()
+                ),
+            )),
             Ok(meta) => {
                 if meta.is_null() || !(meta.is_object() || meta.is_array()) {
                     malformed.push((path.clone(), "顶层不是对象".to_string()));
                     continue;
                 }
                 if let Some(c) = meta.get("circuits") {
-                    if !c.is_array() { malformed.push((path.clone(), "circuits 不是数组".to_string())); }
+                    if !c.is_array() {
+                        malformed.push((path.clone(), "circuits 不是数组".to_string()));
+                    }
                 }
                 if let Some(b) = meta.get("bindings") {
-                    if !b.is_object() { malformed.push((path.clone(), "bindings 不是对象".to_string())); }
+                    if !b.is_object() {
+                        malformed.push((path.clone(), "bindings 不是对象".to_string()));
+                    }
                 }
             }
         }
@@ -3903,7 +5105,9 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
         let (hits, _) = instance_hits_full(root, doc);
         let mut missing: Vec<String> = Vec::new();
         for (_, name, _) in &hits {
-            if !missing.contains(name) { missing.push(name.clone()); }
+            if !missing.contains(name) {
+                missing.push(name.clone());
+            }
         }
         missing.truncate(30);
         let rec = crate::protocol::bindings_chain(root, doc);
@@ -3917,13 +5121,28 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
                     let ext = v_str.rsplit('.').next().unwrap_or("").to_lowercase();
                     if crate::protocol::VERILOG_EXT.contains(&ext.as_str()) {
                         let mods = crate::protocol::parse_verilog_modules(&t);
-                        if mods.iter().any(|m| m == inst) { None } else {
+                        if mods.iter().any(|m| m == inst) {
+                            None
+                        } else {
                             let defs4 = mods.iter().take(4).cloned().collect::<Vec<_>>().join("、");
-                            Some(format!("文件里没有模块「{inst}」（它定义的是：{}）", if defs4.is_empty() { "无".into() } else { defs4 }))
+                            Some(format!(
+                                "文件里没有模块「{inst}」（它定义的是：{}）",
+                                if defs4.is_empty() {
+                                    "无".into()
+                                } else {
+                                    defs4
+                                }
+                            ))
                         }
                     } else if ["djs", "gate"].contains(&ext.as_str()) {
-                        if serde_json::from_str::<Value>(&t).is_err() { Some("部件文件 JSON 解析失败".to_string()) } else { None }
-                    } else { None }   // 词表外扩展名＝不检（扩展壳同支：两颗正则都不中即放行）
+                        if serde_json::from_str::<Value>(&t).is_err() {
+                            Some("部件文件 JSON 解析失败".to_string())
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    } // 词表外扩展名＝不检（扩展壳同支：两颗正则都不中即放行）
                 }
             };
             if let Some(w) = why {
@@ -3940,17 +5159,34 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
     let closure = json!({ "entry": Value::Null, "ok": true, "bindingErrors": [] });
 
     // ⑤ probe＝D1 同一颗预演核（⛔ 执行）；实参恒 `{}`（扩展壳 probeToolNoExec 同形）；身份＝线上真值 agent/mcp
-    let probe_out: Value = match args.get("probe").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+    let probe_out: Value = match args
+        .get("probe")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+    {
         None => Value::Null,
         Some(id) => {
             let fold = crate::gates::effective(root);
             let contract = fold.contract.clone();
             let grants = crate::gates::grants_effective(root, &contract);
             let dt = DESKTOP_TOOLS.iter().find(|d| d.id == id);
-            let required: Vec<&str> = crate::gates::mcp_required(id).iter().map(|s| s.as_str()).collect();
+            let required: Vec<&str> = crate::gates::mcp_required(id)
+                .iter()
+                .map(|s| s.as_str())
+                .collect();
             let props: Option<Value> = dt.and_then(|d| (d.schema)().get("properties").cloned());
-            crate::gates::probe(&contract, crate::gates::grant_allows(&grants, "agent", id),
-                dt.is_some(), &required, props.as_ref(), "agent", "mcp", false, id, Some(&json!({})))
+            crate::gates::probe(
+                &contract,
+                crate::gates::grant_allows(&grants, "agent", id),
+                dt.is_some(),
+                &required,
+                props.as_ref(),
+                "agent",
+                "mcp",
+                false,
+                id,
+                Some(&json!({})),
+            )
         }
     };
 
@@ -3958,8 +5194,10 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
     let mut verdicts: Vec<Value> = Vec::new();
     let mut info: Vec<Value> = Vec::new();
     for (path, why) in &malformed {
-        verdicts.push(json!({ "id": "B2", "sev": "error", "what": "配置表坏了（整层失效）", "where": path,
-            "nextTool": "(人类)在编辑器里改这份 json", "nextArgs": why }));
+        verdicts.push(
+            json!({ "id": "B2", "sev": "error", "what": "配置表坏了（整层失效）", "where": path,
+            "nextTool": "(人类)在编辑器里改这份 json", "nextArgs": why }),
+        );
     }
     for pe in &parse_errors {
         verdicts.push(json!({ "id": "B3", "sev": "error", "what": ".djs 解析失败（画布会拒开）", "where": pe["path"],
@@ -3980,7 +5218,13 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
         }
     }
     // B5：closure.bindingErrors 逐条（桌面恒空＝循环体不进；镜像留档＝那支一旦有内容就走这里）
-    for be in closure["bindingErrors"].as_array().cloned().unwrap_or_default().into_iter().take(30) {
+    for be in closure["bindingErrors"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .take(30)
+    {
         let s = be.as_str().unwrap_or("");
         verdicts.push(json!({ "id": "B5", "sev": "error", "what": s.chars().take(200).collect::<String>(),
             "where": closure["entry"].as_str().unwrap_or(""), "nextTool": "bindings.explain", "nextArgs": s }));
@@ -3991,12 +5235,18 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
         info.push(json!({ "id": "I1", "sev": "info", "what": "目录层在场配置表", "where": crate::protocol::meta_path(dir_rel),
             "nextTool": "res.readBindingTables", "nextArgs": { "dir": dir_rel } }));
     }
-    let sev_rank = |v: &Value| match v["sev"].as_str().unwrap_or("") { "error" => 0u8, "warn" => 1, _ => 2 };
-    verdicts.sort_by(|x, y| sev_rank(x).cmp(&sev_rank(y)));   // sort_by 稳定＝ES2019 Array.prototype.sort 同义
+    let sev_rank = |v: &Value| match v["sev"].as_str().unwrap_or("") {
+        "error" => 0u8,
+        "warn" => 1,
+        _ => 2,
+    };
+    verdicts.sort_by(|x, y| sev_rank(x).cmp(&sev_rank(y))); // sort_by 稳定＝ES2019 Array.prototype.sort 同义
     let deep = args.get("deep").and_then(|v| v.as_bool()) == Some(true);
     let info_suppressed = if deep { 0 } else { info.len() };
     let mut all = verdicts;
-    if deep { all.extend(info); }
+    if deep {
+        all.extend(info);
+    }
     let total = all.len();
 
     let scanned = vfiles.len() + std::cmp::min(djs_scanned as usize, dfiles.len());
@@ -4011,7 +5261,9 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
         });
         if capped {
             let n = verdict_slice.len();
-            o.as_object_mut().unwrap().insert("truncated".into(), json!(true));
+            o.as_object_mut()
+                .unwrap()
+                .insert("truncated".into(), json!(true));
             o.as_object_mut().unwrap().insert("note".into(), json!(format!(
                 "verdicts 按 128KB 帽截到 {n} 条（全量 {total} 条——别当全貌；deep 与 dir 分批收敛）")));
         }
@@ -4024,7 +5276,11 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
         let (mut lo, mut hi) = (0usize, total);
         while lo < hi - 1 {
             let mid = (lo + hi) / 2;
-            if json_bytes(&assemble(&all[..mid], true)) <= 131072 { lo = mid; } else { hi = mid; }
+            if json_bytes(&assemble(&all[..mid], true)) <= 131072 {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
         }
         out = assemble(&all[..lo], true);
     }
@@ -4054,8 +5310,13 @@ fn res_parse_file(root: &Path, args: &Value) -> Result<Value, (String, String)> 
         .map_err(|e| ("BAD_REQUEST".to_string(), e))?;
     if let Ok(meta) = std::fs::metadata(&path) {
         if meta.len() > crate::protocol::SOURCE_READ_CAP_BYTES {
-            return Err(("TOO_LARGE".into(), crate::protocol::errf("TOO_LARGE",
-                format!("文件过大（{}B > 2MB）：不整读", meta.len()))));
+            return Err((
+                "TOO_LARGE".into(),
+                crate::protocol::errf(
+                    "TOO_LARGE",
+                    format!("文件过大（{}B > 2MB）：不整读", meta.len()),
+                ),
+            ));
         }
     }
     let raw = match std::fs::read(&path) {
@@ -4081,20 +5342,28 @@ fn res_parse_file(root: &Path, args: &Value) -> Result<Value, (String, String)> 
                     // nets(t)：`String(c?.net ?? '?')`——缺/null＝'?'，其余 String() 折叠（str_of 同义）
                     for c in cells {
                         let t = c.get("type").and_then(|x| x.as_str()).unwrap_or("");
-                        if t != "Input" && t != "Output" { continue; }
+                        if t != "Input" && t != "Output" {
+                            continue;
+                        }
                         let net = match c.get("net") {
                             None | Some(Value::Null) => "?".to_string(),
                             Some(v) => crate::protocol::str_of(v),
                         };
-                        if t == "Input" { inputs.push(net); } else { outputs.push(net); }
+                        if t == "Input" {
+                            inputs.push(net);
+                        } else {
+                            outputs.push(net);
+                        }
                     }
                 }
             },
             // 引擎原生错误串截 160（JS＝JSON.parse 文案，Rust＝serde 文案）＝在册的引擎差，形状两壳同
             Err(e) => parse_error = json!(e.to_string().chars().take(160).collect::<String>()),
         }
-        return Ok(cap_lists_256(json!({ "path": rel, "kind": "djs", "bytes": raw.len(), "parseError": parse_error,
-            "cells": cells_len, "subcircuits": subcircuits, "inputs": inputs, "outputs": outputs })));
+        return Ok(cap_lists_256(
+            json!({ "path": rel, "kind": "djs", "bytes": raw.len(), "parseError": parse_error,
+            "cells": cells_len, "subcircuits": subcircuits, "inputs": inputs, "outputs": outputs }),
+        ));
     }
     let ext = rel.rsplit('.').next().unwrap_or("").to_lowercase();
     if !crate::protocol::VERILOG_EXT.contains(&ext.as_str()) {
@@ -4110,10 +5379,19 @@ fn res_parse_file(root: &Path, args: &Value) -> Result<Value, (String, String)> 
     let lite_lines = crate::protocol::parse_verilog_instances_with_lines(&text);
     let mut inst_mods: Vec<String> = Vec::new();
     for it in &insts {
-        if !inst_mods.contains(&it.module_name) { inst_mods.push(it.module_name.clone()); }
+        if !inst_mods.contains(&it.module_name) {
+            inst_mods.push(it.module_name.clone());
+        }
     }
-    let diff_s = |a: &[String], b: &[String]| -> Vec<String> { a.iter().filter(|w| !b.contains(w)).cloned().collect() };
-    let diff_t = |a: &[&str], b: &[&str]| -> Vec<String> { a.iter().filter(|w| !b.contains(w)).map(|s| s.to_string()).collect() };
+    let diff_s = |a: &[String], b: &[String]| -> Vec<String> {
+        a.iter().filter(|w| !b.contains(w)).cloned().collect()
+    };
+    let diff_t = |a: &[&str], b: &[&str]| -> Vec<String> {
+        a.iter()
+            .filter(|w| !b.contains(w))
+            .map(|s| s.to_string())
+            .collect()
+    };
     let mi: &[&str] = &crate::protocol::VERILOG_INSTANCES_PRIMITIVES;
     let mn: &[&str] = &crate::protocol::VERILOG_INSTANTIATIONS_PRIMITIVES;
     let lt: &[&str] = &crate::protocol::VERILOG_LITE_PRIMITIVES;
@@ -4173,11 +5451,23 @@ fn graph_read_json(root: &Path, args: &Value) -> Result<Value, (String, String)>
     };
     let text = String::from_utf8_lossy(&raw);
     let sha256 = crate::user_tools::sha256_hex_bytes(&raw);
-    crate::protocol::graph_read_reply(&rel, raw.len(), &text, args.get("expand"), args.get("include"), &sha256)
-        .map_err(|e| match e {
-            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
-            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
-        })
+    crate::protocol::graph_read_reply(
+        &rel,
+        raw.len(),
+        &text,
+        args.get("expand"),
+        args.get("include"),
+        &sha256,
+    )
+    .map_err(|e| match e {
+        crate::protocol::GraphFail::TooLarge(m) => (
+            "TOO_LARGE".to_string(),
+            crate::protocol::errf("TOO_LARGE", m),
+        ),
+        crate::protocol::GraphFail::BadArgs(m) => {
+            ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m))
+        }
+    })
 }
 
 /// `graph.cone` 臂（P0-2 块A）：判序与 graph.read 同族（穿越＝BAD_ARGS 信封 → BAD_EXT/NOT_FOUND
@@ -4197,11 +5487,15 @@ fn graph_cone_json(root: &Path, args: &Value) -> Result<Value, (String, String)>
         }
     };
     let text = String::from_utf8_lossy(&raw);
-    crate::protocol::graph_cone_reply(&rel, raw.len(), &text, args)
-        .map_err(|e| match e {
-            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
-            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
-        })
+    crate::protocol::graph_cone_reply(&rel, raw.len(), &text, args).map_err(|e| match e {
+        crate::protocol::GraphFail::TooLarge(m) => (
+            "TOO_LARGE".to_string(),
+            crate::protocol::errf("TOO_LARGE", m),
+        ),
+        crate::protocol::GraphFail::BadArgs(m) => {
+            ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m))
+        }
+    })
 }
 
 /// `graph.loops` 臂（P0-2 块C）：判序与 graph.read/graph.cone 同族。
@@ -4220,11 +5514,15 @@ fn graph_loops_json(root: &Path, args: &Value) -> Result<Value, (String, String)
         }
     };
     let text = String::from_utf8_lossy(&raw);
-    crate::protocol::graph_loops_reply(&rel, raw.len(), &text, args)
-        .map_err(|e| match e {
-            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
-            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
-        })
+    crate::protocol::graph_loops_reply(&rel, raw.len(), &text, args).map_err(|e| match e {
+        crate::protocol::GraphFail::TooLarge(m) => (
+            "TOO_LARGE".to_string(),
+            crate::protocol::errf("TOO_LARGE", m),
+        ),
+        crate::protocol::GraphFail::BadArgs(m) => {
+            ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m))
+        }
+    })
 }
 
 /// `graph.paths` 臂（P0-2 块B）：判序与 graph.read/graph.cone 同族。
@@ -4243,11 +5541,15 @@ fn graph_paths_json(root: &Path, args: &Value) -> Result<Value, (String, String)
         }
     };
     let text = String::from_utf8_lossy(&raw);
-    crate::protocol::graph_paths_reply(&rel, raw.len(), &text, args)
-        .map_err(|e| match e {
-            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
-            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
-        })
+    crate::protocol::graph_paths_reply(&rel, raw.len(), &text, args).map_err(|e| match e {
+        crate::protocol::GraphFail::TooLarge(m) => (
+            "TOO_LARGE".to_string(),
+            crate::protocol::errf("TOO_LARGE", m),
+        ),
+        crate::protocol::GraphFail::BadArgs(m) => {
+            ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m))
+        }
+    })
 }
 
 /// `graph.drc` 臂（P1-1a）：判序与 graph.* 族同款（穿越＝BAD_ARGS 信封 → BAD_EXT/NOT_FOUND verdict 支 → 内核）。
@@ -4266,11 +5568,15 @@ fn graph_drc_json(root: &Path, args: &Value) -> Result<Value, (String, String)> 
         }
     };
     let text = String::from_utf8_lossy(&raw);
-    crate::protocol::graph_drc_reply(&rel, raw.len(), &text, args)
-        .map_err(|e| match e {
-            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
-            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
-        })
+    crate::protocol::graph_drc_reply(&rel, raw.len(), &text, args).map_err(|e| match e {
+        crate::protocol::GraphFail::TooLarge(m) => (
+            "TOO_LARGE".to_string(),
+            crate::protocol::errf("TOO_LARGE", m),
+        ),
+        crate::protocol::GraphFail::BadArgs(m) => {
+            ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m))
+        }
+    })
 }
 
 /// `graph.hierarchy` 臂（P1-2a）：判序与 graph.* 族同款（穿越＝BAD_ARGS 信封 → BAD_EXT/NOT_FOUND verdict 支 → 内核）。
@@ -4289,11 +5595,15 @@ fn graph_hierarchy_json(root: &Path, args: &Value) -> Result<Value, (String, Str
         }
     };
     let text = String::from_utf8_lossy(&raw);
-    crate::protocol::graph_hierarchy_reply(&rel, raw.len(), &text, args)
-        .map_err(|e| match e {
-            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
-            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
-        })
+    crate::protocol::graph_hierarchy_reply(&rel, raw.len(), &text, args).map_err(|e| match e {
+        crate::protocol::GraphFail::TooLarge(m) => (
+            "TOO_LARGE".to_string(),
+            crate::protocol::errf("TOO_LARGE", m),
+        ),
+        crate::protocol::GraphFail::BadArgs(m) => {
+            ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m))
+        }
+    })
 }
 
 /// `graph.impact` 臂（P1-2b）：判序与 graph.* 族同款；内核跑完后若带 targetCelltype（target 是 Subcircuit）⇒
@@ -4313,13 +5623,23 @@ fn graph_impact_json(root: &Path, args: &Value) -> Result<Value, (String, String
         }
     };
     let text = String::from_utf8_lossy(&raw);
-    let mut out = crate::protocol::graph_impact_reply(&rel, raw.len(), &text, args)
-        .map_err(|e| match e {
-            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
-            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
+    let mut out =
+        crate::protocol::graph_impact_reply(&rel, raw.len(), &text, args).map_err(|e| match e {
+            crate::protocol::GraphFail::TooLarge(m) => (
+                "TOO_LARGE".to_string(),
+                crate::protocol::errf("TOO_LARGE", m),
+            ),
+            crate::protocol::GraphFail::BadArgs(m) => {
+                ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m))
+            }
         })?;
-    if let Some(ct) = out.get("targetCelltype").and_then(|v| v.as_str()).map(String::from) {
-        let (files, _folders) = crate::protocol::project_store_walk(root, &crate::protocol::SANDBOX_EXT);
+    if let Some(ct) = out
+        .get("targetCelltype")
+        .and_then(|v| v.as_str())
+        .map(String::from)
+    {
+        let (files, _folders) =
+            crate::protocol::project_store_walk(root, &crate::protocol::SANDBOX_EXT);
         let mut docs: Vec<(String, String)> = Vec::new();
         for (name, _size) in files {
             match std::fs::read(root.join(&name)) {
@@ -4348,11 +5668,15 @@ fn graph_timing_shape_json(root: &Path, args: &Value) -> Result<Value, (String, 
         }
     };
     let text = String::from_utf8_lossy(&raw);
-    crate::protocol::graph_timing_shape_reply(&rel, raw.len(), &text, args)
-        .map_err(|e| match e {
-            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
-            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
-        })
+    crate::protocol::graph_timing_shape_reply(&rel, raw.len(), &text, args).map_err(|e| match e {
+        crate::protocol::GraphFail::TooLarge(m) => (
+            "TOO_LARGE".to_string(),
+            crate::protocol::errf("TOO_LARGE", m),
+        ),
+        crate::protocol::GraphFail::BadArgs(m) => {
+            ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m))
+        }
+    })
 }
 
 /// `graph.cdc` 臂（P2-2）：判序与 graph.* 族同款（穿越＝BAD_ARGS 信封 → BAD_EXT/NOT_FOUND verdict 支 → 内核）。
@@ -4371,11 +5695,15 @@ fn graph_cdc_json(root: &Path, args: &Value) -> Result<Value, (String, String)> 
         }
     };
     let text = String::from_utf8_lossy(&raw);
-    crate::protocol::graph_cdc_reply(&rel, raw.len(), &text, args)
-        .map_err(|e| match e {
-            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
-            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
-        })
+    crate::protocol::graph_cdc_reply(&rel, raw.len(), &text, args).map_err(|e| match e {
+        crate::protocol::GraphFail::TooLarge(m) => (
+            "TOO_LARGE".to_string(),
+            crate::protocol::errf("TOO_LARGE", m),
+        ),
+        crate::protocol::GraphFail::BadArgs(m) => {
+            ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m))
+        }
+    })
 }
 
 /// `graph.expr` 臂（R488·#227·第五种投影）：判序与 graph.* 族同款（穿越＝BAD_ARGS 信封 →
@@ -4395,17 +5723,30 @@ fn graph_expr_json(root: &Path, args: &Value) -> Result<Value, (String, String)>
         }
     };
     let text = String::from_utf8_lossy(&raw);
-    crate::protocol::graph_expr_reply(&rel, raw.len(), &text, args.get("expand"), args.get("outputs"))
-        .map_err(|e| match e {
-            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
-            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
-        })
+    crate::protocol::graph_expr_reply(
+        &rel,
+        raw.len(),
+        &text,
+        args.get("expand"),
+        args.get("outputs"),
+    )
+    .map_err(|e| match e {
+        crate::protocol::GraphFail::TooLarge(m) => (
+            "TOO_LARGE".to_string(),
+            crate::protocol::errf("TOO_LARGE", m),
+        ),
+        crate::protocol::GraphFail::BadArgs(m) => {
+            ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m))
+        }
+    })
 }
 
 // ─────────────────────── #13 P3-e：user.* 五颗的桌面臂（实体全在 user_tools.rs——校验/沙箱/落盘一处主人） ───────────────────────
 
 /// 臂层共用：册上 id 名册（user.* 撞内置判定吃）＝DESKTOP_TOOLS 现算（⛔ 第二份名单）。pub＝main.rs 的启动装载/换根重装同吃。
-pub fn desktop_tool_ids() -> Vec<String> { DESKTOP_TOOLS.iter().map(|t| t.id.to_string()).collect() }
+pub fn desktop_tool_ids() -> Vec<String> {
+    DESKTOP_TOOLS.iter().map(|t| t.id.to_string()).collect()
+}
 
 /// user.installTool：ephemeral:true＝会话级（只进内存册）；缺省＝工程级落盘 .vv/tools/。
 /// 拒单六码族逐字透传（SCHEMA_INVALID/FORBIDDEN_TOKEN/SELFTEST_FAILED/ALREADY_EXISTS/USER_TOOL_FAULT/TOOL_TIMEOUT）。
@@ -4427,7 +5768,9 @@ fn user_install_tool_json(root: &Path, args: &Value) -> Result<Value, (String, S
         user_tools::install_project_tool(root, script, &manifest, &desktop_tool_ids())
     };
     match r {
-        Ok(e) => Ok(json!({ "ok": true, "installed": format!("user.{}", e.name), "version": e.version, "sha256": e.sha256, "ephemeral": e.source == "session" })),
+        Ok(e) => Ok(
+            json!({ "ok": true, "installed": format!("user.{}", e.name), "version": e.version, "sha256": e.sha256, "ephemeral": e.source == "session" }),
+        ),
         Err(e) => Err((e.code.to_string(), e.message)),
     }
 }
@@ -4438,30 +5781,67 @@ fn user_run_tool_json(root: &Path, args: &Value) -> Result<Value, (String, Strin
     let tool = args.get("tool").and_then(|v| v.as_str()).unwrap_or("");
     let entry = match user_tools::lookup_user_tool(tool) {
         Some(e) => e,
-        None => return Err(("NOT_REGISTERED".into(), format!("「{tool}」不在名册——先 user.installTool 装上（进程关＝册清；工程级＝启动装回）"))),
+        None => {
+            return Err((
+                "NOT_REGISTERED".into(),
+                format!(
+                "「{tool}」不在名册——先 user.installTool 装上（进程关＝册清；工程级＝启动装回）"
+            ),
+            ))
+        }
     };
-    let params = args.get("params").cloned().filter(|p| p.is_object()).unwrap_or_else(|| json!({}));
-    let bad = crate::gates::bad_type_paths(&entry.manifest.get("inputSchema").cloned().unwrap_or(json!({})), &params);
+    let params = args
+        .get("params")
+        .cloned()
+        .filter(|p| p.is_object())
+        .unwrap_or_else(|| json!({}));
+    let bad = crate::gates::bad_type_paths(
+        &entry
+            .manifest
+            .get("inputSchema")
+            .cloned()
+            .unwrap_or(json!({})),
+        &params,
+    );
     if !bad.is_empty() {
-        return Err(("BAD_ARGS".into(), format!("params 不合 inputSchema：{}", bad.join(", "))));
+        return Err((
+            "BAD_ARGS".into(),
+            format!("params 不合 inputSchema：{}", bad.join(", ")),
+        ));
     }
     let mut graph = Value::Null;
     let mut graph_sha256 = Value::Null;
     if let Some(gp) = args.get("graphPath").and_then(|v| v.as_str()) {
         let rel = crate::protocol::api_rel(gp).map_err(|e| ("BAD_ARGS".to_string(), e))?;
         if !rel.to_lowercase().ends_with(".djs") {
-            return Ok(json!({ "ok": true, "tool": format!("user.{}", entry.name), "verdict": "BAD_EXT", "hint": "graphPath 只收 .djs" }));
+            return Ok(
+                json!({ "ok": true, "tool": format!("user.{}", entry.name), "verdict": "BAD_EXT", "hint": "graphPath 只收 .djs" }),
+            );
         }
         let raw = match std::fs::read(root.join(&rel)) {
             Ok(b) => b,
-            Err(_) => return Ok(json!({ "ok": true, "tool": format!("user.{}", entry.name), "verdict": "NOT_FOUND", "hint": format!("读不到「{rel}」") })),
+            Err(_) => {
+                return Ok(
+                    json!({ "ok": true, "tool": format!("user.{}", entry.name), "verdict": "NOT_FOUND", "hint": format!("读不到「{rel}」") }),
+                )
+            }
         };
         graph_sha256 = json!(user_tools::sha256_hex_bytes(&raw));
-        graph = crate::protocol::graph_model_json(&rel, raw.len(), &String::from_utf8_lossy(&raw), None)   // 喂沙盒脚本＝完整模型层（⛔ 回包帽截断体——2026-11-08 层拆同族）
-            .map_err(|e| match e {
-                crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
-                crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
-            })?;
+        graph = crate::protocol::graph_model_json(
+            &rel,
+            raw.len(),
+            &String::from_utf8_lossy(&raw),
+            None,
+        ) // 喂沙盒脚本＝完整模型层（⛔ 回包帽截断体——2026-11-08 层拆同族）
+        .map_err(|e| match e {
+            crate::protocol::GraphFail::TooLarge(m) => (
+                "TOO_LARGE".to_string(),
+                crate::protocol::errf("TOO_LARGE", m),
+            ),
+            crate::protocol::GraphFail::BadArgs(m) => {
+                ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m))
+            }
+        })?;
     }
     match user_tools::run_user_tool(&entry, &json!({ "graph": graph, "params": params })) {
         Ok(result) => Ok(json!({
@@ -4478,10 +5858,17 @@ fn user_rollback_tool_json(root: &Path, args: &Value) -> Result<Value, (String, 
     let to = args.get("to").and_then(|v| v.as_str()).unwrap_or("");
     let entry = match user_tools::lookup_user_tool(name) {
         Some(e) => e,
-        None => return Err(("NOT_REGISTERED".into(), format!("「{name}」不在名册——user.listTools 现读在册表"))),
+        None => {
+            return Err((
+                "NOT_REGISTERED".into(),
+                format!("「{name}」不在名册——user.listTools 现读在册表"),
+            ))
+        }
     };
     let rolled = if entry.source == "project" {
-        match user_tools::rollback_project_tool(root, name, to).map_err(|e| (e.code.to_string(), e.message))? {
+        match user_tools::rollback_project_tool(root, name, to)
+            .map_err(|e| (e.code.to_string(), e.message))?
+        {
             Some(()) => true,
             None => false,
         }
@@ -4489,7 +5876,14 @@ fn user_rollback_tool_json(root: &Path, args: &Value) -> Result<Value, (String, 
         user_tools::rollback_session_tool(name, to).unwrap_or(false)
     };
     if !rolled {
-        return Err(("NOT_FOUND".into(), format!("版本「{to}」不在 user.{} 的 versions 表（在册：{}）", entry.name, entry.versions.join("／"))));
+        return Err((
+            "NOT_FOUND".into(),
+            format!(
+                "版本「{to}」不在 user.{} 的 versions 表（在册：{}）",
+                entry.name,
+                entry.versions.join("／")
+            ),
+        ));
     }
     Ok(json!({ "ok": true, "tool": format!("user.{}", entry.name), "version": to }))
 }
@@ -4499,16 +5893,21 @@ fn user_uninstall_tool_json(root: &Path, args: &Value) -> Result<Value, (String,
     let name = args.get("name").and_then(|v| v.as_str()).unwrap_or("");
     let entry = match user_tools::lookup_user_tool(name) {
         Some(e) => e,
-        None => return Err(("NOT_REGISTERED".into(), format!("「{name}」不在名册——user.listTools 现读在册表"))),
+        None => {
+            return Err((
+                "NOT_REGISTERED".into(),
+                format!("「{name}」不在名册——user.listTools 现读在册表"),
+            ))
+        }
     };
     if entry.source == "project" {
-        user_tools::uninstall_project_tool(root, name).map_err(|e| (e.code.to_string(), e.message))?;
+        user_tools::uninstall_project_tool(root, name)
+            .map_err(|e| (e.code.to_string(), e.message))?;
     } else {
         user_tools::uninstall_session_tool(name);
     }
     Ok(json!({ "ok": true, "removed": format!("user.{}", entry.name) }))
 }
-
 
 /// JSON 回包的 UTF-8 字节数（＝TS 侧 `jsonUtf8Bytes(JSON.stringify(...))` 同义——键序⛔ 影响长度）。
 /// compile.hierarchy 64KB／project.doctor 128KB／res.parseFile 256KB 三顶帽共用这一颗（⛔ 再数 UTF-16 位）。
@@ -4524,9 +5923,15 @@ fn cap_lists_256(mut obj: Value) -> Value {
     fn collect_arrays(o: &Value, p: &str, out: &mut Vec<String>) {
         if let Some(m) = o.as_object() {
             for (k, v) in m {
-                let q = if p.is_empty() { k.clone() } else { format!("{p}.{k}") };
+                let q = if p.is_empty() {
+                    k.clone()
+                } else {
+                    format!("{p}.{k}")
+                };
                 if let Some(a) = v.as_array() {
-                    if a.len() > 1 { out.push(q); }
+                    if a.len() > 1 {
+                        out.push(q);
+                    }
                 } else if v.is_object() {
                     collect_arrays(v, &q, out);
                 }
@@ -4535,16 +5940,22 @@ fn cap_lists_256(mut obj: Value) -> Value {
     }
     fn arr_len(o: &Value, path: &str) -> Option<usize> {
         let mut cur = o;
-        for seg in path.split('.') { cur = cur.get(seg)?; }
+        for seg in path.split('.') {
+            cur = cur.get(seg)?;
+        }
         cur.as_array().map(|a| a.len())
     }
     fn arr_mut<'a>(o: &'a mut Value, path: &str) -> Option<&'a mut Vec<Value>> {
         let mut cur = o;
-        for seg in path.split('.') { cur = cur.get_mut(seg)?; }
+        for seg in path.split('.') {
+            cur = cur.get_mut(seg)?;
+        }
         cur.as_array_mut()
     }
     const CAP: usize = 262144;
-    if json_bytes(&obj) <= CAP { return obj; }
+    if json_bytes(&obj) <= CAP {
+        return obj;
+    }
     let o = obj.as_object_mut().expect("capLists256 只吃对象（两壳同）");
     o.insert("truncated".into(), json!(true));
     o.insert("capBytes".into(), json!(CAP));
@@ -4555,13 +5966,18 @@ fn cap_lists_256(mut obj: Value) -> Value {
         let mut best_len = 0usize;
         for q in paths {
             let l = arr_len(&obj, &q).unwrap_or(0);
-            if l > best_len { best_len = l; best = Some(q); }
+            if l > best_len {
+                best_len = l;
+                best = Some(q);
+            }
         }
         let Some(q) = best else { break };
         let arr = arr_mut(&mut obj, &q).unwrap();
         let keep = arr.len().div_ceil(2);
         arr.truncate(keep);
-        if json_bytes(&obj) <= CAP { break; }
+        if json_bytes(&obj) <= CAP {
+            break;
+        }
     }
     obj
 }
@@ -4572,20 +5988,27 @@ fn cap_lists_256(mut obj: Value) -> Value {
 /// instance＝实例名、module＝类型、line＝那颗例化自己的行（`parse_verilog_instance_rows`）。
 /// 预算 500 颗＋回包 64KB 帽（二分截＋truncated/total/note 如实）。幂等只读。
 fn compile_hierarchy_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
-    let rel = crate::protocol::api_rel(args.get("entry").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    let rel = crate::protocol::api_rel(args.get("entry").and_then(|v| v.as_str()).unwrap_or(""))
+        .map_err(|e| ("BAD_ARGS".to_string(), e))?;
     let ext = rel.rsplit('.').next().unwrap_or("").to_lowercase();
     if !crate::protocol::VERILOG_EXT.contains(&ext.as_str()) {
         return Ok(json!({ "entry": rel, "verdict": "BAD_EXT",
             "hint": "只认 .v/.sv/.vh（与 compile.closure 同域）；.djs 的层级见 bindings.audit / res.parseFile" }));
     }
     if !root.join(&rel).is_file() {
-        return Ok(json!({ "entry": rel, "verdict": "NOT_FOUND", "hint": format!("入口「{rel}」不存在——res.listProject 列真名") }));
+        return Ok(
+            json!({ "entry": rel, "verdict": "NOT_FOUND", "hint": format!("入口「{rel}」不存在——res.listProject 列真名") }),
+        );
     }
     // depth 折叠＝`Math.min(4, Math.max(1, Math.floor(Number(a.depth)) || 4))` 逐算子镜像
     //（缺省/非数字＝NaN→4；0→4；负值→max(1,·) 抬回 1；JSON 数⛔ 出 NaN，None 即"没给"）。
     let cap_d = {
         let fl = args.get("depth").and_then(|v| v.as_f64()).map(f64::floor);
-        let inner = match fl { None => 4.0, Some(x) if x == 0.0 => 4.0, Some(x) => x };
+        let inner = match fl {
+            None => 4.0,
+            Some(x) if x == 0.0 => 4.0,
+            Some(x) => x,
+        };
         inner.max(1.0).min(4.0) as i64
     };
     let def_map = crate::protocol::scan_defs(root);
@@ -4593,31 +6016,52 @@ fn compile_hierarchy_json(root: &Path, args: &Value) -> Result<Value, (String, S
     // 旧形 lineCache 按**类型**查首现行（同类型第二颗实例的行号张冠李戴）＋instance 塞类型（冒充），
     // 外加类型级去重把 `ext u0/u1` 压成一行（实例清单冒充类型清单）。环守卫照旧按**类型**链；
     // 绑定权威先于同名索引（编译域的绑定键＝类型：`{file}::{type}` 前缀键 ?? 裸键）。
-    let hier_instances_of = |file_rel: &str, chain: &str| -> Option<Vec<(String, String, Option<String>, usize)>> {
-        let seen: std::collections::HashSet<&str> = chain.split('/').filter(|s| !s.is_empty()).collect();
-        let src = std::fs::read_to_string(root.join(file_rel)).ok()?;
-        let ovs = crate::protocol::bindings_chain(root, file_rel);
-        let mut out: Vec<(String, String, Option<String>, usize)> = Vec::new();
-        for row in crate::protocol::parse_verilog_instance_rows(&src) {
-            if seen.contains(row.ty.as_str()) { continue; }
-            let bound = ovs.get(&format!("{file_rel}::{}", row.ty)).or_else(|| ovs.get(&row.ty)).map(|v| crate::protocol::str_of(v));
-            let def = bound.filter(|v| !v.is_empty())
-                .or_else(|| def_map.iter().find(|(m, _)| *m == row.ty).map(|(_, f)| f.clone()));
-            out.push((row.name, row.ty, def, row.line));
-        }
-        Some(out)
-    };
+    let hier_instances_of =
+        |file_rel: &str, chain: &str| -> Option<Vec<(String, String, Option<String>, usize)>> {
+            let seen: std::collections::HashSet<&str> =
+                chain.split('/').filter(|s| !s.is_empty()).collect();
+            let src = std::fs::read_to_string(root.join(file_rel)).ok()?;
+            let ovs = crate::protocol::bindings_chain(root, file_rel);
+            let mut out: Vec<(String, String, Option<String>, usize)> = Vec::new();
+            for row in crate::protocol::parse_verilog_instance_rows(&src) {
+                if seen.contains(row.ty.as_str()) {
+                    continue;
+                }
+                let bound = ovs
+                    .get(&format!("{file_rel}::{}", row.ty))
+                    .or_else(|| ovs.get(&row.ty))
+                    .map(|v| crate::protocol::str_of(v));
+                let def = bound.filter(|v| !v.is_empty()).or_else(|| {
+                    def_map
+                        .iter()
+                        .find(|(m, _)| *m == row.ty)
+                        .map(|(_, f)| f.clone())
+                });
+                out.push((row.name, row.ty, def, row.line));
+            }
+            Some(out)
+        };
     let mut nodes: Vec<Value> = Vec::new();
     let mut budget: i64 = 500;
     let mut truncated = false;
-    let mut queue: std::collections::VecDeque<(String, String, i64)> = [(rel.clone(), String::new(), 0i64)].into_iter().collect();
+    let mut queue: std::collections::VecDeque<(String, String, i64)> =
+        [(rel.clone(), String::new(), 0i64)].into_iter().collect();
     while !queue.is_empty() && budget > 0 {
         let (cur_file, cur_chain, cur_depth) = queue.pop_front().unwrap();
-        let Some(kids) = hier_instances_of(&cur_file, &cur_chain) else { continue };
+        let Some(kids) = hier_instances_of(&cur_file, &cur_chain) else {
+            continue;
+        };
         for (inst, module, def, line) in kids {
-            if budget <= 0 { truncated = true; break; }         // `budget-- <= 0`：先判后减
+            if budget <= 0 {
+                truncated = true;
+                break;
+            } // `budget-- <= 0`：先判后减
             budget -= 1;
-            let chain = if cur_chain.is_empty() { module.clone() } else { format!("{cur_chain}/{module}") };
+            let chain = if cur_chain.is_empty() {
+                module.clone()
+            } else {
+                format!("{cur_chain}/{module}")
+            };
             nodes.push(json!({
                 "chain": chain.clone(), "instance": inst, "module": module,
                 "defFile": def.clone(), "line": line, "depth": cur_depth + 1,
@@ -4646,7 +6090,11 @@ fn compile_hierarchy_json(root: &Path, args: &Value) -> Result<Value, (String, S
         let (mut lo, mut hi) = (0usize, total);
         while lo < hi - 1 {
             let mid = (lo + hi) / 2;
-            if json_bytes(&shaped(mid)) <= 65536 { lo = mid; } else { hi = mid; }
+            if json_bytes(&shaped(mid)) <= 65536 {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
         }
         out = shaped(lo);
     }
@@ -4669,7 +6117,11 @@ pub fn registry_len() -> usize {
 /// "写面三颗（fs.writeTextFile／host.copyToSandbox／host.setDocBindings）"，而现读只有两颗要点头、
 /// 名单也早已不符＝#150 那颗"颗数⛔ 抄进面向 agent 的话"在 `agent.rs` 的漏网之鱼）。
 pub fn approving_ids() -> Vec<&'static str> {
-    DESKTOP_TOOLS.iter().filter(|t| t.requires_approval).map(|t| t.id).collect()
+    DESKTOP_TOOLS
+        .iter()
+        .filter(|t| t.requires_approval)
+        .map(|t| t.id)
+        .collect()
 }
 
 /// R226／#123：发布出去的 `inputSchema` 里那颗 `required` 由**名册注入**，⛔ 每颗 schema 函数再手写一遍。
@@ -4679,7 +6131,10 @@ fn published_schema(id: &str, mut s: Value) -> Value {
     let req = crate::gates::mcp_required(id);
     if !req.is_empty() {
         if let Some(o) = s.as_object_mut() {
-            o.insert("required".to_string(), req.iter().map(|k| json!(k)).collect());
+            o.insert(
+                "required".to_string(),
+                req.iter().map(|k| json!(k)).collect(),
+            );
         }
     }
     // p98：只在发给 agent 的发布视图补「省略 files」用法，⛔ 改 registry 原 schema（API 生成文档以它为正本）。
@@ -4766,7 +6221,10 @@ static WORKBENCH_CTX: Mutex<Option<Value>> = Mutex::new(None);
 
 /// 槽的取那半（TauriHost::workbench_ctx 与测试对账直读共用；锁中毒＝沿毒锁取值——那颗锁只在短临界区碰）。
 pub(crate) fn workbench_ctx() -> Option<Value> {
-    WORKBENCH_CTX.lock().unwrap_or_else(|p| p.into_inner()).clone()
+    WORKBENCH_CTX
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone()
 }
 
 /// `reportWorkbenchContext`（deskLocal・rpc 面）本体：工作台→宿主上下文上行（fire-and-forget——
@@ -4791,25 +6249,62 @@ pub(crate) fn report_workbench_context_at(args: Value) -> Result<Value, String> 
     let active_editor = match obj.get("activeEditor") {
         Some(Value::Null) | None => Value::Null,
         Some(v) => {
-            let path = v.get("path").and_then(|p| p.as_str()).ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：activeEditor.path 要根相对字符串"))?;
-            let lang = v.get("languageId").and_then(|l| l.as_str()).ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：activeEditor.languageId 要字符串"))?;
+            let path = v.get("path").and_then(|p| p.as_str()).ok_or_else(|| {
+                errf(
+                    "BAD_ARGS",
+                    "reportWorkbenchContext：activeEditor.path 要根相对字符串",
+                )
+            })?;
+            let lang = v
+                .get("languageId")
+                .and_then(|l| l.as_str())
+                .ok_or_else(|| {
+                    errf(
+                        "BAD_ARGS",
+                        "reportWorkbenchContext：activeEditor.languageId 要字符串",
+                    )
+                })?;
             json!({ "path": crate::protocol::api_rel(path)?, "languageId": lang })
         }
     };
     let last_text = match obj.get("lastTextUri") {
         Some(Value::Null) | None => Value::Null,
         Some(v) => {
-            let rel = v.as_str().ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：lastTextUri 要根相对字符串或 null"))?;
+            let rel = v.as_str().ok_or_else(|| {
+                errf(
+                    "BAD_ARGS",
+                    "reportWorkbenchContext：lastTextUri 要根相对字符串或 null",
+                )
+            })?;
             Value::String(crate::protocol::api_rel(rel)?)
         }
     };
-    let tabs_src = obj.get("visibleTabs").ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext 缺三面键之一：visibleTabs"))?;
-    let tabs_arr = tabs_src.as_array().ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：visibleTabs 要数组（{label,kind,active} 逐键）"))?;
+    let tabs_src = obj.get("visibleTabs").ok_or_else(|| {
+        errf(
+            "BAD_ARGS",
+            "reportWorkbenchContext 缺三面键之一：visibleTabs",
+        )
+    })?;
+    let tabs_arr = tabs_src.as_array().ok_or_else(|| {
+        errf(
+            "BAD_ARGS",
+            "reportWorkbenchContext：visibleTabs 要数组（{label,kind,active} 逐键）",
+        )
+    })?;
     let mut visible_tabs: Vec<Value> = Vec::with_capacity(tabs_arr.len());
     for t in tabs_arr {
-        let label = t.get("label").and_then(|x| x.as_str()).ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：页签 label 要字符串"))?;
-        let kind = t.get("kind").and_then(|x| x.as_str()).ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：页签 kind 要字符串"))?;
-        let active = t.get("active").and_then(|x| x.as_bool()).ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：页签 active 要布尔"))?;
+        let label = t
+            .get("label")
+            .and_then(|x| x.as_str())
+            .ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：页签 label 要字符串"))?;
+        let kind = t
+            .get("kind")
+            .and_then(|x| x.as_str())
+            .ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：页签 kind 要字符串"))?;
+        let active = t
+            .get("active")
+            .and_then(|x| x.as_bool())
+            .ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：页签 active 要布尔"))?;
         visible_tabs.push(json!({ "label": label, "kind": kind, "active": active }));
     }
     *WORKBENCH_CTX.lock().unwrap_or_else(|p| p.into_inner()) = Some(json!({
@@ -4834,7 +6329,10 @@ fn sys_ctx_snapshot_json(root: &Path, current_doc: Option<String>, ctx: Option<V
         .map(|rel| {
             let circuits: Vec<String> = crate::protocol::meta_table_at(root, "")
                 .and_then(|m| m.get("circuits").and_then(|c| c.as_array()).cloned())
-                .unwrap_or_default().iter().map(|x| crate::protocol::str_of(x)).collect();
+                .unwrap_or_default()
+                .iter()
+                .map(|x| crate::protocol::str_of(x))
+                .collect();
             json!({
                 "name": root.join(rel).to_string_lossy().replace('\\', "/"),
                 "role": if circuits.iter().any(|c| c == rel) { "circuit" } else { "part" },
@@ -4846,7 +6344,9 @@ fn sys_ctx_snapshot_json(root: &Path, current_doc: Option<String>, ctx: Option<V
         "path": root.join(v.get("path").and_then(|p| p.as_str()).unwrap_or("")).to_string_lossy().replace('\\', "/"),
         "languageId": v.get("languageId").cloned().unwrap_or(Value::Null),
     }));
-    let last_text = ctx.get("lastTextUri").and_then(|v| v.as_str())
+    let last_text = ctx
+        .get("lastTextUri")
+        .and_then(|v| v.as_str())
         .map(|rel| root.join(rel).to_string_lossy().replace('\\', "/"));
     json!({
         "activeEditor": active_editor.unwrap_or(Value::Null),
@@ -4938,31 +6438,76 @@ fn full_access_mcp_tool(tool: &str) -> bool {
 pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String {
     // 工具名先探（信封坏＝探不到⇒照发一颗「（信封不是合法 JSON）」——透明先于判定）
     let probe: Option<Value> = serde_json::from_str(line).ok();
-    let probe_tool = probe.as_ref()
-        .and_then(|v| v.get("tool")).and_then(|v| v.as_str()).filter(|s| !s.is_empty())
+    let probe_tool = probe
+        .as_ref()
+        .and_then(|v| v.get("tool"))
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
         .map(String::from);
-    let args_brief = probe.as_ref()
-        .and_then(|v| v.get("args")).map(|a| serde_json::to_string(a).unwrap_or_default())
-        .map(|s| if s.chars().count() > 120 { s.chars().take(120).collect::<String>() + "…" } else { s })
+    let args_brief = probe
+        .as_ref()
+        .and_then(|v| v.get("args"))
+        .map(|a| serde_json::to_string(a).unwrap_or_default())
+        .map(|s| {
+            if s.chars().count() > 120 {
+                s.chars().take(120).collect::<String>() + "…"
+            } else {
+                s
+            }
+        })
         .unwrap_or_default();
     let cmd_label = match &probe_tool {
         Some(t) => format!("{t} {args_brief}").trim_end().to_string(),
         None => "（信封不是合法 JSON）".to_string(),
     };
-    host.note_tool_event(json!({ "sessionId": "", "type": "tool_use", "tool": "mcp", "command": cmd_label }));
+    host.note_tool_event(
+        json!({ "sessionId": "", "type": "tool_use", "tool": "mcp", "command": cmd_label }),
+    );
     let out = handle_line_inner(root, line, host);
     // 回执摘要：ok/code/字节数（＋verdict 支点名）——⛔ 整包原文上屏（回包里可能有工程内容）
     let brief = serde_json::from_str::<Value>(&out).ok();
-    let ok = brief.as_ref().and_then(|v| v.get("ok")).and_then(|v| v.as_bool()).unwrap_or(false);
-    let code = brief.as_ref().and_then(|v| v.get("code")).and_then(|v| v.as_str()).unwrap_or("");
-    let verdict = brief.as_ref()
-        .and_then(|v| v.get("result")).and_then(|r| r.get("verdict")).and_then(|v| v.as_str())
-        .map(|s| format!(" verdict={s}")).unwrap_or_default();
-    let summary = format!("ok={ok}{}{} bytes={}", if code.is_empty() { String::new() } else { format!(" code={code}") }, verdict, out.len());
+    let ok = brief
+        .as_ref()
+        .and_then(|v| v.get("ok"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let code = brief
+        .as_ref()
+        .and_then(|v| v.get("code"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let verdict = brief
+        .as_ref()
+        .and_then(|v| v.get("result"))
+        .and_then(|r| r.get("verdict"))
+        .and_then(|v| v.as_str())
+        .map(|s| format!(" verdict={s}"))
+        .unwrap_or_default();
+    let summary = format!(
+        "ok={ok}{}{} bytes={}",
+        if code.is_empty() {
+            String::new()
+        } else {
+            format!(" code={code}")
+        },
+        verdict,
+        out.len()
+    );
     let mut receipt = json!({ "sessionId": "", "type": "shell", "command": cmd_label, "exitCode": if ok { 0 } else { 1 } });
-    if ok { receipt["stdout"] = json!(summary); } else {
-        receipt["stderr"] = json!(format!("{summary}｜{}",
-            brief.as_ref().and_then(|v| v.get("message")).and_then(|v| v.as_str()).unwrap_or("").chars().take(120).collect::<String>()));
+    if ok {
+        receipt["stdout"] = json!(summary);
+    } else {
+        receipt["stderr"] = json!(format!(
+            "{summary}｜{}",
+            brief
+                .as_ref()
+                .and_then(|v| v.get("message"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .chars()
+                .take(120)
+                .collect::<String>()
+        ));
     }
     host.note_tool_event(receipt);
     out
@@ -4976,8 +6521,22 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         Ok(v) => v,
         Err(e) => {
             // 解析错误可能带请求片段，只保留位置；同号审计仍受 IO 成功与否约束。
-            let msg = format!("[API_BAD_REQUEST] 请求不是合法 JSON（行 {}，列 {}；原文未记录）", e.line(), e.column());
-            audit::log(root, "(无 tool)", crate::gates::verdict_for("BAD_REQUEST"), t0.elapsed().as_micros(), &trace, &json!({}), Some(&msg), "agent", "mcp");
+            let msg = format!(
+                "[API_BAD_REQUEST] 请求不是合法 JSON（行 {}，列 {}；原文未记录）",
+                e.line(),
+                e.column()
+            );
+            audit::log(
+                root,
+                "(无 tool)",
+                crate::gates::verdict_for("BAD_REQUEST"),
+                t0.elapsed().as_micros(),
+                &trace,
+                &json!({}),
+                Some(&msg),
+                "agent",
+                "mcp",
+            );
             return json!({
                 "id": Value::Null, "ok": false, "code": "BAD_REQUEST",
                 "message": msg,
@@ -4987,12 +6546,26 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         }
     };
     let id = req.get("id").cloned().unwrap_or(Value::Null);
-    let tool = req.get("tool").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let tool = req
+        .get("tool")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     let args = req.get("args").cloned().unwrap_or(Value::Null);
     let args = if args.is_object() { args } else { json!({}) };
     if tool.is_empty() {
         let msg = "[API_BAD_REQUEST] 请求缺 tool 字段（那一枪没人知道你要打哪颗）".to_string();
-        audit::log(root, "(无 tool)", crate::gates::verdict_for("BAD_REQUEST"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+        audit::log(
+            root,
+            "(无 tool)",
+            crate::gates::verdict_for("BAD_REQUEST"),
+            t0.elapsed().as_micros(),
+            &trace,
+            &args,
+            Some(&msg),
+            "agent",
+            "mcp",
+        );
         // R268／#184：这一支此前⛔ 带 hint——同一颗输入扩展壳交回 `BAD_REQUEST`＋一句怎么修，桌面只给半句，
         // 而"协议错不说怎么修＝让调用方猜"是这颗档自己那条断言（`handle_line_refuses_without_lying`）。
         // 文案⛔ 在这里手抄第二遍：吃那颗码的主人 `gates::hint_for`。
@@ -5010,14 +6583,34 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
             let contract_has = contract.get("tools").and_then(|t| t.get(&tool)).is_some();
             if contract_has && !crate::gates::surface_open(&contract, &tool, "mcp") {
                 let msg = format!("[API_SURFACE_DENIED] {tool}：端点未对 mcp 开放（生效账＝<工程根>/.vv/api.json 折过的产品工具账）");
-                audit::log(root, &tool, crate::gates::verdict_for("SURFACE_DENIED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+                audit::log(
+                    root,
+                    &tool,
+                    crate::gates::verdict_for("SURFACE_DENIED"),
+                    t0.elapsed().as_micros(),
+                    &trace,
+                    &args,
+                    Some(&msg),
+                    "agent",
+                    "mcp",
+                );
                 return json!({ "id": id, "ok": false, "code": "SURFACE_DENIED", "message": msg, "traceId": trace,
                     "hint": crate::gates::hint_for("SURFACE_DENIED"), "detail": "surface-off" }).to_string();
             }
             // ⛔ 在这两句里写颗数／"只读"／写面下落（R200／#150：旧版逐字写着"只读 8 颗"与"写面五颗…真过浮卡"，
             // 而 8 颗里有 5 颗是写面、只有 2 颗真经浮卡——这两句会随 `mcp-server.cjs` 的报错送到 agent 的决策里）。
             let msg = format!("[API_NOT_REGISTERED] {tool}：桌面注册表没有这颗（在册名单＝sys.listTools 现读，scope=desktop-registry）");
-            audit::log(root, &tool, crate::gates::verdict_for("NOT_REGISTERED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+            audit::log(
+                root,
+                &tool,
+                crate::gates::verdict_for("NOT_REGISTERED"),
+                t0.elapsed().as_micros(),
+                &trace,
+                &args,
+                Some(&msg),
+                "agent",
+                "mcp",
+            );
             return json!({ "id": id, "ok": false, "code": "NOT_REGISTERED", "message": msg, "traceId": trace,
                 "hint": "问 sys.listTools 拿在册名单与颗数（`total`）；写面按契约的 requiresApproval 放行——true 的颗经在屏浮卡，false 的按档位直接写",
                 "detail": if contract_has { "shell-unimplemented" } else { "unknown" } }).to_string();
@@ -5028,7 +6621,17 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
     let contract = crate::gates::effective(root).contract;
     if !crate::gates::surface_open(&contract, &tool, "mcp") {
         let msg = format!("[API_SURFACE_DENIED] {tool}：端点未对 mcp 开放（生效账＝<工程根>/.vv/api.json 折过的产品工具账）");
-        audit::log(root, &tool, crate::gates::verdict_for("SURFACE_DENIED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+        audit::log(
+            root,
+            &tool,
+            crate::gates::verdict_for("SURFACE_DENIED"),
+            t0.elapsed().as_micros(),
+            &trace,
+            &args,
+            Some(&msg),
+            "agent",
+            "mcp",
+        );
         return json!({ "id": id, "ok": false, "code": "SURFACE_DENIED", "message": msg, "traceId": trace,
             "hint": crate::gates::hint_for("SURFACE_DENIED"), "detail": "surface-off" }).to_string();
     }
@@ -5041,17 +6644,41 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
             "[API_NOT_GRANTED] {tool}：调用方档案（{subject}）未获授权（改 <工程根>/.vv/api.grants.json）",
             subject = crate::gates::SUBJECT_AGENT
         );
-        audit::log(root, &tool, crate::gates::verdict_for("NOT_GRANTED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+        audit::log(
+            root,
+            &tool,
+            crate::gates::verdict_for("NOT_GRANTED"),
+            t0.elapsed().as_micros(),
+            &trace,
+            &args,
+            Some(&msg),
+            "agent",
+            "mcp",
+        );
         return json!({ "id": id, "ok": false, "code": "NOT_GRANTED", "message": msg, "traceId": trace,
             "hint": crate::gates::hint_for("NOT_GRANTED") }).to_string();
     }
     // 必填实参＝那份名册（R226／#123：`shared/apiRequired.json` 的 `mcp` 段，⛔ 这张表的字面串、
     // ⛔ 对外 schema 里那第二份），颗数与 id 集合由 cargo `mcp_required_roster_is_the_registry` 双向钉。
-    let missing: Vec<&str> = crate::gates::mcp_required(&tool).iter().filter(|k| args.get(k.as_str()).is_none()).map(|s| s.as_str()).collect();
+    let missing: Vec<&str> = crate::gates::mcp_required(&tool)
+        .iter()
+        .filter(|k| args.get(k.as_str()).is_none())
+        .map(|s| s.as_str())
+        .collect();
     if !missing.is_empty() {
         let msg = format!("[API_BAD_ARGS] {tool} 缺必填实参：{missing:?}");
         // 这颗⛔ 是"有人摇了头"：缺实参＝调用方的枪打歪，扩展壳同档落 error（R200／#137 那张表）。
-        audit::log(root, &tool, crate::gates::verdict_for("BAD_ARGS"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+        audit::log(
+            root,
+            &tool,
+            crate::gates::verdict_for("BAD_ARGS"),
+            t0.elapsed().as_micros(),
+            &trace,
+            &args,
+            Some(&msg),
+            "agent",
+            "mcp",
+        );
         return json!({ "id": id, "ok": false, "code": "BAD_ARGS", "message": msg, "traceId": trace,
             "hint": crate::gates::hint_for("BAD_ARGS") }).to_string();
     }
@@ -5064,8 +6691,21 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
     let dt_schema = (dt.schema)();
     let bad_types = crate::gates::bad_type_paths(&dt_schema, &args);
     if !bad_types.is_empty() {
-        let msg = format!("[API_BAD_ARGS] {tool} 实参类型不合：{}（schema 声明的类型对不上）", bad_types.join(", "));
-        audit::log(root, &tool, crate::gates::verdict_for("BAD_ARGS"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+        let msg = format!(
+            "[API_BAD_ARGS] {tool} 实参类型不合：{}（schema 声明的类型对不上）",
+            bad_types.join(", ")
+        );
+        audit::log(
+            root,
+            &tool,
+            crate::gates::verdict_for("BAD_ARGS"),
+            t0.elapsed().as_micros(),
+            &trace,
+            &args,
+            Some(&msg),
+            "agent",
+            "mcp",
+        );
         return json!({ "id": id, "ok": false, "code": "BAD_ARGS", "message": msg, "traceId": trace,
             "hint": "类型逐字对上（字符串给字符串、数字给数字）；sys.listTools 的卡里带参数 schema 全形" }).to_string();
     }
@@ -5076,34 +6716,58 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
     // 同一道闸两壳相反答案，且收紧那一档正是用户写给 agent 防线用的那一句。静态那棵只做**缺省与下限**
     //（⛔ 放宽由那颗 helper 自己守：`static || overlay`，工程写 false 而静态 true ⇒ 照旧要点头）。
     let needs_approval = crate::gates::approval_required(&contract, &tool, dt.requires_approval);
-// 完全访问只免窄名单里的普通卡；同意来自生产宿主的私有实例管＋同根精确 picked 槽。
+    // 完全访问只免窄名单里的普通卡；同意来自生产宿主的私有实例管＋同根精确 picked 槽。
     // 名单外的破坏性/外部/系统操作仍走原审批，工程配置自己写 bypassPermissions 也换不来这颗同意。
     let approval_bypassed =
         needs_approval && host.agent_full_access() && full_access_mcp_tool(&tool);
-        // R252／#177 前半：T3 逐项开关——与扩展壳 toolRegistry 同位同码（关着＝没开⛔ 弹票；每枪现读，R242/#174 口径）。
-        if tool == "sys.exec"
-            && crate::protocol::get_config(root).get("agent").and_then(|a| a.get("allowShell")).and_then(|v| v.as_bool()) != Some(true)
-        {
-            let msg = errf("ALLOW_CLOSED", "[API_ALLOW_CLOSED] sys.exec：T3 开关 verilogViz.agent.allowShell 没开（默认关＝逃生舱锁着，这是有意）");
-            audit::log(root, &tool, crate::gates::verdict_for("ALLOW_CLOSED"), t0.elapsed().as_micros(), &trace, &args, Some("[API_ALLOW_CLOSED] T3 开关未开（没开⛔ 弹票）"), "agent", "mcp");
-            return json!({ "id": id, "ok": false, "code": "ALLOW_CLOSED", "message": msg, "traceId": trace,
+    // R252／#177 前半：T3 逐项开关——与扩展壳 toolRegistry 同位同码（关着＝没开⛔ 弹票；每枪现读，R242/#174 口径）。
+    if tool == "sys.exec"
+        && crate::protocol::get_config(root)
+            .get("agent")
+            .and_then(|a| a.get("allowShell"))
+            .and_then(|v| v.as_bool())
+            != Some(true)
+    {
+        let msg = errf("ALLOW_CLOSED", "[API_ALLOW_CLOSED] sys.exec：T3 开关 verilogViz.agent.allowShell 没开（默认关＝逃生舱锁着，这是有意）");
+        audit::log(
+            root,
+            &tool,
+            crate::gates::verdict_for("ALLOW_CLOSED"),
+            t0.elapsed().as_micros(),
+            &trace,
+            &args,
+            Some("[API_ALLOW_CLOSED] T3 开关未开（没开⛔ 弹票）"),
+            "agent",
+            "mcp",
+        );
+        return json!({ "id": id, "ok": false, "code": "ALLOW_CLOSED", "message": msg, "traceId": trace,
                 "hint": crate::gates::hint_for("ALLOW_CLOSED") }).to_string();
-        }
-        // R585（A 方案）：门面写的 diff **写前**算一次，HITL 与自动放行两路共用这一份。
-        // ⚠ 必须在落笔之前——写后盘上已是新文，旧文就此消失（审阅面要的是「盖掉了什么」）。
-        // ⚠ 也⛔ 在两路各算一遍：两次之间盘被别处改动＝卡面与审阅面会念出两套旧文（R17 收的
-        //   是同一颗时间维，这里是它的前半）。非写颗＝write_diff_preview 自己交 None（刀面只三颗）。
-        let review = write_diff_preview(root, &tool, &args);
-        if needs_approval && !approval_bypassed {
+    }
+    // R585（A 方案）：门面写的 diff **写前**算一次，HITL 与自动放行两路共用这一份。
+    // ⚠ 必须在落笔之前——写后盘上已是新文，旧文就此消失（审阅面要的是「盖掉了什么」）。
+    // ⚠ 也⛔ 在两路各算一遍：两次之间盘被别处改动＝卡面与审阅面会念出两套旧文（R17 收的
+    //   是同一颗时间维，这里是它的前半）。非写颗＝write_diff_preview 自己交 None（刀面只三颗）。
+    let review = write_diff_preview(root, &tool, &args);
+    if needs_approval && !approval_bypassed {
         let facts = crate::approval::facts_for(&tool, &args);
         // R491 §8.4-3：写前 diff 预览（fs.writeTextFile）——四态载荷由 write_diff_preview 供，
         // 走事件体独立键 `diff` 上卡（⛔ facts），非写颗 None（键整颗消失）。
         // R585：这份不再另算——吃的就是上面那颗 review（同一颗算式，⛔ 第二份时序）。
         let diff = review.clone();
         if !host.approval(&tool, &facts, diff.as_ref()) {
-            let secs = crate::approval::APPROVAL_TIMEOUT_SECS;   // R227／#118：帽的秒数⛔ 抄进文案（正本＝approval.rs）
+            let secs = crate::approval::APPROVAL_TIMEOUT_SECS; // R227／#118：帽的秒数⛔ 抄进文案（正本＝approval.rs）
             let msg = format!("[API_NOT_APPROVED] {tool}：用户未批准（摇头，或 {secs}s 内没人看见——浮卡超时按拒算）");
-            audit::log(root, &tool, crate::gates::verdict_for("NOT_APPROVED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+            audit::log(
+                root,
+                &tool,
+                crate::gates::verdict_for("NOT_APPROVED"),
+                t0.elapsed().as_micros(),
+                &trace,
+                &args,
+                Some(&msg),
+                "agent",
+                "mcp",
+            );
             return json!({ "id": id, "ok": false, "code": "NOT_APPROVED", "message": msg, "traceId": trace,
                 "hint": "人没点头＝这次意图已尽，⛔ 循环重试同一颗；请人类明示后由人自己落笔，或改走有 VS Code 弹窗的那颗壳" }).to_string();
         }
@@ -5115,7 +6779,17 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         if let Some(shown) = &diff {
             if write_diff_preview(root, &tool, &args).as_ref() != Some(shown) {
                 let msg = format!("[API_STALE_APPROVAL] {tool}：人已点头但等答期间盘上旧文已变（批的是卡时刻的 diff 预览）——这票对不上现盘，不落笔");
-                audit::log(root, &tool, crate::gates::verdict_for("STALE_APPROVAL"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+                audit::log(
+                    root,
+                    &tool,
+                    crate::gates::verdict_for("STALE_APPROVAL"),
+                    t0.elapsed().as_micros(),
+                    &trace,
+                    &args,
+                    Some(&msg),
+                    "agent",
+                    "mcp",
+                );
                 return json!({ "id": id, "ok": false, "code": "STALE_APPROVAL", "message": msg, "traceId": trace,
                     "hint": "重发同一颗工具＝新卡按现盘重算 diff，人看过新预览点头后这枪才落（人没摇头——是这张票过期了）" }).to_string();
             }
@@ -5127,11 +6801,27 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
     // 预落行 ref=sys.exec.dispatch／ms=0（还没跑）；跑完那行照落（带真实 ms 的完成行），同 traceId 并读。
     // C8（穿透⑧）：exec 行的 argsDigest 走命令指纹（`exec_command_digest`——形状＋sha256 头＋首 80 字），
     // 三颗落账点（预落/成功/失败）同一颗 digest＝同一枪三张脸都认得出是哪条命令。
-    let exec_digest = if tool == "sys.exec" { exec_command_digest(&args) } else { None };
+    let exec_digest = if tool == "sys.exec" {
+        exec_command_digest(&args)
+    } else {
+        None
+    };
     if tool == "sys.exec" {
-        let d = exec_digest.clone().unwrap_or_else(|| audit::digest_of(&args));
-        audit::log_digest(root, &tool, "sys.exec.dispatch", "approved", 0, &trace, &d,
-            Some("先落账后执行（C7：执行体死在中途也有这一枪的证）"), "agent", "mcp");
+        let d = exec_digest
+            .clone()
+            .unwrap_or_else(|| audit::digest_of(&args));
+        audit::log_digest(
+            root,
+            &tool,
+            "sys.exec.dispatch",
+            "approved",
+            0,
+            &trace,
+            &d,
+            Some("先落账后执行（C7：执行体死在中途也有这一枪的证）"),
+            "agent",
+            "mcp",
+        );
     }
     // §2.3 第二梯队：写面臂回包第二颗＝"工程外卡点过头"——审计 verdict 的 approved 来路加这一颗
     // （扩展壳 executeTool 同判据：三选一/警示卡批过的枪账上就是 approved，⛔ 记成 auto 说谎）。
@@ -5140,11 +6830,15 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         "sys.listTools" => Ok(tools_list_json(&contract)),
         "sys.ping" => Ok(sys_ping_json(root)),
         "sys.getStatus" => Ok(sys_get_status_json(root, &contract, host.current_doc())),
-        "sys.ctxSnapshot" => Ok(sys_ctx_snapshot_json(root, host.current_doc(), host.workbench_ctx())),
+        "sys.ctxSnapshot" => Ok(sys_ctx_snapshot_json(
+            root,
+            host.current_doc(),
+            host.workbench_ctx(),
+        )),
         "sys.readAudit" => read_audit(root, &args),
         "sys.describeTool" => describe_tool(root, &args),
         "sys.selfCheck" => Ok(self_check(root, &args)),
-        "bindings.get" => Ok(bindings_get_json(root, &args)),   // R301／#193：包成牌与契约那颗 `{bindings:…}`（旧形交裸图）
+        "bindings.get" => Ok(bindings_get_json(root, &args)), // R301／#193：包成牌与契约那颗 `{bindings:…}`（旧形交裸图）
         "circuits.list" => Ok(circuits_list_json(root)),
         "res.listProject" => Ok(res_list_tree_json(root, &crate::protocol::VERILOG_EXT)),
         "res.listSandbox" => Ok(res_list_tree_json(root, &crate::protocol::SANDBOX_EXT)),
@@ -5171,14 +6865,13 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         // R504（#193 A4 导航批）：导航两颗读面——openDoc 校验半直调 protocol 实体（open_doc_rel_of
         // ＝与 RPC 桥同一颗判据）、效应半走宿主 open_doc（登记＋推 init 要 AppHandle；台架 no-op）；
         // jumpToSource 直调 jump_to_source_mcp（reveal_in_os_mcp 同款真 explorer 臂）。
-        "host.openDoc" => {
-            match crate::protocol::open_doc_rel_of(root, args.clone()) {
-                Ok(rel) => host.open_doc(&rel)
-                    .map(|_| json!({ "opened": rel }))
-                    .map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
-                Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
-            }
-        }
+        "host.openDoc" => match crate::protocol::open_doc_rel_of(root, args.clone()) {
+            Ok(rel) => host
+                .open_doc(&rel)
+                .map(|_| json!({ "opened": rel }))
+                .map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
+            Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
+        },
         "host.jumpToSource" => crate::protocol::jump_to_source_mcp(root, args.clone())
             .map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
         "graph.drc" => graph_drc_json(root, &args),
@@ -5190,7 +6883,9 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         // #13 P3-e：user.* 五颗——实体全在 user_tools.rs（与扩展壳同一套闸序）；装/卸的审批卡由上面 needs_approval 那格按契约档位自动发
         "user.installTool" => user_install_tool_json(root, &args),
         "user.runTool" => user_run_tool_json(root, &args),
-        "user.listTools" => Ok(json!({ "ok": true, "tools": user_tools::list_user_tools(), "scope": "user-registry" })),
+        "user.listTools" => Ok(
+            json!({ "ok": true, "tools": user_tools::list_user_tools(), "scope": "user-registry" }),
+        ),
         "user.rollbackTool" => user_rollback_tool_json(root, &args),
         "user.uninstallTool" => user_uninstall_tool_json(root, &args),
         "compile.closure" => compile_closure_json(root, &args),
@@ -5203,13 +6898,54 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "host.restoreSnapshot" | "host.setConfig" | "host.initProject" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "circuits.editGraph" | "circuits.undoEdit" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" | "sim.snapshot" | "sim.setInputs" | "sim.readWave" => {
-            match host.write_tool(&tool, &args) {
-                Ok((v, carded)) => { outside_carded = carded; Ok(v) }
-                Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
+        "fs.writeTextFile"
+        | "fs.appendTextFile"
+        | "host.copyToSandbox"
+        | "host.setDocBindings"
+        | "host.saveExportFile"
+        | "host.importLegacyData"
+        | "host.restoreSnapshot"
+        | "host.setConfig"
+        | "host.initProject"
+        | "sys.exec"
+        | "sys.reloadHost"
+        | "sys.runTests"
+        | "bindings.materialize"
+        | "circuits.toggle"
+        | "circuits.patchCell"
+        | "circuits.editGraph"
+        | "circuits.undoEdit"
+        | "bindings.set"
+        | "bindings.complete"
+        | "compile.completeBindings"
+        | "fs.rename"
+        | "fs.move"
+        | "fs.delete"
+        | "fs.duplicateFile"
+        | "fs.duplicateFolder"
+        | "fs.createFile"
+        | "fs.createFolder"
+        | "fs.import"
+        | "compile.compileAndShow"
+        | "sim.toggle"
+        | "sim.step"
+        | "sim.reset"
+        | "sim.speed"
+        | "sim.wave"
+        | "sim.inputs"
+        | "sim.snapshot"
+        | "sim.setInputs"
+        | "sim.readWave" => match host.write_tool(&tool, &args) {
+            Ok((v, carded)) => {
+                outside_carded = carded;
+                Ok(v)
             }
-        }
-        _ => Err(("HANDLER_ERROR".into(), "在册而⛔ 分发臂（注册表与 match 分家）".into())),
+            Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
+        },
+        _ => Err((
+            "HANDLER_ERROR".into(),
+            "在册而⛔ 分发臂（注册表与 match 分家）".into(),
+        )),
     };
     match outcome {
         Ok(result) => {
@@ -5219,40 +6955,105 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
             // ——回包的 outsideProject 键是生产者，这里照着读；同一事实用户/账/调用方三方同见）。
             let mut note_bits = [
                 rollback_note_of(&result),
-                target_note_of(&result, root),   // 面④收口：工程内动作的受力路径也进账（⛔ 只有散列）
-                result.get("outsideProject").and_then(|v| v.as_str()).map(|p| format!("工程外：{p}")),
+                target_note_of(&result, root), // 面④收口：工程内动作的受力路径也进账（⛔ 只有散列）
+                result
+                    .get("outsideProject")
+                    .and_then(|v| v.as_str())
+                    .map(|p| format!("工程外：{p}")),
                 // #13 P3-e（E1 桌面翼）：user.* 枪的内容指纹——runTool 读 basis.scriptSha256、installTool 读 sha256
-                result.get("basis").and_then(|b| b.get("scriptSha256")).and_then(|v| v.as_str()).map(|s| format!("sha256:{}", &s[..12.min(s.len())])),
-                result.get("sha256").and_then(|v| v.as_str()).map(|s| format!("sha256:{}", &s[..12.min(s.len())])),
+                result
+                    .get("basis")
+                    .and_then(|b| b.get("scriptSha256"))
+                    .and_then(|v| v.as_str())
+                    .map(|s| format!("sha256:{}", &s[..12.min(s.len())])),
+                result
+                    .get("sha256")
+                    .and_then(|v| v.as_str())
+                    .map(|s| format!("sha256:{}", &s[..12.min(s.len())])),
                 // #211（本机信任域②）：「这一枪是哪颗进程要的」进账行——脸只取一次（serve_conn 现读塞宿主，
                 // 见 callerIdentity.test.ts ⑦ ①），这里取一次拼件；缺席（台架/无管道）＝件缺席，⛔ 编。
                 // 扩展壳侧这一维＝**声明的缺席**（Node net.Socket 交不出管道对端 pid；产品语义＝两套产品
                 // 互斥部署、单 agent 接管），差集由 callerIdentity.test.ts ⑧ 对账，⛔ 在这里代答。
                 host.caller_face().map(|f| format!("调用方进程：{f}")),
-            ].into_iter().flatten().collect::<Vec<_>>();
-if approval_bypassed {
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>();
+            if approval_bypassed {
                 note_bits.push("完全访问：本窗显式选择，工程内安全写工具自动执行".to_string());
             }
-            let note = if note_bits.is_empty() { None } else { Some(note_bits.join("；")) };
-            let verdict_ok = if ( needs_approval && !approval_bypassed) || outside_carded { "approved" } else { "auto" };
+            let note = if note_bits.is_empty() {
+                None
+            } else {
+                Some(note_bits.join("；"))
+            };
+            let verdict_ok = if (needs_approval && !approval_bypassed) || outside_carded {
+                "approved"
+            } else {
+                "auto"
+            };
             match &exec_digest {
-                Some(d) => audit::log_digest(root, &tool, &tool, verdict_ok, t0.elapsed().as_micros(), &trace, d, note.as_deref(), "agent", "mcp"),
-                None => audit::log(root, &tool, verdict_ok, t0.elapsed().as_micros(), &trace, &args, note.as_deref(), "agent", "mcp"),
+                Some(d) => audit::log_digest(
+                    root,
+                    &tool,
+                    &tool,
+                    verdict_ok,
+                    t0.elapsed().as_micros(),
+                    &trace,
+                    d,
+                    note.as_deref(),
+                    "agent",
+                    "mcp",
+                ),
+                None => audit::log(
+                    root,
+                    &tool,
+                    verdict_ok,
+                    t0.elapsed().as_micros(),
+                    &trace,
+                    &args,
+                    note.as_deref(),
+                    "agent",
+                    "mcp",
+                ),
             }
             // R585（A 方案）：门面写落成一笔 ⇒ 往窗口递审阅面载荷，由面板上那张**已存在**的工具卡认领
             // （⛔ 为它另起一张卡）。位置＝成功账之后、回包之前：账上先有这一笔，屏上才有这一张
             // （反序＝sys.readAudit 追不到这枪，两半对不上）。失败那一支不送＝没写成⇒没得审。
             // ⚠ 完全访问（approval_bypassed）这一路照送：审阅面是**写后**裁决面（丢弃这块／整份回退），
             //   不是审批的替身——没弹卡不等于不该让人看见改了些什么。
-            if let Some(ev) = write_review_event(&trace, &tool, root, &args, review.as_ref(), &result) {
+            if let Some(ev) =
+                write_review_event(&trace, &tool, root, &args, review.as_ref(), &result)
+            {
                 host.push_write_review(ev);
             }
             json!({ "id": id, "ok": true, "result": result }).to_string()
         }
         Err((code, message)) => {
             match &exec_digest {
-                Some(d) => audit::log_digest(root, &tool, &tool, crate::gates::verdict_for(&code), t0.elapsed().as_micros(), &trace, d, Some(&message), "agent", "mcp"),
-                None => audit::log(root, &tool, crate::gates::verdict_for(&code), t0.elapsed().as_micros(), &trace, &args, Some(&message), "agent", "mcp"),
+                Some(d) => audit::log_digest(
+                    root,
+                    &tool,
+                    &tool,
+                    crate::gates::verdict_for(&code),
+                    t0.elapsed().as_micros(),
+                    &trace,
+                    d,
+                    Some(&message),
+                    "agent",
+                    "mcp",
+                ),
+                None => audit::log(
+                    root,
+                    &tool,
+                    crate::gates::verdict_for(&code),
+                    t0.elapsed().as_micros(),
+                    &trace,
+                    &args,
+                    Some(&message),
+                    "agent",
+                    "mcp",
+                ),
             }
             // R304／#197：这一支此前⛔ 交 `hint`＝handler 自己抬出的拒绝（日档形状不合／查无此档／越帽…）到了 agent
             // 手上只剩"错了"而⛔"下一步改哪颗"，而扩展壳同码那支是带的＝同一颗输入两壳两种读法。
@@ -5280,15 +7081,25 @@ const AUDIT_LIMIT_CAP: u64 = 200;
 fn describe_tool(root: &Path, args: &Value) -> Result<Value, (String, String)> {
     let id = match args.get("tool").and_then(|v| v.as_str()) {
         Some(s) if !s.is_empty() => s.to_string(),
-        _ => return Err(("BAD_ARGS".into(), "sys.describeTool 缺必填实参：tool".into())),
+        _ => {
+            return Err((
+                "BAD_ARGS".into(),
+                "sys.describeTool 缺必填实参：tool".into(),
+            ))
+        }
     };
     let fold = crate::gates::effective(root);
     let contract = fold.contract.clone();
     let grants = crate::gates::grants_effective(root, &contract);
     let shell = DESKTOP_TOOLS.iter().find(|t| t.id == id);
-    let required: Vec<&str> = crate::gates::mcp_required(&id).iter().map(|s| s.as_str()).collect();
+    let required: Vec<&str> = crate::gates::mcp_required(&id)
+        .iter()
+        .map(|s| s.as_str())
+        .collect();
     // #135：本壳那颗 schema 的 properties 也交预演（在场实参对不对声明的 type——与扩展壳同尺）。
-    let properties: Option<Value> = shell.map(|t| (t.schema)().get("properties").cloned()).flatten();
+    let properties: Option<Value> = shell
+        .map(|t| (t.schema)().get("properties").cloned())
+        .flatten();
     let probe_args = args.get("args");
     // 与扩展壳 `toolsDomain.ts::targetCaller` **同语义**（R200／#146）：实参可指名"按哪条线・哪个身份判"，
     // 缺省＝调用方自己那条（桌面桥上真身份＝agent/mcp，由传输层钉死、⛔ 从线上来＝#139 那颗纪律）。
@@ -5299,7 +7110,11 @@ fn describe_tool(root: &Path, args: &Value) -> Result<Value, (String, String)> {
         .map(|s| s.to_string())
         .unwrap_or_else(|| "mcp".to_string());
     let surface_fallback = !crate::gates::TOOL_SURFACE_NAMES.contains(&asked_surface.as_str());
-    let surface = if surface_fallback { "mcp".to_string() } else { asked_surface.clone() };
+    let surface = if surface_fallback {
+        "mcp".to_string()
+    } else {
+        asked_surface.clone()
+    };
     let subject = args
         .get("subject")
         .and_then(|v| v.as_str())
@@ -5377,13 +7192,31 @@ fn self_check(root: &Path, args: &Value) -> Value {
         .map(|dt| dt.id)
         .collect();
     // 第二向（状态）：契约 mcp 面里桌面没实现的颗数
-    let mcp_ids: Vec<String> = contract.get("tools").and_then(|t| t.as_object())
-        .map(|m| m.iter().filter(|(_, v)| v.get("surfaces").and_then(|s| s.as_array()).map(|a| a.iter().any(|x| x.as_str() == Some("mcp"))).unwrap_or(false)).map(|(k, _)| k.clone()).collect())
+    let mcp_ids: Vec<String> = contract
+        .get("tools")
+        .and_then(|t| t.as_object())
+        .map(|m| {
+            m.iter()
+                .filter(|(_, v)| {
+                    v.get("surfaces")
+                        .and_then(|s| s.as_array())
+                        .map(|a| a.iter().any(|x| x.as_str() == Some("mcp")))
+                        .unwrap_or(false)
+                })
+                .map(|(k, _)| k.clone())
+                .collect()
+        })
         .unwrap_or_default();
-    let contract_mcp_off_desktop = mcp_ids.iter().filter(|id| !DESKTOP_TOOLS.iter().any(|dt| &dt.id == id)).count();
+    let contract_mcp_off_desktop = mcp_ids
+        .iter()
+        .filter(|id| !DESKTOP_TOOLS.iter().any(|dt| &dt.id == id))
+        .count();
     // 账段：当日全档
     let day = crate::audit::today();
-    let path = root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"));
+    let path = root
+        .join(".vv")
+        .join("audit")
+        .join(format!("trace-{day}.jsonl"));
     let raw = std::fs::read_to_string(&path).unwrap_or_default();
     let exists = std::fs::metadata(&path).is_ok();
     let mut total = 0usize;
@@ -5393,26 +7226,33 @@ fn self_check(root: &Path, args: &Value) -> Value {
         if line.trim().is_empty() {
             continue;
         }
-        let Ok(l) = serde_json::from_str::<Value>(line) else { continue };
+        let Ok(l) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
         // R184 口径：audit.roll 是记账行（扩展壳滚动标记），⛔ 混进调用统计与拒单名单
         if l.get("ref").and_then(|r| r.as_str()) == Some("audit.roll") {
             continue;
         }
         total += 1;
         let v = l.get("verdict").and_then(|v| v.as_str()).unwrap_or("(缺)");
-        *by_verdict.entry(v.to_string()).or_insert(json!(0)) = json!(by_verdict.get(v).and_then(|x| x.as_u64()).unwrap_or(0) + 1);
+        *by_verdict.entry(v.to_string()).or_insert(json!(0)) =
+            json!(by_verdict.get(v).and_then(|x| x.as_u64()).unwrap_or(0) + 1);
         if v != "auto" && v != "approved" {
             let mut row = json!({ "ts": l.get("ts"), "ref": l.get("ref"), "verdict": v, "subject": l.get("subject"), "channel": l.get("channel"), "traceId": l.get("traceId") });
             // note **条件在场**（台账移交④·E12 对账）：账行带 note 才带这颗键——扩展壳 wire 上 undefined 被
             // JSON.stringify 丢掉＝键缺席；旧形恒补 null＝同一张拒单行两壳两种脸。
-            if let Some(note) = l.get("note") { row["note"] = note.clone(); }
+            if let Some(note) = l.get("note") {
+                row["note"] = note.clone();
+            }
             denials.push(row);
         }
     }
     let denials: Vec<Value> = denials.split_off(denials.len().saturating_sub(5)); // 尾 5
     let mut findings: Vec<String> = Vec::new();
     for id in &registered_off_contract {
-        findings.push(format!("桌面注册表有 {id} 而契约 mcp 面不开＝闸②当场拒它（注册表在说谎）"));
+        findings.push(format!(
+            "桌面注册表有 {id} 而契约 mcp 面不开＝闸②当场拒它（注册表在说谎）"
+        ));
     }
     for r in &fold.rejects {
         findings.push(format!("工程 .vv/api.json：{r}"));
@@ -5423,13 +7263,17 @@ fn self_check(root: &Path, args: &Value) -> Value {
     // R434／#204：那份档**在场而读不动**是第三种下落——⛔ 让它只活在 `override.readError` 那一格里等有人点开。
     // 这一句进 findings 与 verdict＝agent 问自检时拿得到"你以为的收窄这轮没生效"，而不是一句"没那份档"。
     if let Some(re) = &fold.read_error {
-        findings.push(format!("工程 .vv/api.json 读不出来（{re}）＝这一枪按默认账走：工程写下的收窄不会生效"));
+        findings.push(format!(
+            "工程 .vv/api.json 读不出来（{re}）＝这一枪按默认账走：工程写下的收窄不会生效"
+        ));
     }
     if let Some(re) = &grants.read_error {
         findings.push(format!("授权档案 .vv/api.grants.json 读不出来（{re}）＝这一枪当作没有档案闸：工程写下的授权不会生效"));
     }
     if !exists {
-        findings.push("审计通道未开户（工程 .vv/audit/ 无当日档）＝调用不留账，事后无从查证".to_string());
+        findings.push(
+            "审计通道未开户（工程 .vv/audit/ 无当日档）＝调用不留账，事后无从查证".to_string(),
+        );
     }
     // 台账移交⑤：丢账维上桌——`channel_state` 的 lost/lastError（桌面一枪一行直写，建目录／开档／写行每失败一次恰丢一行）
     // 与扩展壳 toolsDomain.ts:1502/1512 同形同判：自检不念＝"账上少了⛔ 等于没发生过"被说成没事。
@@ -5437,25 +7281,51 @@ fn self_check(root: &Path, args: &Value) -> Value {
     let lost = ch["lost"].as_u64().unwrap_or(0);
     let last_error = ch["lastError"].clone();
     if lost > 0 {
-        findings.push(format!("审计丢账 {lost} 行（最近一次：{}）＝账上少了不等于没发生过",
-            last_error.as_str().unwrap_or("（原因串也没留下）")));
+        findings.push(format!(
+            "审计丢账 {lost} 行（最近一次：{}）＝账上少了不等于没发生过",
+            last_error.as_str().unwrap_or("（原因串也没留下）")
+        ));
     }
-    let verdict = if !registered_off_contract.is_empty() || !fold.rejects.is_empty() || !grants.notes.is_empty()
-        || fold.read_error.is_some() || grants.read_error.is_some() || !exists || lost > 0 { "attention" } else { "ready" };
+    let verdict = if !registered_off_contract.is_empty()
+        || !fold.rejects.is_empty()
+        || !grants.notes.is_empty()
+        || fold.read_error.is_some()
+        || grants.read_error.is_some()
+        || !exists
+        || lost > 0
+    {
+        "attention"
+    } else {
+        "ready"
+    };
     // 可选 probe：与 sys.describeTool 同一把尺（gates::probe），⛔ 第二遍判序
-    let probe_out = args.get("probe").and_then(|p| p.get("tool")).and_then(|x| x.as_str()).map(|tool| {
-        let dt = DESKTOP_TOOLS.iter().find(|d| d.id == tool);
-        // #135：类型那一维同判——预演与执行闸（handle_line）分家＝预演⛔ 能当证据。
-        let dt_properties: Option<Value> = dt.map(|d| (d.schema)().get("properties").cloned()).flatten();
-        let required: Vec<&str> = crate::gates::mcp_required(tool).iter().map(|s| s.as_str()).collect();
-        crate::gates::probe(&contract,
-            crate::gates::grant_allows(&grants, "agent", tool),
-            dt.is_some(),
-            &required,
-            dt_properties.as_ref(),
-            "agent", "mcp", false, tool,
-            args.get("probe").and_then(|p| p.get("args")))
-    });
+    let probe_out = args
+        .get("probe")
+        .and_then(|p| p.get("tool"))
+        .and_then(|x| x.as_str())
+        .map(|tool| {
+            let dt = DESKTOP_TOOLS.iter().find(|d| d.id == tool);
+            // #135：类型那一维同判——预演与执行闸（handle_line）分家＝预演⛔ 能当证据。
+            let dt_properties: Option<Value> = dt
+                .map(|d| (d.schema)().get("properties").cloned())
+                .flatten();
+            let required: Vec<&str> = crate::gates::mcp_required(tool)
+                .iter()
+                .map(|s| s.as_str())
+                .collect();
+            crate::gates::probe(
+                &contract,
+                crate::gates::grant_allows(&grants, "agent", tool),
+                dt.is_some(),
+                &required,
+                dt_properties.as_ref(),
+                "agent",
+                "mcp",
+                false,
+                tool,
+                args.get("probe").and_then(|p| p.get("args")),
+            )
+        });
     let mut out = json!({
         "shell": "desktop",
         "apiVersion": contract.get("apiVersion").cloned().unwrap_or(Value::Null),
@@ -5479,7 +7349,11 @@ fn self_check(root: &Path, args: &Value) -> Value {
     // 而旧形把 `Option` 直接塞进 `json!`＝没请求也交 `"probe": null`：一来两壳键集分家（扩展壳那侧整颗缺席），
     // 二来交出的值⛔ 是声明的那张卡（`probe:{id:string,…}` 里没说 null 合法）。⇒ 缺席改回**合法缺席**，
     // 在场的形状由那颗尺的"条件支在场时必是声明那一族"这一向钉住。
-    if let Some(p) = probe_out { out.as_object_mut().expect("self_check 的回包是对象").insert("probe".to_string(), p); }
+    if let Some(p) = probe_out {
+        out.as_object_mut()
+            .expect("self_check 的回包是对象")
+            .insert("probe".to_string(), p);
+    }
     out
 }
 
@@ -5487,39 +7361,69 @@ fn read_audit(root: &Path, args: &Value) -> Result<Value, (String, String)> {
     // R200／#138：这两颗数此前只活在 `.clamp(1, 200)` 的字面量串里＝一边改数另一边不会红
     //（本档 458 行记着那句"帽 500 与契约/扩展壳的 200 分家"就是这么来的）。
     // 名字与扩展壳 `toolsDomain.ts` 的 `AUDIT_LIMIT_DEFAULT`／`AUDIT_CAP` 逐字同名，等式由 tauriMirror ①-e 钉。
-    let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(AUDIT_LIMIT_DEFAULT).clamp(1, AUDIT_LIMIT_CAP) as usize;
+    let limit = args
+        .get("limit")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(AUDIT_LIMIT_DEFAULT)
+        .clamp(1, AUDIT_LIMIT_CAP) as usize;
     let raw_date = args.get("date").and_then(|v| v.as_str()).unwrap_or("");
     let day = if raw_date.is_empty() {
         audit::today()
     } else if raw_date.len() == 8 && raw_date.bytes().all(|b| b.is_ascii_digit()) {
         // 8 位纯数字归一成带连字符（与扩展壳同形：落盘名就是这一颗串直接拼出来的）
-        format!("{}-{}-{}", &raw_date[0..4], &raw_date[4..6], &raw_date[6..8])
+        format!(
+            "{}-{}-{}",
+            &raw_date[0..4],
+            &raw_date[4..6],
+            &raw_date[6..8]
+        )
     } else if raw_date.len() == 10
-        && raw_date.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() })
+        && raw_date.bytes().enumerate().all(|(i, b)| {
+            if i == 4 || i == 7 {
+                b == b'-'
+            } else {
+                b.is_ascii_digit()
+            }
+        })
     {
         raw_date.to_string()
     } else {
         return Err((
             "BAD_ARGS".into(),
-            errf("BAD_ARGS", format!("date 实参不合日档形状：{}；只收 YYYY-MM-DD 或 8 位纯数字（审计一日一档）", raw_date)),
+            errf(
+                "BAD_ARGS",
+                format!(
+                    "date 实参不合日档形状：{}；只收 YYYY-MM-DD 或 8 位纯数字（审计一日一档）",
+                    raw_date
+                ),
+            ),
         ));
     };
     let file = format!(".vv/audit/trace-{day}.jsonl");
-    let path = root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"));
+    let path = root
+        .join(".vv")
+        .join("audit")
+        .join(format!("trace-{day}.jsonl"));
     // RT-08⑤：读面也是「首次打开」——先迁移封档再读（⛔ 读旧文再验＝拿迁移前的字节当判据）。
     audit::ensure_sealed(root);
     let raw = match std::fs::read_to_string(&path) {
         Ok(s) => s,
         // integrity:null＝档不在场（⛔ 缺键——契约声明带 integrity、扩展壳无档时交 null；缺键＝
         // 同一颗工具两壳两种形状，差分台格六点名 keys.integrity）。
-        Err(_) => return Ok(json!({ "exists": false, "date": day, "total": 0, "lines": [], "file": file, "integrity": Value::Null })),
+        Err(_) => {
+            return Ok(
+                json!({ "exists": false, "date": day, "total": 0, "lines": [], "file": file, "integrity": Value::Null }),
+            )
+        }
     };
     // C6：上桌前先过完整性判（`audit::verify_day`——verified/legacy/bad 三分＋倒填日期整档 bad）；
     // bad 行⛔ 进 lines（账本⛔ 照单念伪件——盘上原档还在，取证走文件系统那条路）。
     let total = raw.lines().filter(|l| !l.trim().is_empty()).count();
     let (all, integrity) = audit::verify_day(root, &raw, &day);
     let served = all.len();
-    Ok(json!({ "exists": true, "date": day, "total": total, "lines": all.split_at(served.saturating_sub(limit)).1, "file": file, "integrity": integrity }))
+    Ok(
+        json!({ "exists": true, "date": day, "total": total, "lines": all.split_at(served.saturating_sub(limit)).1, "file": file, "integrity": integrity }),
+    )
 }
 
 // ────────────────────────────── 管道服务（windows；posix＝喊真话不起）──────────────────────────────
@@ -5559,11 +7463,18 @@ pub fn bridge_listening() -> bool {
 /// 归 setup 调方——`RootSource::NoProjectChosen` ⇒ 根本不调 ensure，扩展壳「无工作区文件夹」同义）。
 /// ⛔ 探活让位⛔ 在这颗里——那是起环时判的（他窗可能后到/先退），归 serve_loop。
 fn bridge_gate(root: &Path) -> Option<&'static str> {
-    if std::env::var_os("VV_MCP").map(|v| v == "off").unwrap_or(false) {
+    if std::env::var_os("VV_MCP")
+        .map(|v| v == "off")
+        .unwrap_or(false)
+    {
         return Some("env VV_MCP=off（台架）");
     }
     if crate::gates::effective(root)
-        .contract.get("surfacesGlobal").and_then(|g| g.get("mcp")).and_then(|v| v.as_bool()) == Some(false)
+        .contract
+        .get("surfacesGlobal")
+        .and_then(|g| g.get("mcp"))
+        .and_then(|v| v.as_bool())
+        == Some(false)
     {
         return Some("契约 mcp 关");
     }
@@ -5577,11 +7488,15 @@ fn claim_bridge(root: &Path) -> Option<u64> {
     let gate = bridge_gate(root);
     let mut cur = CUR.lock().unwrap();
     if gate.is_none() && cur.as_deref() == Some(root) {
-        return None;   // 幂等：同根在服务（读数面那颗不动）
+        return None; // 幂等：同根在服务（读数面那颗不动）
     }
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let old = cur.take();
-    *cur = if gate.is_none() { Some(root.to_path_buf()) } else { None };
+    *cur = if gate.is_none() {
+        Some(root.to_path_buf())
+    } else {
+        None
+    };
     *SKIPPED.lock().unwrap() = gate;
     // 读数面跟着换根走：新根第一客接上才再亮（⛔ 替还没接客的门报"在听"）；让位账由新根的环重判。
     LISTENING.store(false, Ordering::SeqCst);
@@ -5594,15 +7509,24 @@ fn claim_bridge(root: &Path) -> Option<u64> {
     if let Some(old_root) = old {
         let old_slash = old_root.to_string_lossy().to_string();
         // nonce 缺席＝桥根本没起过（fail-closed 那支）＝没有要戳的环
-        if let (Some(old_pipe), Some(old_inst)) = (pipe_name_live(&old_slash), pipe_name_for_instance(&old_slash, std::process::id())) {
+        if let (Some(old_pipe), Some(old_inst)) = (
+            pipe_name_live(&old_slash),
+            pipe_name_for_instance(&old_slash, std::process::id()),
+        ) {
             // R456：次数窗之外再加**硬时间预算**——单颗 probe 卡住（管道半开/权限抖动）时
             // 20×50ms 会被拖成无界等待；窗耗尽仍没戳醒＝把失败上账可见，⛔ 静默留旧环永挂。
-            let deadline = std::time::Instant::now() + std::time::Duration::from_millis(RETIRE_PROBE_BUDGET_MS);
+            let deadline = std::time::Instant::now()
+                + std::time::Duration::from_millis(RETIRE_PROBE_BUDGET_MS);
             let mut woken = false;
             for _ in 0..RETIRE_PROBE_ATTEMPTS {
                 // 双管同戳（RT-27①：实例环也阻塞在 ConnectNamedPipe，同一颗退役哨兵＝同一拍戳醒）
-                if win_pipe::probe_alive(&old_pipe) && win_pipe::probe_alive(&old_inst) { woken = true; break; }
-                if std::time::Instant::now() >= deadline { break; }
+                if win_pipe::probe_alive(&old_pipe) && win_pipe::probe_alive(&old_inst) {
+                    woken = true;
+                    break;
+                }
+                if std::time::Instant::now() >= deadline {
+                    break;
+                }
                 std::thread::sleep(std::time::Duration::from_millis(50));
             }
             if woken {
@@ -5624,9 +7548,13 @@ fn claim_bridge(root: &Path) -> Option<u64> {
 /// 起桥（setup 暖桥／swap 换根／run_agent 兜底三处同调；幂等键按根——同根重调＝空转）。
 /// 双开让位：扩展壳已在同一根管上服务＝探活命中就不起（一个工程一根管子，agent 连谁都是同一份闸与账）。
 pub fn ensure(root: PathBuf, app: AppHandle) {
-    let Some(gen) = claim_bridge(&root) else { return };
+    let Some(gen) = claim_bridge(&root) else {
+        return;
+    };
     if !cfg!(windows) {
-        eprintln!("[vv-mcp] 桌面桥的命名管道服务⛔ 跨平台实现（posix 构建＝桥缺席，§6 点验单在册）");
+        eprintln!(
+            "[vv-mcp] 桌面桥的命名管道服务⛔ 跨平台实现（posix 构建＝桥缺席，§6 点验单在册）"
+        );
         return;
     }
     std::thread::spawn(move || serve_loop(root, app, gen));
@@ -5638,7 +7566,9 @@ pub fn ensure(root: PathBuf, app: AppHandle) {
 /// dead_code 警告；非 windows 空臂随之整对摘（tests 里没有人不带 `#[cfg(windows)]` 调它）。
 #[cfg(all(test, windows))]
 pub(crate) fn ensure_with(root: PathBuf, factory: fn(PathBuf) -> Box<dyn BridgeHost + Send>) {
-    let Some(gen) = claim_bridge(&root) else { return };
+    let Some(gen) = claim_bridge(&root) else {
+        return;
+    };
     std::thread::spawn(move || serve_loop_generic(root, factory, gen));
 }
 
@@ -5671,16 +7601,50 @@ mod win_pipe {
 
     #[link(name = "kernel32")]
     extern "system" {
-        fn CreateNamedPipeW(lpname: *const u16, dwopenmode: u32, dwpipemode: u32, nmaxinstances: u32, noutbuffer: u32, ninbuffer: u32, ndefaulttimeout: u32, lpsecurityattributes: *const core::ffi::c_void) -> HANDLE;
+        fn CreateNamedPipeW(
+            lpname: *const u16,
+            dwopenmode: u32,
+            dwpipemode: u32,
+            nmaxinstances: u32,
+            noutbuffer: u32,
+            ninbuffer: u32,
+            ndefaulttimeout: u32,
+            lpsecurityattributes: *const core::ffi::c_void,
+        ) -> HANDLE;
         fn ConnectNamedPipe(handle: HANDLE, overlapped: *const core::ffi::c_void) -> i32;
-        fn CreateFileW(lpfilename: *const u16, desiredaccess: u32, sharemode: u32, securityattributes: *const core::ffi::c_void, creationdisposition: u32, flagsandattributes: u32, templatefile: HANDLE) -> HANDLE;
-        fn ReadFile(handle: HANDLE, buffer: *mut u8, nbytes: u32, read: *mut u32, overlapped: *const core::ffi::c_void) -> i32;
-        fn WriteFile(handle: HANDLE, buffer: *const u8, nbytes: u32, written: *mut u32, overlapped: *const core::ffi::c_void) -> i32;
+        fn CreateFileW(
+            lpfilename: *const u16,
+            desiredaccess: u32,
+            sharemode: u32,
+            securityattributes: *const core::ffi::c_void,
+            creationdisposition: u32,
+            flagsandattributes: u32,
+            templatefile: HANDLE,
+        ) -> HANDLE;
+        fn ReadFile(
+            handle: HANDLE,
+            buffer: *mut u8,
+            nbytes: u32,
+            read: *mut u32,
+            overlapped: *const core::ffi::c_void,
+        ) -> i32;
+        fn WriteFile(
+            handle: HANDLE,
+            buffer: *const u8,
+            nbytes: u32,
+            written: *mut u32,
+            overlapped: *const core::ffi::c_void,
+        ) -> i32;
         fn CloseHandle(handle: HANDLE) -> i32;
         fn GetLastError() -> u32;
         fn GetNamedPipeClientProcessId(pipe: HANDLE, clientprocessid: *mut u32) -> i32;
         fn OpenProcess(dwdesiredaccess: u32, binherithandle: i32, dwprocessid: u32) -> HANDLE;
-        fn QueryFullProcessImageNameW(hprocess: HANDLE, dwflags: u32, lpexename: *mut u16, lpdwsize: *mut u32) -> i32;
+        fn QueryFullProcessImageNameW(
+            hprocess: HANDLE,
+            dwflags: u32,
+            lpexename: *mut u16,
+            lpdwsize: *mut u32,
+        ) -> i32;
     }
 
     /// 调用方脸（本机信任域②）：pid →「进程文件名(pid N)」——审批卡回答「哪颗进程在请求」
@@ -5721,7 +7685,17 @@ mod win_pipe {
     /// 探活（双开让位）：客户端开管成功＝有服务；BUSY＝有服务但实例满，也算。
     pub fn probe_alive(pipe: &str) -> bool {
         let w = wide(pipe);
-        let h = unsafe { CreateFileW(w.as_ptr(), GENERIC_READ | GENERIC_WRITE, 0, ptr::null(), OPEN_EXISTING, 0, INVALID_HANDLE_VALUE) };
+        let h = unsafe {
+            CreateFileW(
+                w.as_ptr(),
+                GENERIC_READ | GENERIC_WRITE,
+                0,
+                ptr::null(),
+                OPEN_EXISTING,
+                0,
+                INVALID_HANDLE_VALUE,
+            )
+        };
         if h != INVALID_HANDLE_VALUE {
             unsafe { CloseHandle(h) };
             true
@@ -5768,7 +7742,11 @@ mod win_pipe {
         pub fn client_pid(&self) -> Option<u32> {
             let mut pid: u32 = 0;
             let ok = unsafe { GetNamedPipeClientProcessId(self.0, &mut pid) };
-            if ok == 0 || pid == 0 { None } else { Some(pid) }
+            if ok == 0 || pid == 0 {
+                None
+            } else {
+                Some(pid)
+            }
         }
     }
 
@@ -5787,7 +7765,15 @@ mod win_pipe {
         /// 读一段（byte 流：可能半行/多行——\n 分帧归调用方）。Err＝客走或断流。
         pub fn read_message(&self, buf: &mut [u8]) -> io::Result<usize> {
             let mut n: u32 = 0;
-            let ok = unsafe { ReadFile(self.0, buf.as_mut_ptr(), buf.len() as u32, &mut n, ptr::null()) };
+            let ok = unsafe {
+                ReadFile(
+                    self.0,
+                    buf.as_mut_ptr(),
+                    buf.len() as u32,
+                    &mut n,
+                    ptr::null(),
+                )
+            };
             if ok == 0 {
                 return Err(io::Error::last_os_error());
             }
@@ -5796,7 +7782,15 @@ mod win_pipe {
         /// 回一枪（回包＋换行一次写）。byte 流下客户端按 \n 收帧（mcp-server.cjs 的 indexOf('\n') 同形）。
         pub fn write_message(&self, data: &[u8]) -> io::Result<()> {
             let mut w: u32 = 0;
-            let ok = unsafe { WriteFile(self.0, data.as_ptr(), data.len() as u32, &mut w, ptr::null()) };
+            let ok = unsafe {
+                WriteFile(
+                    self.0,
+                    data.as_ptr(),
+                    data.len() as u32,
+                    &mut w,
+                    ptr::null(),
+                )
+            };
             if ok == 0 {
                 return Err(io::Error::last_os_error());
             }
@@ -5813,7 +7807,17 @@ mod win_pipe {
     impl Client {
         pub fn connect(pipe: &str) -> io::Result<Client> {
             let w = wide(pipe);
-            let h = unsafe { CreateFileW(w.as_ptr(), GENERIC_READ | GENERIC_WRITE, 0, ptr::null(), OPEN_EXISTING, 0, INVALID_HANDLE_VALUE) };
+            let h = unsafe {
+                CreateFileW(
+                    w.as_ptr(),
+                    GENERIC_READ | GENERIC_WRITE,
+                    0,
+                    ptr::null(),
+                    OPEN_EXISTING,
+                    0,
+                    INVALID_HANDLE_VALUE,
+                )
+            };
             if h == INVALID_HANDLE_VALUE {
                 return Err(io::Error::last_os_error());
             }
@@ -5831,8 +7835,14 @@ mod win_pipe {
 #[cfg(windows)]
 fn serve_loop(root: PathBuf, app: AppHandle, my_gen: u64) {
     let factory: std::sync::Arc<dyn Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync> =
-        std::sync::Arc::new(move |r| Box::new(TauriHost { app: app.clone(), root: r, caller: String::new() ,
-                instance_pipe: false }));
+        std::sync::Arc::new(move |r| {
+            Box::new(TauriHost {
+                app: app.clone(),
+                root: r,
+                caller: String::new(),
+                instance_pipe: false,
+            })
+        });
     serve_two_pipes(root, factory, my_gen);
 }
 
@@ -5855,18 +7865,31 @@ fn serve_two_pipes(
         pipe_name_for_instance(&root_slash, std::process::id()),
         pipe_name_live(&root_slash),
     ) else {
-        eprintln!("[vv-mcp] 管名 nonce 缺席（随机源拿不到）——桥不起（fail-closed，⛔ 可猜管名裸奔）");
+        eprintln!(
+            "[vv-mcp] 管名 nonce 缺席（随机源拿不到）——桥不起（fail-closed，⛔ 可猜管名裸奔）"
+        );
         return;
     };
     {
         let (r, f) = (root.clone(), factory.clone());
         std::thread::spawn(move || serve_one_pipe(r, inst_pipe, f, my_gen, false, None));
     }
-    serve_one_pipe(root, root_pipe, factory, my_gen, true, Some(pipe_name_for(&root_slash)));
+    serve_one_pipe(
+        root,
+        root_pipe,
+        factory,
+        my_gen,
+        true,
+        Some(pipe_name_for(&root_slash)),
+    );
 }
 
 #[cfg(windows)]
-fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync + 'static, my_gen: u64) {
+fn serve_loop_generic(
+    root: PathBuf,
+    make_host: impl Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync + 'static,
+    my_gen: u64,
+) {
     let factory: std::sync::Arc<dyn Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync> =
         std::sync::Arc::new(make_host);
     serve_two_pipes(root, factory, my_gen);
@@ -5897,11 +7920,15 @@ fn serve_one_pipe(
         }
         None
     };
-    if yield_if_busy && (win_pipe::probe_alive(&pipe)
-        || legacy_alias.as_deref().map(|a| win_pipe::probe_alive(a)).unwrap_or(false))
+    if yield_if_busy
+        && (win_pipe::probe_alive(&pipe)
+            || legacy_alias
+                .as_deref()
+                .map(|a| win_pipe::probe_alive(a))
+                .unwrap_or(false))
     {
         if alive() {
-            YIELDED.store(true, Ordering::Relaxed);   // 让位上账（桥上读数 sys.ping/getStatus 的 skipped 吃这颗）
+            YIELDED.store(true, Ordering::Relaxed); // 让位上账（桥上读数 sys.ping/getStatus 的 skipped 吃这颗）
             eprintln!("[vv-mcp] 管道已有活服务（扩展壳在服务这个工程？），桌面桥让位: {pipe}");
         }
         return;
@@ -5909,31 +7936,41 @@ fn serve_one_pipe(
     // 双缓冲：交接当前连接**之前**先备好下一实例——管上任何时刻都有等待者。
     // mcp-server.cjs 是一连接一枪（callPipe 每发新建），背靠背两枪之间若撞上"旧实例已交、新实例未建"
     // 的空窗，客户端吃到的是 231（全忙）——它没有重试逻辑，⛔ 拿交接窗口赌运气。
-    let Some(mut next) = fresh_instance(&pipe) else { return };
+    let Some(mut next) = fresh_instance(&pipe) else {
+        return;
+    };
     loop {
         if !alive() {
-            return;   // 换根退役：柄随 drop 收，管名不再有等待者
+            return; // 换根退役：柄随 drop 收，管名不再有等待者
         }
         if next.wait_connect().is_err() {
-            let Some(p) = fresh_instance(&pipe) else { return };
+            let Some(p) = fresh_instance(&pipe) else {
+                return;
+            };
             next = p;
             continue;
         }
         if !alive() {
-            return;   // 被戳醒的那一发（claim 的探活）＝退役信号，⛔ 当客接
+            return; // 被戳醒的那一发（claim 的探活）＝退役信号，⛔ 当客接
         }
         if yield_if_busy {
             LISTENING.store(true, Ordering::Relaxed);
         } else {
             LISTENING_INST.store(true, Ordering::Relaxed);
         }
-        let Some(fresh) = fresh_instance(&pipe) else { return };
+        let Some(fresh) = fresh_instance(&pipe) else {
+            return;
+        };
         // 先把新实例放进 next，换出已连接的旧实例——交接完成时管上已有等待者。
         let accepted = std::mem::replace(&mut next, fresh);
         // R456：全局并发帽。旧形每连接起一条线程且无上限 ⇒ 多连可无界涨线程/内存。
         // 到帽＝拒这一发（drop accepted 即断客户端），并如实记日志；计数由 permit 的 Drop 归还。
-        if LIVE_CONNS.fetch_update(Ordering::SeqCst, Ordering::SeqCst,
-            |n| (n < MAX_LIVE_CONNS).then_some(n + 1)).is_err() {
+        if LIVE_CONNS
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
+                (n < MAX_LIVE_CONNS).then_some(n + 1)
+            })
+            .is_err()
+        {
             eprintln!("[vv-mcp] 并发连接达帽 {MAX_LIVE_CONNS} ⇒ 拒这一发（⛔ 无界涨线程）");
             drop(accepted);
             continue;
@@ -5943,7 +7980,10 @@ fn serve_one_pipe(
         // 私有实例管才可能是本窗 agent；根管恒 false。标记必须先于 serve_conn，⛔ 让外部连接借面板同意。
         host.set_instance_pipe(!yield_if_busy);
         let rr = root.clone(); // move 闭包吞 root——每轮自己先拍一份
-        std::thread::spawn(move || { let _permit = permit; serve_conn(accepted, host, rr); });
+        std::thread::spawn(move || {
+            let _permit = permit;
+            serve_conn(accepted, host, rr);
+        });
     }
 }
 
@@ -5952,7 +7992,9 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
     // conns 进出各一笔（sys.ping/getStatus 的 bridge.conns 正本）——三条 return 路全靠 guard 兜，⛔ 手写三处减
     struct ConnGuard;
     impl Drop for ConnGuard {
-        fn drop(&mut self) { CONNS.fetch_sub(1, Ordering::Relaxed); }
+        fn drop(&mut self) {
+            CONNS.fetch_sub(1, Ordering::Relaxed);
+        }
     }
     CONNS.fetch_add(1, Ordering::Relaxed);
     let _guard = ConnGuard;
@@ -5968,8 +8010,8 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
     // 客挂 45s 无回包/无审计（那颗 BAD_REQUEST 永送不出＝红队实证）。丢弃模语义：超限后只扫 \n
     // （超限内容⛔ 进内存），见到 \n＝巨物终结＝回一颗诚实拒单＋出模——管道照活、后续枪照打。
     let mut overline = false;
-    let mut over_head: Vec<u8> = Vec::new();   // 帧头 ≤2KB（身份捞回：工整形参 {"id":N,…} 的 id 住在这）
-    let mut over_bytes: usize = 0;             // 预量累计（丢弃模里只记数，超帽内容照旧⛔ 进内存）
+    let mut over_head: Vec<u8> = Vec::new(); // 帧头 ≤2KB（身份捞回：工整形参 {"id":N,…} 的 id 住在这）
+    let mut over_bytes: usize = 0; // 预量累计（丢弃模里只记数，超帽内容照旧⛔ 进内存）
     loop {
         let n = match conn.read_message(&mut buf) {
             Ok(0) | Err(_) => return, // 客走/断流＝这实例退场（Drop 关把手；下一实例由 serve_loop 备好）
@@ -5984,7 +8026,8 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
             ($scan:expr, $base:expr, $head:expr) => {
                 match $scan.iter().position(|b| *b == b'\n') {
                     Some(pos) => {
-                        let reply = oversized_frame_refusal(&root, &$head, $base + pos + 1).to_string();
+                        let reply =
+                            oversized_frame_refusal(&root, &$head, $base + pos + 1).to_string();
                         if conn.write_message(format!("{reply}\n").as_bytes()).is_err() {
                             return;
                         }
@@ -6002,7 +8045,7 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
         }
         if overline {
             if !overline_out!(chunk, over_bytes, over_head) {
-                over_bytes += chunk.len();   // 整拍丢（巨物还没完）——数照记
+                over_bytes += chunk.len(); // 整拍丢（巨物还没完）——数照记
                 continue;
             }
             chunk = &[]; // 尾巴已进 pending，本拍喂空（take_lines 会把里面的完整行放出来）
@@ -6053,7 +8096,6 @@ fn serve_loop(_root: PathBuf, _app: AppHandle, _my_gen: u64) {}
 
 // ────────────────────────────── 测试 ──────────────────────────────
 
-
 /// C8（红队 2026-11-07 穿透⑧）：sys.exec 的 argsDigest 补**命令摘要**——2026-11-08 指挥拍板：
 /// **记摘要，不存全文**＝哈希（sha256 前 12，能核对是同一枪）＋首行命令名（taskkill/del/echo
 /// 认得出是哪一族）＋字节数；**全文⛔ 上账**（旧形 head:80 对 `echo SECRET>>…` 那族等于半还原内容——裁撤）。
@@ -6064,8 +8106,18 @@ fn exec_command_digest(args: &Value) -> Option<String> {
     let cmd = args.get("command")?.as_str()?;
     use sha2::Digest as _;
     let full = format!("{:x}", sha2::Sha256::digest(cmd.as_bytes()));
-    let name = cmd.lines().next().unwrap_or("").split_whitespace().next().unwrap_or("");
-    Some(format!("command=str:{}#sha256:{};name:{name}", cmd.len(), &full[..12]))
+    let name = cmd
+        .lines()
+        .next()
+        .unwrap_or("")
+        .split_whitespace()
+        .next()
+        .unwrap_or("");
+    Some(format!(
+        "command=str:{}#sha256:{};name:{name}",
+        cmd.len(),
+        &full[..12]
+    ))
 }
 
 /// R22（zcode-found 15 号档·超时收口）：到点收树——旧形只 kill cmd 本体＝cmd /C 起的孙辈
@@ -6074,7 +8126,10 @@ fn exec_command_digest(args: &Value) -> Option<String> {
 /// 两消费方一颗主人（sys.exec／sys.runTests）——⛔ 抄第二份＝漂移起手式（P5-7 同一条纪律）。
 #[cfg(windows)]
 fn kill_exec_tree(child: &mut std::process::Child, job: Option<&crate::process::JobGuard>) -> bool {
-    let tree_dead = match job { Some(j) => j.terminate_tree_and_wait(3000), None => false };
+    let tree_dead = match job {
+        Some(j) => j.terminate_tree_and_wait(3000),
+        None => false,
+    };
     let _ = child.kill();
     let _ = child.wait();
     tree_dead
@@ -6087,9 +8142,17 @@ fn kill_exec_tree(child: &mut std::process::Child, job: Option<&crate::process::
 /// 这一行只说得出"这一枪之前仓库在哪"，⛔ 还原（快照栈归 §10 另役），所以它进的是**审计账**而不是提示语。
 fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
     use std::io::Read;
-    let command = args.get("command").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let command = args
+        .get("command")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
     if command.is_empty() {
-        return Err(errf("BAD_ARGS", "sys.exec：command ⛔ 空（空串不跑，跑＝骗票）"));
+        return Err(errf(
+            "BAD_ARGS",
+            "sys.exec：command ⛔ 空（空串不跑，跑＝骗票）",
+        ));
     }
     // RT-08 浅防线（红队套件 2026-11-08 派单）：sys.exec 的命令⛔ 碰 `.vv/audit`、`.vv/tools` 与
     // `.vv/api`——账、工具册与接口面是审批通道的地基，agent 的 shell 没有写这三处的正当事由（读账走
@@ -6120,17 +8183,33 @@ fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
         c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
     let t0 = std::time::Instant::now();
-    let mut child = c.spawn().map_err(|e| errf("HANDLER_ERROR", &format!("sys.exec 起进程失败：{e}")))?;
+    let mut child = c
+        .spawn()
+        .map_err(|e| errf("HANDLER_ERROR", &format!("sys.exec 起进程失败：{e}")))?;
     // R22（zcode-found 15 号档·超时收口）：spawn 后整树挂 Job——到点只 kill cmd 本体的旧形＝
     // cmd /C 起的孙辈不在杀程，超时回包 timedOut 后子进程组继续跑。挂不上＝降保险丝
     // （超时退回 kill 本体），⛔ 为它否掉这一枪。
     #[cfg(windows)]
     let job = crate::process::assign_kill_on_close_job(&child).ok();
     // piped() 已设＝take 必 Some；expect 的失败面只在实现自欺时出现（那时当场响比静默好）
-    let mut so = child.stdout.take().expect("sys.exec：stdout 管道不在（piped 未生效？）");
-    let mut se = child.stderr.take().expect("sys.exec：stderr 管道不在（piped 未生效？）");
-    let h1 = std::thread::spawn(move || { let mut s = String::new(); let _ = so.read_to_string(&mut s); s });
-    let h2 = std::thread::spawn(move || { let mut s = String::new(); let _ = se.read_to_string(&mut s); s });
+    let mut so = child
+        .stdout
+        .take()
+        .expect("sys.exec：stdout 管道不在（piped 未生效？）");
+    let mut se = child
+        .stderr
+        .take()
+        .expect("sys.exec：stderr 管道不在（piped 未生效？）");
+    let h1 = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = so.read_to_string(&mut s);
+        s
+    });
+    let h2 = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = se.read_to_string(&mut s);
+        s
+    });
     let deadline = std::time::Duration::from_secs(120);
     let mut timed_out = false;
     let status = loop {
@@ -6140,24 +8219,38 @@ fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
                 if t0.elapsed() >= deadline {
                     // R22：整树收（孙辈在内）——kill_exec_tree 是 sys.exec／sys.runTests 两消费方的一颗主人
                     #[cfg(windows)]
-                    { let _ = kill_exec_tree(&mut child, job.as_ref()); }
+                    {
+                        let _ = kill_exec_tree(&mut child, job.as_ref());
+                    }
                     #[cfg(not(windows))]
-                    { let _ = child.kill(); let _ = child.wait(); }
-                    timed_out = true; break None;
+                    {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                    }
+                    timed_out = true;
+                    break None;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(50));
             }
-            Err(_) => { timed_out = false; break None; }
+            Err(_) => {
+                timed_out = false;
+                break None;
+            }
         }
     };
     let (out, errb) = (h1.join().unwrap_or_default(), h2.join().unwrap_or_default());
     let cap = |s: String| -> (String, bool) {
-        if s.chars().count() <= 8192 { return (s, false); }
+        if s.chars().count() <= 8192 {
+            return (s, false);
+        }
         let ch: Vec<char> = s.chars().collect();
         let dropped = ch.len() - 8192;
         let head: String = ch[..4096].iter().collect();
         let tailv: String = ch[ch.len() - 4096..].iter().collect();
-        (head + &format!("\n\n……（中间省略 {dropped} 字）……\n\n") + &tailv, true)
+        (
+            head + &format!("\n\n……（中间省略 {dropped} 字）……\n\n") + &tailv,
+            true,
+        )
     };
     let (stdout, tr1) = cap(out);
     let (tail, tr2) = cap(errb);
@@ -6183,13 +8276,28 @@ fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
 /// 字与 sys.exec 同纪律。
 fn run_tests(root: &Path, args: &Value) -> Result<Value, String> {
     use std::io::Read;
-    let suite = args.get("suite").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let suite = args
+        .get("suite")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
     if suite != "vitest" && suite != "cargo" {
-        return Err(errf("BAD_ARGS", "sys.runTests：suite 只认 vitest／cargo（枚举两支，不自由命令——要 shell 找 sys.exec）"));
+        return Err(errf(
+            "BAD_ARGS",
+            "sys.runTests：suite 只认 vitest／cargo（枚举两支，不自由命令——要 shell 找 sys.exec）",
+        ));
     }
-    let filter = args.get("filter").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let filter = args
+        .get("filter")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
     if !filter.is_empty() {
-        let charset_ok = filter.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | ':' | '.' | '/' | ' '));
+        let charset_ok = filter
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | ':' | '.' | '/' | ' '));
         let dash_ok = !filter.starts_with('-') && !filter.split(' ').any(|t| t.starts_with('-'));
         if !charset_ok || !dash_ok {
             return Err(errf("BAD_ARGS", "sys.runTests：filter 只认字母/数字/_-:./ 与空格，且任何分词都⛔ 以 - 开头（防旗注入）"));
@@ -6199,16 +8307,33 @@ fn run_tests(root: &Path, args: &Value) -> Result<Value, String> {
             return Err(errf("BAD_REQUEST", "sys.runTests：filter 碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册与接口面是审批通道的地基（RT-08 同款浅防线），⛔ 碰这三处"));
         }
     }
-    let cwd = if suite == "cargo" { root.join("src-tauri") } else { root.to_path_buf() };
+    let cwd = if suite == "cargo" {
+        root.join("src-tauri")
+    } else {
+        root.to_path_buf()
+    };
     if suite == "cargo" {
         if !cwd.join("Cargo.toml").is_file() {
-            return Err(errf("BAD_REQUEST", "sys.runTests：src-tauri 无 Cargo.toml（无测试面）"));
+            return Err(errf(
+                "BAD_REQUEST",
+                "sys.runTests：src-tauri 无 Cargo.toml（无测试面）",
+            ));
         }
     } else if !cwd.join("package.json").is_file() {
-        return Err(errf("BAD_REQUEST", "sys.runTests：工程根无 package.json（无测试面）"));
+        return Err(errf(
+            "BAD_REQUEST",
+            "sys.runTests：工程根无 package.json（无测试面）",
+        ));
     }
-    let mut line = if suite == "cargo" { "cargo test".to_string() } else { "pnpm test".to_string() };
-    if !filter.is_empty() { line.push(' '); line.push_str(&filter); }
+    let mut line = if suite == "cargo" {
+        "cargo test".to_string()
+    } else {
+        "pnpm test".to_string()
+    };
+    if !filter.is_empty() {
+        line.push(' ');
+        line.push_str(&filter);
+    }
     let mut c = std::process::Command::new("cmd");
     c.args(["/C", &line])
         .current_dir(&cwd)
@@ -6220,15 +8345,34 @@ fn run_tests(root: &Path, args: &Value) -> Result<Value, String> {
         c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
     let t0 = std::time::Instant::now();
-    let mut child = c.spawn().map_err(|e| errf("HANDLER_ERROR", &format!("sys.runTests 起进程失败（pnpm/cargo 在不在 PATH？）：{e}")))?;
+    let mut child = c.spawn().map_err(|e| {
+        errf(
+            "HANDLER_ERROR",
+            &format!("sys.runTests 起进程失败（pnpm/cargo 在不在 PATH？）：{e}"),
+        )
+    })?;
     // R22（zcode-found 15 号档·超时收口）：同 sys.exec——spawn 后整树挂 Job，超时整树收
     // （pnpm.cmd→node→vitest worker 一整链孙辈在内）；挂不上＝降保险丝，⛔ 为它否掉这一枪。
     #[cfg(windows)]
     let job = crate::process::assign_kill_on_close_job(&child).ok();
-    let mut so = child.stdout.take().expect("sys.runTests：stdout 管道不在（piped 未生效？）");
-    let mut se = child.stderr.take().expect("sys.runTests：stderr 管道不在（piped 未生效？）");
-    let h1 = std::thread::spawn(move || { let mut s = String::new(); let _ = so.read_to_string(&mut s); s });
-    let h2 = std::thread::spawn(move || { let mut s = String::new(); let _ = se.read_to_string(&mut s); s });
+    let mut so = child
+        .stdout
+        .take()
+        .expect("sys.runTests：stdout 管道不在（piped 未生效？）");
+    let mut se = child
+        .stderr
+        .take()
+        .expect("sys.runTests：stderr 管道不在（piped 未生效？）");
+    let h1 = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = so.read_to_string(&mut s);
+        s
+    });
+    let h2 = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = se.read_to_string(&mut s);
+        s
+    });
     let deadline = std::time::Duration::from_secs(300);
     let mut timed_out = false;
     let status = loop {
@@ -6238,24 +8382,38 @@ fn run_tests(root: &Path, args: &Value) -> Result<Value, String> {
                 if t0.elapsed() >= deadline {
                     // R22：整树收（孙辈在内）——与 sys.exec 同一颗主人
                     #[cfg(windows)]
-                    { let _ = kill_exec_tree(&mut child, job.as_ref()); }
+                    {
+                        let _ = kill_exec_tree(&mut child, job.as_ref());
+                    }
                     #[cfg(not(windows))]
-                    { let _ = child.kill(); let _ = child.wait(); }
-                    timed_out = true; break None;
+                    {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                    }
+                    timed_out = true;
+                    break None;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(50));
             }
-            Err(_) => { timed_out = false; break None; }
+            Err(_) => {
+                timed_out = false;
+                break None;
+            }
         }
     };
     let (out, errb) = (h1.join().unwrap_or_default(), h2.join().unwrap_or_default());
     let cap = |s: String| -> (String, bool) {
-        if s.chars().count() <= 8192 { return (s, false); }
+        if s.chars().count() <= 8192 {
+            return (s, false);
+        }
         let ch: Vec<char> = s.chars().collect();
         let dropped = ch.len() - 8192;
         let head: String = ch[..4096].iter().collect();
         let tailv: String = ch[ch.len() - 4096..].iter().collect();
-        (head + &format!("\n\n……（中间省略 {dropped} 字）……\n\n") + &tailv, true)
+        (
+            head + &format!("\n\n……（中间省略 {dropped} 字）……\n\n") + &tailv,
+            true,
+        )
     };
     let (stdout, tr1) = cap(out);
     let (tail, tr2) = cap(errb);
@@ -6283,8 +8441,16 @@ struct RollbackFacts {
 /// 与 `GRANTS_FAIL_OPEN_TAIL`／`approvalFacts` 同一族病）。
 fn render_rollback(f: &RollbackFacts) -> String {
     // 空串 sha 也一律 unknown（夹具 `_形状规矩` 那条；TS 主人 `r.head || 'unknown'` 同口径）
-    let head = f.head.as_deref().filter(|s| !s.is_empty()).unwrap_or("unknown");
-    let dirty = match f.dirty { Some(true) => "true", Some(false) => "false", None => "unknown" };
+    let head = f
+        .head
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .unwrap_or("unknown");
+    let dirty = match f.dirty {
+        Some(true) => "true",
+        Some(false) => "false",
+        None => "unknown",
+    };
     let mut why = String::new();
     if let Some(w) = f.why.as_deref().filter(|s| !s.is_empty()) {
         // 账本一行＝一条记录：换行连续段压成一颗空格（TS 的 `/[\r\n]+/g` 同法），帽 60 **码点**
@@ -6293,8 +8459,14 @@ fn render_rollback(f: &RollbackFacts) -> String {
         let mut in_nl = false;
         for ch in w.chars() {
             if ch == '\r' || ch == '\n' {
-                if !in_nl { flat.push(' '); in_nl = true; }
-            } else { in_nl = false; flat.push(ch); }
+                if !in_nl {
+                    flat.push(' ');
+                    in_nl = true;
+                }
+            } else {
+                in_nl = false;
+                flat.push(ch);
+            }
         }
         let cut: String = flat.chars().take(60).collect();
         why = format!(" why={cut}");
@@ -6318,10 +8490,24 @@ fn git_probe(root: &Path, args: &[&'static str], budget_ms: u64) -> Result<Strin
         c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW（同一句老规矩：⛔ 弹黑窗）
     }
     let mut child = c.spawn().map_err(|e| format!("spawn git 失败：{e}"))?;
-    let mut so = child.stdout.take().expect("git_probe：stdout 管道不在（piped 未生效？）");
-    let mut se = child.stderr.take().expect("git_probe：stderr 管道不在（piped 未生效？）");
-    let h1 = std::thread::spawn(move || { let mut s = String::new(); let _ = so.read_to_string(&mut s); s });
-    let h2 = std::thread::spawn(move || { let mut s = String::new(); let _ = se.read_to_string(&mut s); s });
+    let mut so = child
+        .stdout
+        .take()
+        .expect("git_probe：stdout 管道不在（piped 未生效？）");
+    let mut se = child
+        .stderr
+        .take()
+        .expect("git_probe：stderr 管道不在（piped 未生效？）");
+    let h1 = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = so.read_to_string(&mut s);
+        s
+    });
+    let h2 = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = se.read_to_string(&mut s);
+        s
+    });
     let t0 = std::time::Instant::now();
     let code = loop {
         match child.try_wait() {
@@ -6365,18 +8551,32 @@ fn probe_rollback(root: &Path) -> RollbackFacts {
     let dirty_p = std::thread::spawn(move || git_probe(&r2, &["status", "--porcelain"], BUDGET_MS));
     let mut f = RollbackFacts::default();
     let mut whys: Vec<String> = Vec::new();
-    match head_p.join().unwrap_or_else(|_| Err("rev-parse 线程炸了".into())) {
+    match head_p
+        .join()
+        .unwrap_or_else(|_| Err("rev-parse 线程炸了".into()))
+    {
         Ok(out) => {
             let sha = out.trim().to_string();
-            if sha.is_empty() { whys.push("rev-parse: 空输出".into()); } else { f.head = Some(sha); }
+            if sha.is_empty() {
+                whys.push("rev-parse: 空输出".into());
+            } else {
+                f.head = Some(sha);
+            }
         }
         Err(e) => whys.push(format!("rev-parse: {e}")),
     }
-    match dirty_p.join().unwrap_or_else(|_| Err("status 线程炸了".into())) {
+    match dirty_p
+        .join()
+        .unwrap_or_else(|_| Err("status 线程炸了".into()))
+    {
         Ok(out) => f.dirty = Some(!out.trim().is_empty()),
         Err(e) => whys.push(format!("status: {e}")),
     }
-    f.why = if whys.is_empty() { None } else { Some(whys.join(" | ")) };
+    f.why = if whys.is_empty() {
+        None
+    } else {
+        Some(whys.join(" | "))
+    };
     f
 }
 
@@ -6384,11 +8584,20 @@ fn probe_rollback(root: &Path) -> RollbackFacts {
 /// "这一枪没记回退点"本身就是要看得见的事实（TS 同名那颗 `rollbackNoteOf` 同规则）。
 fn rollback_note_of(v: &Value) -> Option<String> {
     let raw = v.get("rollback")?;
-    if !raw.is_object() { return None; }
+    if !raw.is_object() {
+        return None;
+    }
     Some(render_rollback(&RollbackFacts {
-        head: raw.get("head").and_then(|s| s.as_str()).filter(|s| !s.is_empty()).map(|s| s.to_string()),
+        head: raw
+            .get("head")
+            .and_then(|s| s.as_str())
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string()),
         dirty: raw.get("dirty").and_then(|d| d.as_bool()),
-        why: raw.get("why").and_then(|w| w.as_str()).map(|s| s.to_string()),
+        why: raw
+            .get("why")
+            .and_then(|w| w.as_str())
+            .map(|s| s.to_string()),
     }))
 }
 
@@ -6398,17 +8607,27 @@ fn rollback_note_of(v: &Value) -> Option<String> {
 fn target_note_of(v: &Value, root: &Path) -> Option<String> {
     let mut paths: Vec<String> = Vec::new();
     if let Some(u) = v.get("uri").and_then(|x| x.as_str()) {
-        if !u.is_empty() { paths.push(u.to_string()); }
+        if !u.is_empty() {
+            paths.push(u.to_string());
+        }
     }
     if let Some(arr) = v.get("written").and_then(|x| x.as_array()) {
         for w in arr {
             if let Some(s) = w.as_str() {
-                if !s.is_empty() { paths.push(s.to_string()); }
+                if !s.is_empty() {
+                    paths.push(s.to_string());
+                }
             }
         }
     }
-    if paths.is_empty() { return None; }
-    let rootn = root.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_string();
+    if paths.is_empty() {
+        return None;
+    }
+    let rootn = root
+        .to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_string();
     let rel = |p: &str| -> String {
         let n = p.replace('\\', "/");
         let pre = format!("{rootn}/");
@@ -6417,13 +8636,15 @@ fn target_note_of(v: &Value, root: &Path) -> Option<String> {
         }
         n
     };
-    Some(format!("目标：{}", paths.iter().map(|p| rel(p)).collect::<Vec<_>>().join("；")))
+    Some(format!(
+        "目标：{}",
+        paths.iter().map(|p| rel(p)).collect::<Vec<_>>().join("；")
+    ))
 }
 #[cfg(test)]
 #[path = "mcpserver.test.rs"]
-mod tests;   // 测试体迁 `mcpserver.test.rs`（rustProd ③ 的 0.5 帽被 ~4.6k 行测试质量压穿——剥蚀哨兵变结构信号；
-             // mod 名不变＝`super::*` 与 cargo 颗名 mcpserver::tests::* 全不漂；`.test.` 命名入 writeSites 的测试档豁免）
+mod tests; // 测试体迁 `mcpserver.test.rs`（rustProd ③ 的 0.5 帽被 ~4.6k 行测试质量压穿——剥蚀哨兵变结构信号；
+           // mod 名不变＝`super::*` 与 cargo 颗名 mcpserver::tests::* 全不漂；`.test.` 命名入 writeSites 的测试档豁免）
 #[cfg(test)]
 #[path = "p98-compile-sandbox-mcp.test.rs"]
 mod p98_compile_sandbox_mcp_tests;
-

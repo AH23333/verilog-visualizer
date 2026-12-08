@@ -93,7 +93,8 @@ describe('「标 B 却数 UTF-16」那一族（#170・单位只许一颗主人�
     expect(bridge, '那句"单行超 NB 帽"又数单位').toContain('utf8Bytes(line) > MAX_LINE');
     expect(bridge, '分帧主人没了＝中文正文又被两块写切开').toContain('frameLines(state, chunk)');
     const editors = stripComments(read('extension/src/customEditors.ts'), 'ts');
-    expect((editors.match(/bytes: utf8Bytes\(content\)/g) ?? []).length, '账上那颗 bytes 又数单位（桌面记的是字节）').toBe(2);
+    // 三处写盘回执：edit、saveCustomDocument(As)、doc:save（扩展壳关闭守卫/换档前保存）。
+    expect((editors.match(/bytes: utf8Bytes\(content\)/g) ?? []).length, '账上那颗 bytes 又数单位（桌面记的是字节）').toBe(3);
     expect((domain.match(/bytes: raw\.byteLength/g) ?? []).length, 'res.parseFile 的 bytes 又不报盘上那颗数').toBe(2);
     const rust = stripComments(rustProdDomain(read('src-tauri/src/mcpserver.rs')), 'rust');
     expect(rust, '桌面分帧又回到按块解码').toContain('take_lines(&mut pending, chunk)');

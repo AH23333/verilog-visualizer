@@ -178,19 +178,30 @@ export function useHostCompile() {
         setYosysLog((prev) => prev + '\n' + t('[yosysOptions] 只接受 -D 名[=值] 定义，已忽略：{list}', { list: result.yosysOptionsIgnored.join('  ') }) + '\n');
       }
       hostFire('Failed to append output', (h) => h.appendOutput(result.yosysLog));
+      // 2026-12-08 真机：AI 编到 `microcomputer/microcomputer/microcpu.v` 的空壳
+      // （module 只有注释掉的端口）⇒ yosys 成功、modules 非空、画布一片空白，用户只看到
+      // “编译成功但什么都没有”。器件数为 0 ＝ 这颗顶层没有任何可画的东西，必须留一条
+      // 可见诊断（不是 error，编译本身没失败；但足以解释空图）。
+      const deviceCount = Object.keys((result.circuitJson as { devices?: Record<string, unknown> }).devices ?? {}).length;
+      const emptyProblems: ProblemItem[] = deviceCount === 0
+        ? [{
+            fileName: entryName, line: null, severity: 'warning' as const,
+            message: t('编译完成但电路为空：顶层 {top} 没有任何器件或端口。常见原因：编到了同名嵌套的空壳文件（如 a/a/x.v），或源码只有空模块。请核对入口 {entry}。', { top: topModule || entryName, entry: entryName }),
+          }]
+        : [];
       if (result.netConflicts?.length) {
         // 多驱动冲突：已剥掉多余驱动照常出图，但必须说出来（行号给不出就 null）
         const parsed: ProblemItem[] = result.netConflicts.map((c) => ({
           fileName: c.module, line: null, severity: 'warning' as const,
           message: t('net「{net}」有 {count} 个驱动（{list}），已保留 {keep}，其余驱动未画入', { net: String(c.net ?? ''), count: c.drivers.length, list: c.drivers.join(' + '), keep: String(c.drivers[0] ?? '') }),
         }));
-        setProblems(parsed);
-        hostFire('Failed to publish problems', (h) => h.publishProblems(parsed));
+        setProblems([...parsed, ...emptyProblems]);
+        hostFire('Failed to publish problems', (h) => h.publishProblems([...parsed, ...emptyProblems]));
       } else {
-        setProblems([]);
+        setProblems(emptyProblems);
         // R160（批1问题K）：⛔ 只清本地 state——上送空清单才会踢宿主 diag().clear()，
         //   否则上一轮编译的错误永远挂在 Problems（真机实锤：画布已出新图，面板仍挂旧错）。
-        hostFire('Failed to publish problems', (h) => h.publishProblems([]));
+        hostFire('Failed to publish problems', (h) => h.publishProblems(emptyProblems));
       }
       setCompiling(false);
     } catch (err: any) {

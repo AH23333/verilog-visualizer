@@ -61,6 +61,7 @@ import {
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { MarkdownTextPrimitive, memoizeMarkdownComponents } from '@assistant-ui/react-markdown';
+import remarkGfm from 'remark-gfm';
 import { agentSessionId, getAgentHost, onAgentEvent, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
 import { errorLine, approvalPointerLine, doneFailureLine } from './agentEventLines';   // F22：两脸共用翻译件
 import { errorText } from './errorText';
@@ -319,6 +320,8 @@ export async function* agentAdapterRun(
     const parts: ChatPart[] = [];
     let settled = false;
     let dirty = false;
+    // 56-1：done 的失败终态要独立于后端是否附带 message——exitCode 是唯一事实源。
+    let finalExitCode: number | null = null;
     // 2026-11-07 块二：轮次死亡旗——settled/abort 之后**晚到的事件一律不收**（垂死进程/管道缓冲里的
     // 迟发 tool_use 落进共享 parts＝没人再折它＝新僵尸卡「运行中…」永远挂屏上，① 复跑实锤）。
     let dead = false;
@@ -399,6 +402,7 @@ export async function* agentAdapterRun(
             return;
           }
           applyAgentEvent(parts, e);
+          if (e.type === 'done') finalExitCode = typeof e.exitCode === 'number' ? e.exitCode : 1;
           pairInlineApprovals();
           // F9：带 approvalId 的审批问询＝流内刚推的那行指路线入账（落位＝parts 尾——applyAgentEvent
           // approval 臂只推这一块）。没 id（旧臂）＝内联卡都没有、也无结算可等，不入账。
@@ -487,7 +491,10 @@ export async function* agentAdapterRun(
     offApprovalSettled();   // F9：轮次收口＝结算订阅退订（迟到结算不翻已存档的指路线——residual 在档）
     offInlineApprovals();
     controller.release(abortSignal);
-    yield { content: [...parts], status: { type: 'complete', reason: 'stop' } };
+    // 56-1：失败轮⛔ 标成 complete；exitCode 缺席按失败算（后端只发 done 不带码时不能装成功）。
+    yield finalExitCode === null || finalExitCode === 0
+      ? { content: [...parts], status: { type: 'complete', reason: 'stop' } }
+      : { content: [...parts], status: { type: 'incomplete', reason: 'error' } };
 }
 
 /** 薄壳：assistant-ui 的 useLocalRuntime 只认 ChatModelAdapter 面。 */
@@ -814,12 +821,20 @@ const markdownComponents = memoizeMarkdownComponents({
   pre: (p) => (
     <pre {...p} style={{ background: 'var(--ide-input)', padding: 8, borderRadius: 6, overflowX: 'auto', fontSize: 12, margin: '4px 0' }} />
   ),
-  table: (p) => <table {...p} style={{ borderCollapse: 'collapse', margin: '4px 0' }} />,
+  table: (p) => (
+    <div style={{ overflowX: 'auto', maxWidth: '100%', margin: '4px 0' }}>
+      <table {...p} style={{ borderCollapse: 'collapse', minWidth: '100%' }} />
+    </div>
+  ),
   th: (p) => <th {...p} style={{ border: '1px solid var(--ide-border-strong)', padding: '2px 6px' }} />,
   td: (p) => <td {...p} style={{ border: '1px solid var(--ide-border-strong)', padding: '2px 6px' }} />,
 });
 /** 容器参同 F23：恒定身份（旧形每拍新对象＝同样的浅比失败面）。 */
 const markdownContainerProps: { style: React.CSSProperties } = { style: { fontSize: 12.5, lineHeight: 1.55, overflowWrap: 'anywhere', margin: 0 } };
+/** GFM 表格/删除线/任务列表等扩展语法：react-markdown 默认只吃 CommonMark，
+ *  不挂 remark-gfm 时 `| a | b |` 会落成普通段落，表格永远不生成 `<table>`。
+ *  数组同样保持模块级恒定身份，避免流式每拍重建插件列表。 */
+const markdownRemarkPlugins = [remarkGfm];
 
 /** 流式 markdown（@assistant-ui/react-markdown 的现成件——⛔ 手搓渲染器）。窄栏排版：标题降两档、
  *  代码块/表格在 300px 里横向滚；smooth 关掉＝到什么渲染什么（动画美化不冒充事件流）；
@@ -829,6 +844,7 @@ function MarkdownText() {
     <MarkdownTextPrimitive
       smooth={false}
       preprocess={stripLegacyAssistantPreamble}
+      remarkPlugins={markdownRemarkPlugins}
       containerProps={markdownContainerProps}
       components={markdownComponents}
     />

@@ -55,6 +55,11 @@ export class VvCircuitDocument implements vscode.CustomDocument {
    *  pushEdit 置位、save/saveAs/revert 清零；backup ⛔ 清（热退出备份≠保存）。 */
   isDirty = false;
 
+  /** 正文版本：与桌面 `doc_revision` 同语义——开档/外部重载前进一步，普通编辑不前进。
+   *  `saved` 回执带它，画布据此把回执与当前文档对上（扩展壳旧形没这颗键，DocApp 把版本
+   *  永远当 0，VS Code 里保存后脏标摘不掉）。 */
+  revision = 0;
+
   constructor(readonly uri: vscode.Uri, public content: string) { }
 
   /** webview 推来的最新全量序列化（宿主⛔ 主动写盘——落盘只发生在 save/backup） */
@@ -120,6 +125,7 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
         docName: relName(projectRoot(this._context), document.uri),
         content: document.content,
         siblings: await this._siblings(document.uri),
+        revision: document.revision,
       });
     };
 
@@ -170,6 +176,43 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
         auditToolCall(this._context, { ref: 'doc:edit', subject: 'ui', channel: 'doc', verdict: 'auto', ms: 0, args: { bytes: utf8Bytes(content) } });
         // 沙盒层次树跟随：编辑改变子电路实例集合时上报（trees.ts 的 activeSandboxDoc）
         setActiveSandboxDoc(relName(projectRoot(this._context), document.uri), subcircuitsOf(content));
+        return;
+      }
+      // UI-PENDING-61-2：关闭守卫/换档前的「把最新正文交给宿主并等回执」。
+      // `edit` 在扩展壳只标脏（VS Code 的 Ctrl+S 契约），不能当保存用；本臂当场写盘并回
+      // `saved`（带 revision＋bytes），DocApp 才敢摘掉 tab 的 ● 并允许关闭。
+      if (msg.vvh === 'doc' && msg.op === 'save') {
+        if (typeof msg.content !== 'string') {
+          const why = 'doc:save 信封没带正文（content 缺或不是字符串），已保留盘上那份';
+          void document.pushToWebview({ vvh: 'doc', op: 'editRefused', refused: 'save', reason: 'missingContent', why });
+          auditToolCall(this._context, { ref: 'doc:save', subject: 'ui', channel: 'doc', verdict: verdictFor('BAD_ARGS') as AuditVerdict, ms: 0, args: { reason: 'missingContent' }, note: why });
+          return;
+        }
+        await refreshApiContract(this._context);
+        if (!channelOpen('doc')) {
+          const why = '.vv/api.json → surfacesGlobal.doc=false';
+          void document.pushToWebview({ vvh: 'doc', op: 'editRefused', refused: 'save', reason: 'surfaceDenied', why });
+          auditToolCall(this._context, { ref: 'doc:save', subject: 'ui', channel: 'doc', verdict: 'surface-denied', ms: 0, args: { bytes: utf8Bytes(msg.content) }, note: why });
+          return;
+        }
+        const content = msg.content;
+        const t0 = Date.now();
+        try {
+          await writeWithSnapshotFs(document.uri, new TextEncoder().encode(content));
+          document.content = content;
+          document.isDirty = false;
+          const bytes = utf8Bytes(content);
+          await document.pushToWebview({
+            vvh: 'doc', op: 'saved',
+            docName: relName(projectRoot(this._context), document.uri),
+            revision: document.revision, bytes,
+          });
+          auditToolCall(this._context, { ref: 'doc:save', subject: 'ui', channel: 'doc', verdict: 'auto', ms: Date.now() - t0, args: { bytes } });
+        } catch (e) {
+          const why = String(e instanceof Error ? e.message : e);
+          void document.pushToWebview({ vvh: 'doc', op: 'editRefused', refused: 'save', reason: 'writeFailed', why });
+          auditToolCall(this._context, { ref: 'doc:save', subject: 'ui', channel: 'doc', verdict: 'error', ms: Date.now() - t0, args: { bytes: utf8Bytes(content) }, note: why });
+        }
         return;
       }
       // R146 绑定完整性：画布提示条「写全配置」交来**实解真相**（autoHits pairs），
@@ -255,11 +298,23 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
   async saveCustomDocument(document: VvCircuitDocument, _token: vscode.CancellationToken): Promise<void> {
     await writeWithSnapshotFs(document.uri, new TextEncoder().encode(document.content));   // R280／#179 画布 Cmd-S
     document.isDirty = false;   // X19：真落了盘才算干净
+    // UI-PENDING-61-2：Ctrl+S 也要有回执——否则 DocApp 的 ● 永远摘不掉；
+    // 同 revision＋同字节数才认（画布侧已按当前字节数二次校验，保存途中再画一笔不会误清）。
+    await document.pushToWebview({
+      vvh: 'doc', op: 'saved',
+      docName: relName(projectRoot(this._context), document.uri),
+      revision: document.revision, bytes: utf8Bytes(document.content),
+    });
   }
 
   async saveCustomDocumentAs(document: VvCircuitDocument, destination: vscode.Uri, _token: vscode.CancellationToken): Promise<void> {
     await writeWithSnapshotFs(destination, new TextEncoder().encode(document.content));   // R280／#179 画布另存
     document.isDirty = false;   // X19：另存也是一次真落盘
+    await document.pushToWebview({
+      vvh: 'doc', op: 'saved',
+      docName: relName(projectRoot(this._context), document.uri),
+      revision: document.revision, bytes: utf8Bytes(document.content),
+    });
   }
 
   async revertCustomDocument(document: VvCircuitDocument, _token: vscode.CancellationToken): Promise<void> {
@@ -298,10 +353,12 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
 export async function revertDocFromDisk(context: vscode.ExtensionContext, doc: VvCircuitDocument): Promise<void> {
   doc.content = await readText(doc.uri);
   doc.isDirty = false;   // X19：revert＝回到盘上那份＝干净
+  doc.revision += 1;     // 盘上正文换代——旧画布的 baseRevision 从此对不上
   await doc.pushToWebview({
     vvh: 'doc', op: 'revert',
     docName: relName(projectRoot(context), doc.uri),
     content: doc.content,
+    revision: doc.revision,
     siblings: await siblingsOf(context, doc.uri),
   });
 }
