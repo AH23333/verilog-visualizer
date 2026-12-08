@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RELEASES_LIST_URL, checkForUpdates, compareSemver, parseTag, pickLineRelease } from '../../src/lib/updateCheck';
+import { RELEASES_LIST_URL, RELEASES_MANIFEST_URL, checkForUpdates, compareSemver, parseTag, pickLineRelease } from '../../src/lib/updateCheck';
 import { checkExtensionUpdate } from '../../extension/src/updateCheckExt';
 
 /** 假通道回包（⛔ 真联网——测试腿吃注入 fetch）。 */
@@ -73,13 +73,40 @@ describe('updateCheck：版本对账纯函数面', () => {
   });
 
   it('离线/非 200/坏 json/本线无正式档各走 error 臂——没接通⛔ 报成已是最新', async () => {
-    expect(await checkForUpdates('0.2.0', fetchWith(() => { throw new Error('net down'); }))).toEqual({ state: 'error', why: 'unreachable' });
-    expect(await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: false, status: 403 })))).toEqual({ state: 'error', why: 'http 403' });
-    expect(await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, throwJson: true })))).toEqual({ state: 'error', why: 'bad json' });
-    expect(await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: [] })))).toEqual({ state: 'error', why: 'no stable release on line' });
+    expect(await checkForUpdates('0.2.0', fetchWith(() => { throw new Error('net down'); })))
+      .toEqual({ state: 'error', why: 'manifest unreachable; api unreachable' });
+    expect(await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: false, status: 403 }))))
+      .toEqual({ state: 'error', why: 'manifest http 403; api http 403' });
+    expect(await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, throwJson: true }))))
+      .toEqual({ state: 'error', why: 'manifest bad json; api bad json' });
+    expect(await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: [] }))))
+      .toEqual({ state: 'error', why: 'no stable release on line' });
   });
 
-  it('列表通道 URL 在账（改道后 fetch 吃的是 releases 列表端点）', () => {
+  it('GitHub API 403 时静态版本册仍能判新料（本次故障的回归钉）', async () => {
+    const seen: string[] = [];
+    const fetchByUrl = (async (url: string) => {
+      seen.push(String(url));
+      return String(url).includes('releases.json')
+        ? fakeResp({ ok: true, json: [{ tag_name: 'v0.2.1' }] })
+        : fakeResp({ ok: false, status: 403 });
+    }) as unknown as typeof fetch;
+    const res = await checkForUpdates('0.2.0', fetchByUrl);
+    expect(res).toEqual({ state: 'newer', latest: 'v0.2.1', url: 'https://github.com/AH23333/verilog-visualizer/releases/tag/v0.2.1' });
+    expect(seen.some((u) => u === RELEASES_MANIFEST_URL)).toBe(true);
+    expect(seen.some((u) => u === RELEASES_LIST_URL)).toBe(true);
+  });
+
+  it('静态册旧了、API 有更高版本时取更高者（双通道不是谁先谁赢）', async () => {
+    const fetchByUrl = (async (url: string) => String(url).includes('releases.json')
+      ? fakeResp({ ok: true, json: [{ tag_name: 'v0.2.0' }] })
+      : fakeResp({ ok: true, json: [{ tag_name: 'v0.3.0' }] })) as unknown as typeof fetch;
+    const res = await checkForUpdates('0.2.0', fetchByUrl);
+    expect(res).toEqual({ state: 'newer', latest: 'v0.3.0', url: 'https://github.com/AH23333/verilog-visualizer/releases/tag/v0.3.0' });
+  });
+
+  it('双通道 URL 在账（静态版本册 + API 兜底）', () => {
+    expect(RELEASES_MANIFEST_URL).toContain('/verilog-visualizer/releases.json');
     expect(RELEASES_LIST_URL).toContain('/releases?');
   });
 });

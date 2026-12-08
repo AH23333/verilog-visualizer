@@ -6,7 +6,9 @@
 export const REPO = 'AH23333/verilog-visualizer';
 /** 人去的页面（重定向到最新 release——两线混排，只作兜底不当判据）。 */
 export const RELEASES_LATEST_URL = `https://github.com/${REPO}/releases/latest`;
-/** 机器读的账：release **列表**（按线过滤的正主；未登录限流 60 次/时·手动点检档够用）。 */
+/** 机器读的静态版本册（GitHub Pages，CORS 开；无 API 限流，检查更新首选）。 */
+export const RELEASES_MANIFEST_URL = `https://ah23333.github.io/verilog-visualizer/releases.json`;
+/** GitHub API 列表（未登录限流 60 次/时；只作静态册读不到时的兜底）。 */
 export const RELEASES_LIST_URL = `https://api.github.com/repos/${REPO}/releases?per_page=30`;
 
 export type ReleaseLine = 'desktop' | 'extension';

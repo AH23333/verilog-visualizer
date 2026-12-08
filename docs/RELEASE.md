@@ -34,6 +34,8 @@ Agent/MCP 三颗脚本（mock-agent.mjs／mcp-server.cjs／opencode-agent.mjs）
    读数口径见 §7 最近一次实测记录）；
 ⑤ git tag v0.2.0 && git push --tags  # tag 版本号与 tauri.conf.json 对不上＝release.yml 当场红
 ⑥ CI（.github/workflows/release.yml）构建并上架 GitHub Release（MSI＋NSIS）
+⑦ 同步 release 站 `releases.json`（桌面 v* / 扩展 ext-v* 各一条）——应用内检查更新优先读这本静态册，
+   GitHub API 只作限流/读不到时的兜底；漏更会让检查更新停在旧版本号。
 ```
 
 安装器行为（tauri.conf.json `bundle` 段现读）：
