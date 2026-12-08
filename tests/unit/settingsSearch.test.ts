@@ -115,7 +115,18 @@ describe('B15/B64 ⑤：接线源码钉', () => {
     expect(sp).toContain('data-testid="settings-search-count"');
     expect(sp).toContain('data-testid="settings-search-empty"');
     expect(sp).toContain('searchSpecRows(rows, query, { onlyModified');
-    expect(sp).toContain("placeholder={t('搜索设置（模糊匹配，@modified＝只看改动）')}");
+    // R1041：普通设置页仍是原来那颗；快捷键页复用同一颗顶部搜索框（受控给 KeybindingsView）。
+    expect(sp).toContain("placeholder={kbMode ? t('按名称或键位搜索快捷键') : t('搜索设置（模糊匹配，@modified＝只看改动）')}");
+    expect(sp).toContain('onChange={(e) => (kbMode ? setKbQuery : setQuery)(e.target.value)}');
+  });
+  it('R1041：快捷键主人接受受控搜索串，嵌入形摘掉重复搜索框', () => {
+    const kb = readFile('src/app/KeybindingsView.tsx');
+    expect(kb).toContain('query?: string;');
+    expect(kb).toContain('onQueryChange?: (query: string) => void;');
+    expect(kb).toContain('hideSearch?: boolean;');
+    expect(kb).toContain('const query = props.query !== undefined ? props.query : localQuery;');
+    expect(kb).toContain('const setQuery = props.onQueryChange ?? setLocalQuery;');
+    expect(kb).toContain('{!props.hideSearch && (');
   });
   it('「只看已修改」开关（aria-pressed 真态）＋高亮 mark＋描述行', () => {
     const sp = readFile('src/canvas/SettingsPanel.tsx');

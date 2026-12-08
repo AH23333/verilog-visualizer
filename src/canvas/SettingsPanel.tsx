@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { cloneElement, Fragment, isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   bridgeConfigProvenance, bridgeStatus, bridgeUpdateConfig, bridgeReadAnyText, isDesktopShell,
   type ConfigProvenance, type ShellStatus,
@@ -24,6 +24,13 @@ import { searchSpecRows, isModified, highlightParts } from './settingsSearch';
 // R466（用户验收⑥）：左栏分类聚焦吃同一颗 settingsGroupOf 判官（⛔ 面板里再写第二份前缀判据）。
 import { groupSettingRows, settingsGroupOf, SETTINGS_GROUPS, type SettingsGroupId } from './settingsGroups';
 import type { ThemeId } from '../app/themeTokens';
+
+/** R1041：设置壳能注入给快捷键主人的受控搜索面（开格形仍自持，不传即原行为）。 */
+type KeybindingsFaceProps = {
+  query?: string;
+  onQueryChange?: (query: string) => void;
+  hideSearch?: boolean;
+};
 
 /**
  * R200／#120 前半＋R203／#155 后半：那张"看得见设置"的脸，从只读长出**就地改一颗**。
@@ -398,6 +405,9 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
   const [langApplied, setLangApplied] = useState(false);
   /** B15：搜索串（面板本地——modal 开合即卸，串丢了无伤；⛔ 记档＝过度持久化）。 */
   const [query, setQuery] = useState('');
+  /** R1041：快捷键族的搜索串。快捷键表的主人是 KeybindingsView，但搜索框要摆在设置页顶部
+   *  与其它族同形——这里持串、clone 给主人组件，开合即卸（与 query 同档）。 */
+  const [kbQuery, setKbQuery] = useState('');
   /** B64：「只看已修改」开关（与 @modified 过滤词同效——两路都认，叠加 AND；同样⛔ 记档）。 */
   const [onlyModified, setOnlyModified] = useState(false);
   /** R466（用户验收⑥）：分类聚焦（VS Code Settings 左栏同款——点分类只看那组；'all'＝全部）。
@@ -457,6 +467,16 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
   const hitsAll = searchSpecRows(rows, query, { onlyModified, describe: (k) => t(SETTINGS_DESC[k] ?? '') });
   // R466（用户验收⑥）：分类聚焦过滤（settingsGroupOf 同一颗判官——⛔ 面板里再写第二份前缀判据）。
   const hits = focus === 'all' ? hitsAll : hitsAll.filter((h) => settingsGroupOf(h.row.spec.key) === focus);
+  // R1041：快捷键族也走设置页顶部那颗标准搜索栏（与其它族同形，⛔ 两套搜索框同屏）。
+  // 串由本面板持、clone 进主人组件；过滤仍由 KeybindingsView 自己算。
+  const kbMode = focus === 'keybindings' && keybindingsFace !== undefined;
+  const keybindingsNode = kbMode && isValidElement<KeybindingsFaceProps>(keybindingsFace)
+    ? cloneElement(keybindingsFace, {
+        query: kbQuery,
+        onQueryChange: setKbQuery,
+        hideSearch: true,
+      })
+    : keybindingsFace;
   // R456：同族相邻 + 组首标题（稳定排序，组内原序不动）。行 DOM 与 data-testid 全部照旧，
   // 只是外面套一层 Fragment 与组标题——既有搜索/改动指示的判据一颗不碰。
   const grouped = groupSettingRows(hits);
@@ -518,39 +538,41 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
       </div>
       {/* B15/B64：搜索框（VS Code 设置页首件）——模糊搜 key＋描述；「只看已修改」开关与 @modified
           过滤词同效两路都认；滤中时念 N/M（⛔ 静默收窄）。
-          F12／U11：第九族在场时这栏让位——它滤的是设置键，快捷键表自己那栏搜索才是真主人
-          （摆一颗管不着屏幕上那列的搜索框＝U5a 同款假动作）。 */}
-      {cfg && focus !== 'keybindings' && (
+          R1041：第九族也摆同一颗顶部搜索栏（快捷键表自己的过滤串由本面板受控注入），
+          ⛔ 让快捷键页掉成没有搜索框的异形页；内部重复框由 hideSearch 摘掉。 */}
+      {((cfg || kbMode) && (kbMode || focus !== 'keybindings')) && (
         <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)', display: 'flex', gap: 8, alignItems: 'center' }}>
           <input
             type="text"
             data-testid="settings-search"
-            value={query}
-            placeholder={t('搜索设置（模糊匹配，@modified＝只看改动）')}
-            title={t('搜索设置（模糊匹配，@modified＝只看改动）')}
-            aria-label={t('搜索设置')}
-            aria-describedby={(query.trim() !== '' || onlyModified || focus !== 'all') ? 'settings-search-count' : undefined}
-            onChange={(e) => setQuery(e.target.value)}
+            value={kbMode ? kbQuery : query}
+            placeholder={kbMode ? t('按名称或键位搜索快捷键') : t('搜索设置（模糊匹配，@modified＝只看改动）')}
+            title={kbMode ? t('按名称或键位搜索快捷键') : t('搜索设置（模糊匹配，@modified＝只看改动）')}
+            aria-label={kbMode ? t('按名称或键位搜索快捷键') : t('搜索设置')}
+            aria-describedby={!kbMode && (query.trim() !== '' || onlyModified || focus !== 'all') ? 'settings-search-count' : undefined}
+            onChange={(e) => (kbMode ? setKbQuery : setQuery)(e.target.value)}
             // R868：280 档分类页带「已修改」＋计数时，输入框 min-content 顶着不收，计数被挤出右框 6.5px；
             // minWidth:0 让搜索框先让位，计数留在框内。
             style={{ flex: 1, minWidth: 0, height: 24, boxSizing: 'border-box', background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '2px 6px', fontSize: 12 }}
           />
-          <button
-            type="button"
-            data-testid="settings-modified-toggle"
-            aria-pressed={onlyModified}
-            title={t('只看已修改（等同 @modified）')}
-            onClick={() => setOnlyModified((v) => !v)}
-            style={{
-              background: onlyModified ? 'var(--vscode-button-background, #0e639c)' : 'transparent',
-              color: onlyModified ? 'var(--vscode-button-foreground, #fff)' : 'inherit',
-              border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3,
-              padding: '0 6px', minHeight: 24, fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap', opacity: onlyModified ? 1 : 0.8,
-            }}
-          >
-            {t('已修改')}
-          </button>
-          {(query.trim() !== '' || onlyModified || focus !== 'all') && (
+          {!kbMode && (
+            <button
+              type="button"
+              data-testid="settings-modified-toggle"
+              aria-pressed={onlyModified}
+              title={t('只看已修改（等同 @modified）')}
+              onClick={() => setOnlyModified((v) => !v)}
+              style={{
+                background: onlyModified ? 'var(--vscode-button-background, #0e639c)' : 'transparent',
+                color: onlyModified ? 'var(--vscode-button-foreground, #fff)' : 'inherit',
+                border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3,
+                padding: '0 6px', minHeight: 24, fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap', opacity: onlyModified ? 1 : 0.8,
+              }}
+            >
+              {t('已修改')}
+            </button>
+          )}
+          {!kbMode && (query.trim() !== '' || onlyModified || focus !== 'all') && (
             <span data-testid="settings-search-count" id="settings-search-count" role="status" style={{ color: 'var(--text-secondary)', fontSize: 11, whiteSpace: 'nowrap' }}>
               {t('{n}/{m} 颗', { n: hits.length, m: rows.length })}
             </span>
@@ -583,13 +605,14 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             ＝表体自己不滚、sticky 列头翻起来跑掉（卷八 U15・活证 r-f12 [2g][2h]）。 */}
         {focus === 'keybindings' && keybindingsFace !== undefined && (
           <div data-workbench-settings-keybindings style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-            {/* R1039：快捷键页也要有和其它设置页同形的页头（标题＋一句说明），
-                内部仍是 KeybindingsView 自己那颗搜索/表——⛔ 再造第二套搜索框。 */}
+            {/* R1039：快捷键页也要有和其它设置页同形的页头（标题＋一句说明）。
+                R1041：搜索框已上提到设置页顶部（同一颗 settings-search），这里只留页头＋表；
+                ⛔ 再造第二套搜索框。 */}
             <div style={{ flex: '0 0 auto', padding: '8px 12px 4px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
               <div role="heading" aria-level={3} style={{ fontWeight: 600, fontSize: 13 }}>{t('键盘快捷键')}</div>
               <div style={{ marginTop: 2, opacity: 0.8 }}>{t('按命令或键位搜索；点铅笔改绑，Esc 取消。')}</div>
             </div>
-            <div style={{ flex: 1, minHeight: 0 }}>{keybindingsFace}</div>
+            <div style={{ flex: 1, minHeight: 0 }}>{keybindingsNode}</div>
           </div>
         )}
         {theme !== undefined && onThemeChange !== undefined

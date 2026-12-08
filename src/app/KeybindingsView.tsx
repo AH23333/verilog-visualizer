@@ -32,11 +32,22 @@ import { errorText } from './errorText';
 
 /**
  * 两副脸同一颗主人（F12／U11）：dockview 开格形（`props.api` 在场）与设置壳第九族嵌入形
- * （⛔ dockview props——IdeShell 直接递 `<KeybindingsView/>`）都走这里，⛔ 第二张表。
+ * （⛔ dockview props——SettingsPanel 直接把本组件嵌进右栏）都走这里，⛔ 第二张表。
  * 因此 props 全可选：只有开格形拿得到可见性/激活事件。
+ *
+ * R1041：设置壳嵌入形把搜索框提到设置页顶部（与其它设置页同形）——此时 `query`/
+ * `onQueryChange` 由外壳受控传入、`hideSearch` 摘掉这里那颗重复框；开格形仍自持 state。
  */
-export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}) {
-  const [query, setQuery] = useState('');
+type KeybindingsViewProps = Partial<IDockviewPanelProps> & {
+  query?: string;
+  onQueryChange?: (query: string) => void;
+  hideSearch?: boolean;
+};
+
+export default function KeybindingsView(props: KeybindingsViewProps = {}) {
+  const [localQuery, setLocalQuery] = useState('');
+  const query = props.query !== undefined ? props.query : localQuery;
+  const setQuery = props.onQueryChange ?? setLocalQuery;
   const [tick, bump] = useReducer((n: number) => n + 1, 0);
   const searchRef = useRef<HTMLInputElement>(null);
   const [captureFor, setCaptureFor] = useState<string | null>(null);
@@ -127,27 +138,31 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
 
   return (
     <div className="ide-kb" data-workbench-keybindings>
-      <div className="ide-kb-head">
-        <input
-          ref={searchRef}
-          className="ide-kb-search"
-          data-workbench-keybindings-search
-          type="text"
-          value={query}
-          placeholder={t('按名称或键位搜索快捷键')}
-          title={t('按名称或键位搜索快捷键')}
-          aria-label={t('按名称或键位搜索快捷键')}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {/* B63：覆盖层在位才画全清钮（⛔ 恒挂装饰——没覆盖时它没有事做）。 */}
-        {anyOverride && (
-          <button type="button" className="ide-kb-reset-all" data-workbench-keybindings-reset-all
-            title={t('全部恢复默认')}
-            onClick={() => { clearAllKeybindingOverrides(); setCaptureFor(null); bump(); searchRef.current?.focus(); }}>
-            {t('全部恢复默认')}
-          </button>
-        )}
-      </div>
+      {(!props.hideSearch || anyOverride) && (
+        <div className="ide-kb-head">
+          {!props.hideSearch && (
+            <input
+              ref={searchRef}
+              className="ide-kb-search"
+              data-workbench-keybindings-search
+              type="text"
+              value={query}
+              placeholder={t('按名称或键位搜索快捷键')}
+              title={t('按名称或键位搜索快捷键')}
+              aria-label={t('按名称或键位搜索快捷键')}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          )}
+          {/* B63：覆盖层在位才画全清钮（⛔ 恒挂装饰——没覆盖时它没有事做）。 */}
+          {anyOverride && (
+            <button type="button" className="ide-kb-reset-all" data-workbench-keybindings-reset-all
+              title={t('全部恢复默认')}
+              onClick={() => { clearAllKeybindingOverrides(); setCaptureFor(null); bump(); searchRef.current?.focus(); }}>
+              {t('全部恢复默认')}
+            </button>
+          )}
+        </div>
+      )}
       <div className="ide-kb-body" data-workbench-keybindings-body>
         <table className="ide-kb-table">
           <caption className="vv-sr-only">{t('快捷键')}</caption>
