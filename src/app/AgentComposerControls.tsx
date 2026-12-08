@@ -54,7 +54,7 @@ const actionStyle: CSSProperties = {
   cursor: 'pointer', whiteSpace: 'nowrap',
 };
 const menuStyle: CSSProperties = {
-  position: 'absolute', bottom: 'calc(100% + 4px)', left: 0, width: 240, maxWidth: '100%',
+  position: 'absolute', bottom: 'calc(100% + 4px)', left: 0, width: 224, maxWidth: 'none',
   maxHeight: 208, overflowY: 'auto', boxSizing: 'border-box', zIndex: 2200,
   background: 'var(--ide-menu)', border: '1px solid var(--ide-menu-border)', borderRadius: 4,
   boxShadow: 'var(--ide-shadow)', padding: 3,
