@@ -51,9 +51,12 @@ import {
   AuiIf,
   ComposerPrimitive,
   MessagePrimitive,
+  QueueItemPrimitive,
   ThreadPrimitive,
+  useAui,
   useAuiState,
   useLocalRuntime,
+  useMessageQuote,
   type Attachment,
   type ChatModelAdapter,
   type ChatModelRunOptions,
@@ -904,6 +907,42 @@ type MessageQuote = { text: string; messageId: string };
 // 消息操作在 Composer scope 外，引用写入必须走线程 runtime。
 const MessageQuoteContext = createContext<((quote: MessageQuote) => void) | null>(null);
 
+/** 消息时间：今天只报时分，跨天补月日；坏时间＝不画（⛔ 编一个假时刻）。 */
+function messageTimeParts(value: Date | string | number | undefined | null): { label: string; full: string; iso: string } | null {
+  if (value === undefined || value === null || value === '') return null;
+  const at = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(at.getTime())) return null;
+  const now = new Date();
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  const hm = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  const sameDay = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate();
+  const sameYear = at.getFullYear() === now.getFullYear();
+  return {
+    label: sameDay ? hm : sameYear ? `${at.getMonth() + 1}月${at.getDate()}日 ${hm}` : `${at.getFullYear()}年${at.getMonth() + 1}月${at.getDate()}日 ${hm}`,
+    full: at.toLocaleString(),
+    iso: at.toISOString(),
+  };
+}
+
+/** 消息时间读取面：assistant-ui 的 message.createdAt 是 Date，历史存档经 JSON 后可能是字符串。 */
+function MessageTime({ value, align }: { value: Date | string | number | undefined | null; align: 'start' | 'end' }) {
+  const parts = messageTimeParts(value);
+  if (!parts) return null;
+  return (
+    <time
+      data-workbench-ai-message-time=""
+      dateTime={parts.iso}
+      title={parts.full}
+      style={{
+        flex: 'none', alignSelf: 'center', marginLeft: align === 'end' ? 2 : 4, marginRight: align === 'start' ? 2 : 0,
+        fontSize: 10.5, lineHeight: '24px', color: 'var(--ide-chrome-muted)', whiteSpace: 'nowrap',
+      }}
+    >
+      {parts.label}
+    </time>
+  );
+}
+
 interface MessageBranchValue {
   runtime: PanelRuntime;
   available: boolean;
@@ -1117,6 +1156,7 @@ function MessageActions() {
   const branch = useContext(MessageBranchContext);
   const messageId = useAuiState((s) => s.message.id);
   const role = useAuiState((s) => s.message.role);
+  const createdAt = useAuiState((s) => s.message.createdAt);
   const isCopied = useAuiState((s) => s.message.isCopied);
   const running = useAuiState((s) => s.message.status?.type === 'running');
   const rawText = useAuiState((s) => s.message.content.map((part) => part.type === 'text' ? part.text : '').join('\n'));
@@ -1215,6 +1255,7 @@ function MessageActions() {
             <span className="codicon codicon-refresh" style={{ fontSize: 13 }} aria-hidden="true" />
           </button>
         )}
+        <MessageTime value={createdAt} align={role === 'user' ? 'end' : 'start'} />
       </ActionBarPrimitive.Root>
       {editing && role === 'user' && (
         <div data-workbench-ai-message-edit-editor="" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6, minWidth: 0 }}>
@@ -1262,10 +1303,32 @@ function renderMessageContextAttachment({ attachment }: { attachment: Attachment
   );
 }
 
-/** 用户消息（默认 Text 件＝p＋pre-line——真文字，⛔ 手搓）。data 锚＝闸数用户消息的活口（#153 纪律）。 */
+/** 用户消息（默认 Text 件＝p＋pre-line——真文字，⛔ 手搓）。data 锚＝闸数用户消息的活口（#153 纪律）。
+ *  引用随 composer 元数据落在消息上：发出后仍要在气泡里看得到（不只活到输入框那拍）。 */
 function UserMessage() {
+  const quote = useMessageQuote();
   return (
     <MessagePrimitive.Root style={userRowStyle} data-workbench-ai-user-message="">
+      {quote && (
+        <blockquote
+          data-workbench-ai-user-quote=""
+          title={quote.text}
+          style={{
+            display: 'flex', alignItems: 'flex-start', gap: 5, minWidth: 0, margin: '0 0 5px',
+            padding: '3px 6px 3px 7px', borderLeft: '2px solid var(--ide-accent)',
+            background: 'color-mix(in srgb, var(--ide-accent) 8%, transparent)', borderRadius: 3,
+            color: 'var(--ide-chrome-muted)', fontSize: 11.5, lineHeight: 1.45,
+          }}
+        >
+          <span className="codicon codicon-quote" style={{ fontSize: 11, flex: 'none', marginTop: 2 }} aria-hidden="true" />
+          <span
+            data-workbench-ai-user-quote-text=""
+            style={{ display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden', minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
+          >
+            {quote.text}
+          </span>
+        </blockquote>
+      )}
       <MessagePrimitive.Parts />
       <MessagePrimitive.Attachments>{renderMessageContextAttachment}</MessagePrimitive.Attachments>
       <MessageActions />
@@ -1357,8 +1420,103 @@ function AssistantMessage() {
 /** 输入行与发送/停止可分别交给控件面；AI 面板把发送/停止放到附件行，普通调用仍排在输入行下。 */
 type ComposerControlsSlot = ReactNode | ((inputRow: ReactNode, sendActions: ReactNode) => ReactNode);
 
+type QueuedItem = import('@assistant-ui/react').QueueItemState;
+const queuedItemText = (item: QueuedItem): string => item.parts
+  .filter((part) => part.type === 'text')
+  .map((part) => (part as { text: string }).text)
+  .join('\n')
+  .trim() || item.prompt.trim();
+
+const queueActionStyle: React.CSSProperties = {
+  ...messageActionStyle, width: 'auto', height: 22, padding: '0 6px', fontSize: 10.5, gap: 3,
+};
+
+/** 单条待发送消息：引导＝立刻打断当前轮处理；撤回修改＝从队列拿回输入框继续改。 */
+function QueuedMessage({ item }: { item: QueuedItem }) {
+  const aui = useAui();
+  const text = queuedItemText(item);
+  const withdrawAndEdit = (): void => {
+    aui.composer.queueItem({ id: item.id }).remove();
+    aui.composer.setText(text);
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-workbench-ai-composer-input]')?.focus());
+    }
+  };
+  return (
+    <div
+      data-workbench-ai-queue-item={item.id}
+      style={{
+        display: 'flex', alignItems: 'flex-start', gap: 5, minWidth: 0, padding: '4px 6px',
+        border: '1px solid var(--ide-border)', borderRadius: 4, background: 'var(--ide-input)',
+      }}
+    >
+      <span className="codicon codicon-clock" style={{ fontSize: 11, flex: 'none', marginTop: 4, color: 'var(--ide-chrome-muted)' }} aria-hidden="true" />
+      <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+        <div data-workbench-ai-queue-label="" style={{ fontSize: 10, lineHeight: 1.35, color: 'var(--ide-chrome-muted)' }}>{t('待发送')}</div>
+        <QueueItemPrimitive.Text
+          data-workbench-ai-queue-text=""
+          style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', minWidth: 0, fontSize: 11.5, lineHeight: 1.45, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
+        />
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 3, flex: 'none' }}>
+        <QueueItemPrimitive.Steer
+          data-workbench-ai-queue-steer=""
+          aria-label={t('引导')}
+          title={t('停止当前回答，立即处理这条消息')}
+          style={queueActionStyle}
+        >
+          <span className="codicon codicon-run" style={{ fontSize: 11 }} aria-hidden="true" />{t('引导')}
+        </QueueItemPrimitive.Steer>
+        <button
+          type="button"
+          data-workbench-ai-queue-edit=""
+          aria-label={t('撤回修改')}
+          title={t('撤回这条消息，放回输入框继续修改')}
+          onClick={withdrawAndEdit}
+          style={queueActionStyle}
+        >
+          <span className="codicon codicon-edit" style={{ fontSize: 11 }} aria-hidden="true" />{t('撤回修改')}
+        </button>
+        <QueueItemPrimitive.Remove
+          data-workbench-ai-queue-remove=""
+          aria-label={t('删除排队消息')}
+          title={t('删除这条排队消息')}
+          style={queueActionStyle}
+        >
+          <span className="codicon codicon-trash" style={{ fontSize: 11 }} aria-hidden="true" />
+        </QueueItemPrimitive.Remove>
+      </div>
+    </div>
+  );
+}
+
+/** 排队区只在真有消息时占高；队列由 assistant-ui 的 LocalRuntime queue 能力驱动。 */
+function ComposerQueuePanel() {
+  const count = useAuiState((s) => s.composer.queue.length);
+  if (count === 0) return null;
+  return (
+    <div data-workbench-ai-queue="" style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, padding: '0 0 2px' }}>
+      <div data-workbench-ai-queue-header="" style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10.5, color: 'var(--ide-chrome-muted)' }}>
+        <span className="codicon codicon-list-unordered" style={{ fontSize: 11 }} aria-hidden="true" />
+        {t('待发送 {n}', { n: count })}
+      </div>
+      <ComposerPrimitive.Queue>
+        {({ queueItem }) => <QueuedMessage item={queueItem} />}
+      </ComposerPrimitive.Queue>
+    </div>
+  );
+}
+
 /** Send 空串/运行中真禁用；Cancel 只在助手消息 running 时挂载。浏览器预览禁用输入。 */
 function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; canSend: boolean; controls: ComposerControlsSlot; error: string | null }) {
+  const aui = useAui();
+  const running = useAuiState((s) => s.thread.isRunning);
+  const composerCanSend = useAuiState((s) => s.composer.canSend);
+  const canSubmit = !noHost && canSend && composerCanSend;
+  const submit = (steer: boolean): void => {
+    if (!canSubmit) return;
+    aui.composer.send({ steer });
+  };
   const inputRow = (
     <div data-workbench-ai-input-row style={{ display: 'flex', alignItems: 'flex-end', minWidth: 0 }}>
       <ComposerPrimitive.Input
@@ -1379,17 +1537,46 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
     <>
       {/* R582：补一颗 data 钩子——真窗实测 20 颗可见钮里**只有这颗没有**（`停止` 有 `data-workbench-ai-stop`），
           于是台架与测试只能按中文文本「发送」认它＝换 en 壳（`t('发送')`）必失效。纯钩子，⛔ 动形状与文案。 */}
-      <ComposerPrimitive.Send
-        data-workbench-ai-send=""
-        aria-disabled={noHost || !canSend || undefined}
-        onClick={(event) => {
-          if (noHost || !canSend) event.preventDefault();
-        }}
-        style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: noHost || !canSend ? 'default' : 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', opacity: noHost || !canSend ? 0.55 : 1 }}
-      >
-        <span className="codicon codicon-send" style={{ fontSize: 13 }} aria-hidden="true" />
-        {t('发送')}
-      </ComposerPrimitive.Send>
+      {running ? (
+        <>
+          <button
+            type="button"
+            data-workbench-ai-steer=""
+            aria-label={t('引导')}
+            title={t('停止当前回答，立即按这条消息继续')}
+            aria-disabled={!canSubmit || undefined}
+            onClick={() => submit(true)}
+            style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 24, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: canSubmit ? 'pointer' : 'default', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', opacity: canSubmit ? 1 : 0.55 }}
+          >
+            <span className="codicon codicon-run" style={{ fontSize: 13 }} aria-hidden="true" />
+            {t('引导')}
+          </button>
+          <button
+            type="button"
+            data-workbench-ai-queue-send=""
+            aria-label={t('排队')}
+            title={t('排在当前回答之后发送')}
+            aria-disabled={!canSubmit || undefined}
+            onClick={() => submit(false)}
+            style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 24, padding: '4px 10px', border: '1px solid var(--ide-border-strong)', borderRadius: 8, cursor: canSubmit ? 'pointer' : 'default', fontSize: 12.5, background: 'transparent', color: 'var(--ide-chrome-fg)', opacity: canSubmit ? 1 : 0.55 }}
+          >
+            <span className="codicon codicon-list-unordered" style={{ fontSize: 13 }} aria-hidden="true" />
+            {t('排队')}
+          </button>
+        </>
+      ) : (
+        <ComposerPrimitive.Send
+          data-workbench-ai-send=""
+          aria-disabled={noHost || !canSend || undefined}
+          onClick={(event) => {
+            if (noHost || !canSend) event.preventDefault();
+          }}
+          style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 24, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: noHost || !canSend ? 'default' : 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', opacity: noHost || !canSend ? 0.55 : 1 }}
+        >
+          <span className="codicon codicon-send" style={{ fontSize: 13 }} aria-hidden="true" />
+          {t('发送')}
+        </ComposerPrimitive.Send>
+      )}
       <AuiIf condition={(s) => {
         const msgs = (s.optional.thread as { messages?: ReadonlyArray<{ role?: string; status?: { type?: string } }> } | undefined)?.messages ?? [];
         return msgs.some((m) => m.role === 'assistant' && m.status?.type === 'running');
@@ -1397,7 +1584,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
         <ComposerPrimitive.Cancel
           data-workbench-ai-stop=""
           title={t('停止')}
-          style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontSize: 12.5, background: 'transparent', color: 'var(--ide-chrome-fg)' }}
+          style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 24, padding: '4px 10px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontSize: 12.5, background: 'transparent', color: 'var(--ide-chrome-fg)' }}
         >
           <span className="codicon codicon-debug-stop" style={{ fontSize: 13 }} aria-hidden="true" />
           {t('停止')}
@@ -1412,6 +1599,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
       onSubmit={(e) => { if (!canSend) e.preventDefault(); }}
       style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, padding: 'var(--ai-composer-pad, 8px)', borderTop: '1px solid var(--ide-border)', minWidth: 0, boxSizing: 'border-box' }}
     >
+      <ComposerQueuePanel />
       <ComposerPrimitive.Quote
         data-workbench-ai-composer-quote=""
         style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0, padding: '5px 7px', borderLeft: '2px solid var(--ide-accent)', background: 'var(--ide-list-inactive-sel)', borderRadius: 3 }}
@@ -1915,7 +2103,13 @@ export default function AIPanel() {
   // 批②第三块：history 适配器上场——线程落 localStorage（aiThreadStorage 单例，一窗一工程），
   // 关窗重开原样灌回（模型上下文那半由 sidecar 的 opencode 会话 resume 管，两瓣合起来才是
   // 「会话还在」）；换根/他窗对不上＝诚实清空（⛔ 拿别的工程的线程冒充）。
-  const runtime = useLocalRuntime(attachmentAdapter, { maxSteps: 1, adapters: { history: aiThreadStorage } });
+  const runtime = useLocalRuntime(attachmentAdapter, {
+    maxSteps: 1,
+    adapters: { history: aiThreadStorage },
+    // 运行中继续输入＝进队列（引导=打断当前轮先处理；排队=等本轮收口）；取消当前轮时保住待发送项。
+    unstable_enableMessageQueue: true,
+    unstable_queueClearOnCancel: false,
+  });
   const { attachments, addFile, addPath, remove, clear, error: attachmentError } = useAgentAttachments(runtime.thread.composer);
   const setMessageQuote = useCallback((quote: MessageQuote) => runtime.thread.composer.setQuote(quote), [runtime]);
   agentStop.setLocalCancel(() => runtime.thread.cancelRun());

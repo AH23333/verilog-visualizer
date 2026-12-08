@@ -15,7 +15,7 @@ describe('Rust N2/N3/N4（zcode-found 02）', () => {
   it('N2：现场块截断按字符边界回退，⛔ 再按字节切片', () => {
     const a = read('src-tauri/src/agent.rs');
     const i = a.indexOf('pub(crate) fn format_context_block');
-    const body = a.slice(i, i + 4200);
+    const body = a.slice(i, i + 5200);
     expect(body, '字符边界回退不在了＝CJK agentRun 又回 HOST_PANIC').toContain('while !block.is_char_boundary(end)');
     expect(body).toContain('&block[..end]');
     expect(body, '旧的按帽直切回来了').not.toContain('&block[..CONTEXT_BLOCK_CAP]');

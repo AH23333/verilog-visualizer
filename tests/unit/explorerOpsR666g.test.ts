@@ -28,7 +28,7 @@ describe('R666g ExplorerOps 簇', () => {
   it('② F2：new-doc 落点随 dir（name 带目录段・失效链跟着真实落点）', () => {
     const c = ops();
     expect(c, 'dir 折进 name').toContain('const rel = d.dir ? `${d.dir}/${v}` : v;');
-    expect(c, '枪吃带段名').toContain('run(bridgeNewDoc(rel), undefined, [d.dir ?? \'\']);');
+    expect(c, '枪吃带段名').toContain('run(bridgeNewDoc(rel), focusNewDoc, [d.dir ?? \'\']);');
     expect(c, '旧「恒落工程根」那句谎退役').not.toContain('bridgeNewDoc(v)');
   });
 

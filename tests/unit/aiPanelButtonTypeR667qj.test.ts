@@ -26,11 +26,11 @@ function buttonTypes(text: string): { total: number; missing: number[]; values: 
 }
 
 describe('R667qj AI 面板按钮不默认 submit', () => {
-  it('24 颗 button 全带 type，且表单保存钮仍是 submit', () => {
+  it('27 颗 button 全带 type，且表单保存钮仍是 submit', () => {
     const { total, missing, values } = buttonTypes(src);
-    expect(total).toBe(24);
+    expect(total).toBe(27);
     expect(missing).toEqual([]);
     expect(values.filter((v) => v === '"submit"')).toHaveLength(1);
-    expect(values.filter((v) => v === '"button"')).toHaveLength(23);
+    expect(values.filter((v) => v === '"button"')).toHaveLength(26);
   });
 });

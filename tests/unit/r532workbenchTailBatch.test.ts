@@ -62,7 +62,8 @@ describe('R532·U9：空编辑区引导层键帽平台化（手写 Ctrl 串＝ma
 describe('R532·U11：new-doc 失效链（建档后资源管理器根层恒旧脸）', () => {
   it('R666g（F2）落点随 dir ⇒ 失效链跟着真实落点（[d.dir ?? \'\']——根层兜底照旧）', () => {
     const src = read('src/app/ExplorerOps.tsx');
-    expect(src).toContain("run(bridgeNewDoc(rel), undefined, [d.dir ?? '']);");
+    expect(src).toContain("run(bridgeNewDoc(rel), focusNewDoc, [d.dir ?? '']);");
+    expect(src, 'doc 节根/子目录都按同一落点刷新').toContain('run(bridgeNewDoc(rel), focusNewDoc, dirs);');
     expect(src, '旧「恒落根＋dirs [\'\']」形退役').not.toContain("run(bridgeNewDoc(v), undefined, [''])");
     expect(src, '不带 dirs 的裸 run 永不再回').not.toContain('run(bridgeNewDoc(v));');
   });

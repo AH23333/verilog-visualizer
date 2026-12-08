@@ -17,8 +17,8 @@ describe('R667al 首页示例行单行', () => {
   it('短标题只去末尾括注，完整标题仍在 title', () => {
     expect(home).toContain('const shortExampleTitle = (title: string) => title.replace(');
     expect(home).toContain("className=\"wrow wrow-example\"");
-    expect(home).toContain('<span className="wrow-label">{shortExampleTitle(e.title)}</span>');
-    expect(home).toContain('title={`${e.title} · ${e.description}`}');
+    expect(home).toContain('<span className="wrow-label">{shortExampleTitle(t(e.title))}</span>');
+    expect(home).toContain('title={`${t(e.title)} · ${t(e.description)}`}');
   });
 
   it('标题单行省略，档名可让位', () => {

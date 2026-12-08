@@ -8,10 +8,12 @@ const en = () => readFileSync(resolve(process.cwd(), 'src/i18n/en.ts'), 'utf8');
 describe('R667ua：面包屑末段报当前文件', () => {
   it('叶段（当前文件）带 aria-current=page 与可读 title', () => {
     const s = crumbs();
-    expect(s).toContain('data-workbench-crumb-leaf aria-current="page" title={t(\'当前文件\')}');
+    expect(s).toContain('data-workbench-crumb-leaf');
+    expect(s).toContain('aria-current="page"');
+    expect(s).toContain('title={s}');
   });
 
   it('英文词条到位', () => {
-    expect(en()).toContain("'当前文件': 'Current file'");
+    expect(en()).toContain("'面包屑': 'Breadcrumbs'");
   });
 });

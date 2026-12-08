@@ -101,7 +101,7 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 6,
-      "at": "crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice()).map_err",
+      "at": "let snap = crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice())",
       "atNote": "b91d5c6 把 &root 改成 root（借用收窄）——锚随改。⚠ #6/#7 写形逐字相同（save_export_at／save_export_ui 两发同一句）——靠序号区分，正是名册键＝档+序号的那条纪律",
       "what": "saveExportFile（agent 面：工程根内自动让名）",
       "class": "用户文档",
@@ -110,7 +110,7 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 7,
-      "at": "crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice()).map_err",
+      "at": "let snap = crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice())",
       "what": "saveExportFile（人面：原生另存对话框选中的落点＝可能在工程根之外，那颗⛔ 进网＝snapshots.rs 那一支）",
       "class": "用户文档",
       "net": "done"
@@ -144,7 +144,7 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 11,
-      "at": "crate::snapshots::atomic_write(&dir.join(\"problems.json\"), line.as_bytes()).map_err(|e| er",
+      "at": "crate::snapshots::atomic_write(&dir.join(\"problems.json\"), line.as_bytes())",
       "what": "诊断快照 problems 落盘",
       "class": "诊断留档",
       "why": "CF-H1/卷八十：诊断快照整写覆盖语义本就需要原子性兜底。"
@@ -152,7 +152,7 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 12,
-      "at": "{label} 写盘失败",
+      "at": "let snap = crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes())",
       "atNote": "R434 补登记：`stripComments` 旧顺序先抹块注释、后抹行注释，于是上一行行注释里的 glob `tests/golden/graph-read/*.djs` 被当成块注释的开头，一路吞到下一处真块注释的闭口＝这颗写盘点整段落进阴影（名册 `_blindSpot` 那一格记的就是它）。谓词顺序换正后第一次被抽到，后面的源内序号整体后移一格。",
       "what": "fs.writeTextFile：有闸的写正文原语（覆盖式）——整份正文落盘，让名与留版同一发",
       "class": "用户文档",
@@ -267,7 +267,7 @@
     {
       "file": "src-tauri/src/snapshots.rs",
       "n": 8,
-      "at": "OpenOptions::new().read(true).write(true).create(true).open(dir.join(\"append.lock\"))",
+      "at": "let _append_lock = match OpenOptions::new()",
       "what": "跨进程追加锁的锁档（AG-H1：`.vv/snapshots/append.lock` 只借它的 OS 字节锁把索引续行串成一颗，正文一个字节都⛔ 写；柄在锁在、drop 放锁，空档常驻）",
       "class": "写盘适配器",
       "net": "skip",
@@ -277,7 +277,7 @@
     {
       "file": "src-tauri/src/snapshots.rs",
       "n": 9,
-      "at": "match OpenOptions::new().create(true).append(true).open(dir.join(INDEX_NAME)) {",
+      "at": "match OpenOptions::new()",
       "what": "索引一行（`.vv/snapshots/index.jsonl`・失败只出声⛔ 改判那一枪的下落）——AG-H1 起整行含换行单颗 write_all（append 定位与写并成一颗＝EOF ⛔ 撕）",
       "class": "台架留档",
       "net": "done"
@@ -307,7 +307,7 @@
     {
       "file": "src-tauri/src/audit.rs",
       "n": 1,
-      "at": "OpenOptions::new().create(true).append(true)",
+      "at": "OpenOptions::new()",
       "what": "审计账 JSONL 追加",
       "class": "审计账"
     },
@@ -770,7 +770,7 @@
     {
       "file": "src-tauri/src/snapshots.rs",
       "n": 11,
-      "at": "if let Err(e) = fs::write(dir.join(INDEX_NAME)",
+      "at": "if let Err(e) = fs::write(",
       "what": "索引随剪：活窗外行清出 index.jsonl（写不成只闷在落盘失败里——槽都删了，索引行⛔ 再骗人）",
       "class": "写盘适配器",
       "net": "done",
@@ -807,7 +807,7 @@
     {
       "file": "src-tauri/src/user_tools.rs",
       "n": 2,
-      "at": "crate::snapshots::write_with_snapshot(root, &vdir.join(\"tool.json\"), serde_json::to_string_pretty",
+      "at": "crate::snapshots::write_with_snapshot(",
       "what": "user.installTool（工程级）：manifest 落 tool.json（同上：撞版拒＝不盖）",
       "class": "工程元数据",
       "net": "done",
@@ -900,7 +900,7 @@
     {
       "file": "src-tauri/src/user_tools.rs",
       "n": 4,
-      "at": "crate::snapshots::write_with_snapshot(root, &vdir.join(\"tool.sha256\")",
+      "at": "crate::snapshots::write_with_snapshot(",
       "what": "user.installTool（工程级）：装时批准的脚本指纹落 tool.sha256——重载对账用（RT-16④：批准的是内容不是名字）",
       "class": "工程元数据",
       "net": "done",
@@ -918,7 +918,7 @@
     {
       "file": "src-tauri/src/audit.rs",
       "n": 3,
-      "at": "OpenOptions::new().read(true).write(true).create(true).open(dir.join(\"append.lock\"))",
+      "at": "let f = OpenOptions::new()",
       "what": "跨进程追加锁的锁档（RT-27②：`.vv/audit/append.lock` 只借它的 OS 字节锁把「读尾签→签→写」串成一条直线，正文一个字节都⛔ 写）",
       "class": "审计账",
       "atNote": "RT-27② 批新增（名字⛔ 带 trace- 前缀／.jsonl 尾＝seal/verify 的目录枚举认不到它）"
@@ -941,7 +941,7 @@
     {
       "file": "src-tauri/src/audit.rs",
       "n": 6,
-      "at": "fs::write(root.join(\".vv\").join(\"audit-seal.json\")",
+      "at": "let _ = fs::write(",
       "what": "封档标记落盘（.vv/audit-seal.json＝机钥匙签名的迁移证——⛔ 进 trace 档目录：读数钉在数目录颗数）",
       "class": "审计账",
       "atNote": "RT-08⑤ 批新增"
@@ -967,7 +967,7 @@
     {
       "file": "src-tauri/src/snapshots.rs",
       "n": 12,
-      "at": "OpenOptions::new().read(true).write(true).create(true).open(&lock_path)",
+      "at": "let os = OpenOptions::new()",
       "what": "撤销批的跨进程锁档（R522·22 号档 G3：`.vv/undo-batch.lock` 只借 OS 字节锁把起批/撤销串成一颗临界区——同进程另有线程闸，柄在锁在、drop 放锁，空档常驻）",
       "class": "写盘适配器",
       "net": "skip",

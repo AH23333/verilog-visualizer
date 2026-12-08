@@ -187,6 +187,7 @@ describe('R622：会话弹层焦点与极窄栏头', () => {
 
 describe('R589（B）：「停止」出现⛔ 再挤窄输入框', () => {
   const ai = stripComments(read('src/app/AIPanel.tsx'));
+  const controls = stripComments(read('src/app/AgentComposerControls.tsx'));
 
   it('输入框占满整行（⛔ 留一条会被兄弟钮抢宽的 flex-basis）', () => {
     expect(ai, '输入框没改成独占一行').toContain("style={{ flex: '1 1 100%', minWidth: 0, resize: 'none'");
@@ -194,7 +195,7 @@ describe('R589（B）：「停止」出现⛔ 再挤窄输入框', () => {
   });
 
   it('钮行右对齐（⛔ 把发送/停止甩到左边＝换了张脸）', () => {
-    expect(ai, 'composer 那行没定住钮的边').toContain("alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0");
+    expect(controls, 'composer 附件行没把发送/停止定在右端').toContain('<div data-workbench-ai-attachment-actions="" style={{ flex: \'none\', display: \'inline-flex\', alignItems: \'center\', gap: 6 }}>{attachmentActions}</div>');
   });
 
   it('「停止」仍由轮态条件挂载（⛔ 用常驻占位/visibility 换宽度稳定——那会多出一颗可聚焦的死钮，R582 刚清过）', () => {

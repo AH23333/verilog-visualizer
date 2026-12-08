@@ -126,11 +126,13 @@ describe('R225／#163：执行线身份由传输层钉死（UI 豁免的前提�
     expect(selfReported.test('host.set_caller_face(args.get("caller").unwrap());'), '上面那颗反钉是聋的').toBe(true);
     // ② 逐枪只取一次（各臂自己再读一遍＝"卡上说的"与"账上记的"有机会分家）
     expect(rs).toContain('let caller = self.caller_face();');
-    const arms = rs.split('\n').filter((l) => /crate::approval::request/.test(l));
+    const lines = rs.split('\n');
+    const arms = lines.map((line, i) => ({ line, i })).filter(({ line }) => /crate::approval::request/.test(line));
     expect(arms.length, '扫不到审批臂＝本格在空跑（现读 11 处）').toBeGreaterThanOrEqual(11);
-    expect(arms.filter((l) => !/caller/.test(l)), `这几颗审批臂没递调用方脸：${arms.filter((l) => !/caller/.test(l)).join(' ↵ ')}`).toEqual([]);
+    const missing = arms.filter(({ i }) => !lines.slice(i, i + 8).join('\n').includes('caller')).map(({ line }) => line);
+    expect(missing, `这几颗审批臂没递调用方脸：${missing.join(' ↵ ')}`).toEqual([]);
     // ③ 事件键＋纯数据（宿主⛔ 拼人话：名字读不到时只报 pid，⛔ 在 Rust 里编一句中文解释）
-    expect(ap).toContain('if let Some(c) = caller { event["caller"] = json!(c); }');
+    expect(ap).toMatch(/if let Some\(c\) = caller \{\s*event\["caller"\] = json!\(c\);\s*\}/);
     const at = rs.indexOf('pub fn face_of_pid');
     expect(at, 'face_of_pid 锚失踪').toBeGreaterThan(0);
     const faceBody = rs.slice(at, rs.indexOf('\n    }', at));

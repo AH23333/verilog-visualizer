@@ -376,12 +376,7 @@ export default function Home() {
             <>
               <h2 className="sec">{t('工程文档')}</h2>
               {docsErr ? (
-                <>
-                  <IdeError error={docsErr} context="home" title={t('工程文档清单没能读出来')} data-home-list-error="" />
-                  <p className="d">
-                    <button type="button" className="plain" onClick={createDoc} aria-disabled={busy || undefined}>{t('新建电路文档')}</button>
-                  </p>
-                </>
+                <IdeError error={docsErr} context="home" title={t('工程文档清单没能读出来')} data-home-list-error="" />
               ) : docs.length === 0 ? (
                 <p className="d" role="status">
                   {t('工程目录里还没有电路文档。')}

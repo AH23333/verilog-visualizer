@@ -60,7 +60,7 @@ describe('r19 E1/E2：闭包镜像跟上 JS 正本（两壳源码钉）', () => 
     const js = read('shared/compileClosure.ts');
     const rs = read('src-tauri/src/protocol.rs');
     expect(js).toMatch(/if \(item\.name === entry\) entryText = content;/);
-    expect(rs).toMatch(/if item\.name == entry \{ entry_text = content\.clone\(\); \}/);
+    expect(rs).toMatch(/if item\.name == entry \{\s*entry_text = content\.clone\(\);\s*\}/);
     expect(rs, '⛔ is_empty 真值性旧形（R482 前的形状，JS 正本已不是）').not.toMatch(/if entry_text\.is_empty\(\) \{ entry_text = content\.clone\(\); \}/);
     expect(rs, '过期快照注释（自称照抄 JS「第一颗非空正文才算」）已摘').not.toContain('正文才算');
   });

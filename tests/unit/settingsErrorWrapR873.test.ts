@@ -12,7 +12,7 @@ describe('R873 设置页配置读取失败的长路径在 280 档横向出滚', 
   });
 
   it('出处行与配置错误段任意断行', () => {
-    expect(src).toContain("<div style={{ overflowWrap: 'anywhere' }}>{t('出处')}");
+    expect(src).toContain("<div style={{ overflowWrap: 'anywhere' }}>{t('出处：')}");
     expect(src).toContain("role=\"alert\" style={{ color: 'var(--vscode-errorForeground, #f88)', overflowWrap: 'anywhere' }}>{t('配置文件读取失败：{msg}'");
   });
 });

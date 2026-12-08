@@ -69,7 +69,7 @@ describe('② subject 词表只许有一颗主人（#130 的防漂段）', () =>
       ['extension/src/dispatch.ts', /surface: 'rpc', subject: '(\w+)'/],
       ['extension/src/mcpBridge.ts', /subject: '(\w+)', interactive: false/],
       ['src-tauri/src/protocol.rs', /"desktop", "ui"/],
-      ['src-tauri/src/mcpserver.rs', /"agent", "mcp"/],
+      ['src-tauri/src/mcpserver.rs', /"agent",\s*"mcp"/],
     ];
     for (const [file, re] of spots) {
       const src = read(file);

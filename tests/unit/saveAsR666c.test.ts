@@ -95,7 +95,7 @@ describe('R666c（c3）：workbench.saveAs——另存为命令面五钉', () =>
   it('⑤ 修剪一颗主人：微臂化（保存/另存同吃・⛔ 两处抄行为）', () => {
     const s = read('src/app/IdeShell.tsx').replace(/\r\n/g, '\n');
     expect(s, '微臂本体').toContain('function applyTrimTrailingWhitespace(model: NonNullable<ReturnType<MonacoEditorInstance[\'getModel\']>>)');
-    const save = s.slice(s.indexOf('const saveDirtyNow = useCallback'), s.indexOf('}, [path, flashNote, syncDirtyTitle, readDisk'));
+    const save = s.slice(s.indexOf('const saveDirtyNowBody = useCallback'), s.indexOf('}, [path, flashNote, syncDirtyTitle, readDisk'));
     expect(save, '保存链吃它（先修再取正文/版本号＝涨号口径不变）').toContain('applyTrimTrailingWhitespace(model);\n    const content = ed.getValue();\n    const versionAtSave = model.getVersionId();');
     const arm = s.slice(s.indexOf('const saveAsNow = useCallback'), s.indexOf('}, [flashNote, props.api, props.params]);'));
     expect(arm, '另存臂吃同一颗（修剪先于取正文）').toContain('applyTrimTrailingWhitespace(model);\n    const content = ed.getValue();\n    const from = pathRef.current;');

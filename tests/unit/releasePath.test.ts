@@ -62,6 +62,11 @@ describe('发版射程（R232／#165）：出货那条腿从此自己踩测试',
     const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
     const res: Record<string, string> = conf?.bundle?.resources ?? {};
     const list = Object.entries(res);
+    // 二进制/License 不是脚本，⛔ 喂 node --check；但必须逐颗在册，新加一颗仍会被下面那颗差集抓出来。
+    const NON_JS = new Set([
+      '../node_modules/opencode-ai/bin/opencode.exe',
+      '../node_modules/opencode-ai/LICENSE',
+    ]);
     expect(list.length, 'bundle.resources 读空＝下面那颗循环一颗都不跑，这把尺当场变聋').toBeGreaterThanOrEqual(2);
     let parsed = 0;
     const skipped: string[] = [];
@@ -76,7 +81,7 @@ describe('发版射程（R232／#165）：出货那条腿从此自己踩测试',
       parsed += 1;
     }
     expect(parsed, 'resources 里没量到任何一颗可解析的脚本＝射程空了（现读的 JS 资产应⛔ 少于 2 颗）').toBeGreaterThanOrEqual(2);
-    expect(skipped, `这颗档没为这些非 JS 资源准备判据（要加尺或就地登记射程）：${skipped.join(' / ')}`).toEqual([]);
+    expect(skipped.filter((src) => !NON_JS.has(src)), `这颗档没为这些非 JS 资源准备判据（要加尺或就地登记射程）：${skipped.join(' / ')}`).toEqual([]);
   });
 
   it('vsix 的 ignore 名册⛔ 排掉桥镜像与产物树（加一行 mcp/**＝装进 VS Code 的 agent 桥当场没影）', () => {

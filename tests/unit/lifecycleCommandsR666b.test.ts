@@ -50,8 +50,8 @@ describe('R666b1 生命周期命令面', () => {
     expect(m, '旗走 env（⛔ argv＝project_command 不透传参数面）').toContain('command.env("VV_STARTUP_BLANK", "1")');
     expect(m, 'cwd 钉 exe 家（⛔ 继承本进程 cwd＝假 LaunchedWith 把本窗工程带进新窗）').toMatch(/let mut command = project_command\(&exe, home\);/);
     expect(m, '新窗⛔ 写 last/recent（没选工程就记账＝谎）').not.toMatch(/fn vvh_new_window[\s\S]{0,600}(save_last_project|push_recent_project)/);
-    expect(m, 'handler 名册在册').toContain('vvh_open_project, vvh_new_window, vvh_recent_projects');
-    expect(m, 'setup 见旗跳 LastProject 恢复').toContain('let saved = if blank { None } else { config_dir.as_deref().and_then(load_last_project) };');
+    expect(m, 'handler 名册在册').toMatch(/vvh_open_project,\s*vvh_new_window,\s*vvh_recent_projects/);
+    expect(m, 'setup 见旗跳 LastProject 恢复').toMatch(/let saved = if blank \{\s*None\s*\} else \{\s*config_dir\.as_deref\(\)\.and_then\(load_last_project\)\s*\};/);
     expect(m, '净态落 NoProjectChosen 谱（resolve 既有臂⛔ 另造）').toContain('NoProjectChosen,');
   });
 
@@ -81,7 +81,7 @@ describe('R666b2 开机面（D5 空根・D4 出处随换根走）', () => {
 
   it('② D4：出处账可随换根改（OnceLock→Mutex・SwappedIn 新档・换根 Ok 臂落账）', () => {
     const m = main();
-    expect(m, '态从 OnceLock 迁 Mutex（开机判据⛔ 焊死）').toContain('static STARTUP_ROOT_SOURCE: std::sync::Mutex<Option<RootSource>> = std::sync::Mutex::new(None);');
+    expect(m, '态从 OnceLock 迁 Mutex（开机判据⛔ 焊死）').toMatch(/static STARTUP_ROOT_SOURCE: std::sync::Mutex<Option<RootSource>> =\s*std::sync::Mutex::new\(None\);/);
     expect(m, '新档名在册').toContain('SwappedIn,');
     expect(m, '开机臂迁 lock 写').toContain('*STARTUP_ROOT_SOURCE.lock().unwrap() = Some(source);');
     const swap = m.slice(m.indexOf('fn swap_project_root'), m.indexOf('fn swap_project_root') + 4200);

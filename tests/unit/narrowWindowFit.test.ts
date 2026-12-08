@@ -246,7 +246,7 @@ describe('R623：侧栏预留用户坞宽，⛔ 钳值反推形成 205px 稳态'
 
   it('IdeShell 侧栏算式拿用户原宽与现宽的较大者，⛔ 把已钳现值当预留', () => {
     const shell = stripComments(read('src/app/IdeShell.tsx'));
-    expect(shell).toContain('aiW: rowMeasure.aiW > 0 ? Math.max(rowMeasure.aiW, aiUserWRef.current) : 0');
+    expect(shell).toContain('const aiObserved = editorEmpty ? 0 : rowMeasure.aiW > 0 ? Math.max(rowMeasure.aiW, aiUserWRef.current) : 0;');
     expect(shell).not.toContain('aiW: rowMeasure.aiW, userSide: sideWidth');
   });
 });

@@ -9,7 +9,7 @@ describe('R667ni：文件打开与侧栏清单错误可被读屏播报', () => {
     for (const id of ['data-workbench-source-error', 'data-workbench-list-error']) {
       const i = src.indexOf(id);
       expect(i).toBeGreaterThan(-1);
-      expect(src.slice(i - 100, i)).toContain('role="alert"');
+      expect(src.slice(i - 120, i)).toContain('<IdeError');
     }
   });
 });

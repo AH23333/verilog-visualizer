@@ -9,6 +9,7 @@ describe('R667ng：资源管理器操作回执可被读屏播报', () => {
     const note = src.indexOf('data-workbench-op-note');
     const err = src.indexOf('data-workbench-op-error');
     expect(src.slice(note - 80, note)).toContain('role="status"');
-    expect(src.slice(err - 80, err)).toContain('role="alert"');
+    // 错误脸统一走 IdeError（role=alert 在 IdeError.tsx 一颗主人）
+    expect(src.slice(err - 120, err)).toContain('<IdeError');
   });
 });

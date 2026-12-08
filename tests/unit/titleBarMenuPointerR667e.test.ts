@@ -24,7 +24,7 @@ const tb = stripComments(read('src/app/TitleBar.tsx'));
 
 describe('R667e ① 悬停行＝焦点跟到该行', () => {
   it('菜单项挂 onMouseEnter→currentTarget.focus()（Enter 才跑用户指着的那条）', () => {
-    expect(tb, '悬停移焦缺席').toContain('onMouseEnter={(e) => { e.currentTarget.focus(); }}');
+    expect(tb, '悬停移焦缺席').toContain('onMouseEnter={(e) => { e.currentTarget.focus({ preventScroll: true }); }}');
   });
 });
 

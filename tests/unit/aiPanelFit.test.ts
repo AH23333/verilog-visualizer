@@ -228,7 +228,7 @@ describe('R619 X・IdeShell 接线钉（现读供料・持久态不脏）', () =
     expect(effect).toContain('if (aiW > 0) aiUserWRef.current = aiW;');
     expect(effect).not.toContain('if (!fit.clamped && aiW > 0) aiUserWRef.current = aiW;');
     // R625 注：钉吃全形（含 api 链）——⛔ 裸 `setSize(` 会被注释里提及的次数误爆（X2 换代实锤）。
-    expect(effect.match(/panel\.api\.group\.api\.setSize\(/g)).toHaveLength(3);
+    expect(effect.match(/panel\.api\.group\.api\.setSize\(/g)).toHaveLength(4);
     expect(effect.indexOf('aiClampGuardRef.current = true')).toBeLessThan(effect.indexOf('panel.api.group.api.setSize({ width: fit.width })'));
     expect(effect.indexOf('aiClampGuardRef.current = false')).toBeLessThan(effect.indexOf('panel.api.group.api.setSize({ width: userW })'));
     expect(effect).toContain('panel.api.group.api.setSize({ width: userW });');
@@ -251,7 +251,7 @@ describe('R619 X・IdeShell 接线钉（现读供料・持久态不脏）', () =
     const start = shell.indexOf('const aiUserWRef = useRef(AI_PANEL_WIDTH);');
     const end = shell.indexOf('// 块⑤：工作台焦点台账', start);
     const effect = shell.slice(start, end);
-    expect(effect.match(/panel\.api\.group\.api\.setSize\(/g)).toHaveLength(3);
+    expect(effect.match(/panel\.api\.group\.api\.setSize\(/g)).toHaveLength(4);
     expect(effect.match(/nudge\(\);/g)).toHaveLength(3);
     expect(effect).toContain('const aiNudgeRef = useRef(false);');
     expect(effect).toContain('if (aiNudgeRef.current) return;');

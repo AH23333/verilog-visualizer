@@ -192,7 +192,7 @@ describe('批次⑮：同窗换根接真（swap_project_root 臂与重置序列�
     // Rust 侧：命令本体＋名册注册（忘注册＝command 面隐身、TS 永远 catch 走回退＝静默旧行为）
     const mn = read('src-tauri/src/main.rs');
     expect(mn, '命令本体在场').toContain('fn pick_project_folder(app: tauri::AppHandle)');
-    expect(mn, '已进 generate_handler 名册').toContain('swap_project_root, pick_project_folder,');
+    expect(mn, '已进 generate_handler 名册').toMatch(/swap_project_root,\s*pick_project_folder,/);
     expect(mn, '⛔ set_parent（R336 永挂坑纪律挪用到这颗新框）').not.toMatch(/fn pick_project_folder[\s\S]{0,420}set_parent/);
   });
 });

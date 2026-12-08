@@ -8,11 +8,7 @@ describe('R667nh：首页清单读取失败可被读屏播报', () => {
   it('源码清单与文档清单两条错误都是 alert', () => {
     const hits = src.split('data-home-list-error').slice(1);
     expect(hits.length).toBe(2);
-    let from = 0;
-    for (let n = 0; n < hits.length; n++) {
-      const i = src.indexOf('data-home-list-error', from);
-      expect(src.slice(i - 100, i)).toContain('role="alert"');
-      from = i + 1;
-    }
+    // 统一错误卡 IdeError 自带 role=alert；两处都要真的走那颗主人。
+    expect((src.match(/<IdeError[^>]*data-home-list-error/g) ?? []).length).toBe(2);
   });
 });

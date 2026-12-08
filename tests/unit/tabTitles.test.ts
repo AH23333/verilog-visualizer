@@ -15,8 +15,8 @@ describe('B56 ①：label 基名钉', () => {
   const shell = readFile('src/app/IdeShell.tsx');
   it('openSource／doc／canvas 四口 label＝baseOf（⛔ 全路径占 tab 条）', () => {
     expect(shell).toContain("title: baseOf(path), params: { path, ...(line === undefined ? {} : { line }) }");
-    expect(shell).toContain("api.addPanel({ id: 'doc', component: 'doc', title: baseOf(name ?? path)");
-    expect(shell).toContain("api.addPanel({ id: 'canvas', component: 'canvas', title: baseOf(name ?? t('电路画布'))");
+    expect(shell).toContain("id: 'doc', component: 'doc', title: baseOf(name ?? path)");
+    expect(shell).toContain("id: 'canvas', component: 'canvas', title: baseOf(name ?? t('电路画布'))");
     expect(shell).toContain('existing.api.setTitle(baseOf(name ?? path));');
     expect(shell).toContain("existing.api.setTitle(baseOf(name ?? t('电路画布')));");
   });

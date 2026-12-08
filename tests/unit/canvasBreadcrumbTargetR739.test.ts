@@ -13,7 +13,8 @@ describe('R739：画布面包屑导航图标钮补名并回到 24px', () => {
 
   it('顶层名与各层面包屑按钮都不低于 24px', () => {
     const s = src();
-    expect((s.match(/minHeight: 24, padding: '0 4px'/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    const crumb = s.slice(s.indexOf('子模块面包屑'), s.indexOf('输入面板浮层'));
+    expect((crumb.match(/minHeight: 24/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(s).not.toContain('className="border-0 cursor-pointer px-1 py-0.5 rounded hover:opacity-80"');
   });
 });

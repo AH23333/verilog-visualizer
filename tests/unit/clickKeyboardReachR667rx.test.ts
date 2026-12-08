@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 const REPO = join(__dirname, '..', '..');
 const NATIVE_OK = new Set(['button', 'a', 'input', 'select', 'textarea', 'label', 'option', 'summary']);
+// article 是文档容器：onClick 只做子链外链代理，真正的 Tab 停靠点是里面的 <a>；它自己不是可点控件。
+const DELEGATION_OK = new Set(['article']);
 
 function* walk(dir: string): Generator<string> {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -51,7 +53,7 @@ describe('R667rx 可点非按钮元素键盘可达闸', () => {
         const tag = ts.isJsxElement(node) ? node.openingElement : ts.isJsxSelfClosingElement(node) ? node : null;
         if (tag) {
           const name = tag.tagName.getText(sf);
-          if (attr(tag, 'onClick', sf) !== null && !NATIVE_OK.has(name) && !/^[A-Z]/.test(name)) {
+          if (attr(tag, 'onClick', sf) !== null && !NATIVE_OK.has(name) && !DELEGATION_OK.has(name) && !/^[A-Z]/.test(name)) {
             const hidden = attr(tag, 'aria-hidden', sf) === 'true';
             const role = attr(tag, 'role', sf);
             // listbox/菜单的 option 由父级 roving 键盘统一接管；dialog 外壳自带 tabIndex 与 Esc 钩子；

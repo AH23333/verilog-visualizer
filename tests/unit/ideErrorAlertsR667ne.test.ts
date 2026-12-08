@@ -14,7 +14,7 @@ describe('R667ne：工作台错误横幅可被读屏即时播报', () => {
     ]) {
       const i = src.indexOf(id);
       expect(i).toBeGreaterThan(-1);
-      expect(src.slice(i - 80, i)).toContain('role="alert"');
+      expect(src.slice(Math.max(0, i - 300), i)).toContain('<IdeError');
     }
   });
 });

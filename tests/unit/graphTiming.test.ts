@@ -149,9 +149,9 @@ describe('R481/#222 · truncated 传播（静默截断收口）', () => {
     const ts = readFileSync(join(ROOT, 'shared', 'graphTiming.ts'), 'utf8');
     const rs = readFileSync(join(ROOT, 'src-tauri', 'src', 'protocol.rs'), 'utf8');
     expect(ts, 'TS 没传播上游 reply.truncated').toContain('(reply as { truncated?: boolean }).truncated');
-    expect(rs, 'Rust 没传播上游 reply[truncated]').toContain('reply.get("truncated")');
+    expect(rs, 'Rust 没传播上游 reply[truncated]').toMatch(/reply\s*\.get\("truncated"\)/);
     // 两壳 DAG 防御信号（撞帽即返回，不再裸 break）
     expect(ts).toContain('if (++visited > GRAPH_ANALYSIS_BUDGET) { truncated = true; break; }');
-    expect(rs).toContain('if visited > BUDGET { truncated = true; break; }');
+    expect(rs, 'Rust 撞帽仍置 truncated').toMatch(/if depth_min\.len\(\) > BUDGET \{\s*truncated = true;/);
   });
 });

@@ -2472,6 +2472,8 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       h.prepare('front-b', 'new');
       h.prompt('front-b', 'oc-b', 'B');
       await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-b' && String(ev.message).includes('上一轮还没结束'), '忙时 prepare 被拒');
+      // 两条命令先后到达，第二条（prompt）可能比第一条（prepare）晚一拍；等齐再数，别把事件循环当同步。
+      await waitFor(() => h.events.filter((ev) => ev.type === 'error' && ev.sessionId === 'front-b').length >= 2, '忙时 prepare/prompt 两条都被拒');
       expect(h.events.filter((ev) => ev.type === 'error' && ev.sessionId === 'front-b')).toHaveLength(2);
       expect(h.state.requests.filter((r) => r.method === 'POST' && r.path === '/session')).toHaveLength(createsBefore);
       expect(h.state.prompts).toHaveLength(0);

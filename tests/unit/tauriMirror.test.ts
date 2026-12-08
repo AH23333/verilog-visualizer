@@ -275,7 +275,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rs, '桌面「等值∨在其之下」结构变了').toMatch(/lower == rl \|\| lower\.starts_with\(&format!\("\{rl\}\/"\)\)/);
     // 盘符根只挡等值（⛔ 前缀：D:/ 整盘拒＝D:/p 工程根本身就进黑名单）——两壳都是等值判
     expect(ts, '扩展壳盘符根判定换形（/^[a-zA-Z]:$/ 等值正则）').toContain('/^[a-zA-Z]:$/.test(norm)');
-    expect(rs, '桌面盘符根判定换形（len==2 等值）').toContain("norm.len() == 2 && norm.as_bytes()[1] == b':'");
+    expect(rs, '桌面盘符根判定换形（len==2 等值）').toMatch(/norm\.len\(\) == 2\s*&& norm\.as_bytes\(\)\[1\] == b':'/);
   });
   // ①-e6（2026-11-07 双壳行为差扫查）：graph.read 三帽两壳同数——cells 20000／links 40000／回包 65536。
   // 内核是 shared 主人⇔Rust 逐颗镜像（protocol.rs::graph_read_reply），字面量两份写——超帽=TOO_LARGE 的
@@ -692,10 +692,10 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rsAgent, '桌面那颗「放开姿态要先在场点头」⛔ 接在 run() 上＝判据白写').toContain('if ungated_without_consent(&window_picked, &cfg) {');
     // R310／#199：账上那一行「这一轮给了多大面」桌面侧同形状。钉的是**四颗键的字面**＋**调用点**
     // （只钉函数定义＝那行可以白定义着没人落账，R296 那一族「声明得出／⛔ 生产者」在这里的第二副脸）。
-    expect(rsAgent, '桌面的姿态串缺键＝两壳账本并读时对不上（四颗在前）').toContain(
-      'format!("backend={} mode={} gated={} nativeTools={}", backend_id, p.mode, p.gated, native_tools)');
+    expect(rsAgent, '桌面的姿态串缺键＝两壳账本并读时对不上（四颗在前）').toMatch(
+      /format!\(\s*"backend=\{\} mode=\{\} gated=\{\} nativeTools=\{\}",\s*backend_id, p\.mode, p\.gated, native_tools\s*\)/);
     expect(rsAgent, '桌面⛔ 把那一行落进账（或落点被搬走）＝「有闸有账」这句话在主发货形态又成假的')
-      .toContain('crate::audit::log_ref(&cwd, "agentRun", "agent.posture", "auto", 0,');
+      .toMatch(/crate::audit::log_ref\(\s*&cwd,\s*"agentRun",\s*"agent\.posture",\s*"auto",\s*0,/);
     // R344 扩展翼：零消费＝登记终态。三颗反转钉（谁把扩展侧消费长回来＝当场红，要么先改这颗登记）：
     // ① dispatch ⛔ 再有 agentRun 姿态行；② extension.ts ⛔ 再有「设置→运行期」那颗应用函数；
     // ③ package.json ⛔ 再有那颗「挑后端」命令（命令在册而⛔ 注册＝#121 那族的第二副脸）。
@@ -804,7 +804,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto, 'Rust ⛔ check_required 闸').toContain('fn check_required');
     expect(proto, 'Rpc 支路必须调用同一执行体').toContain('rpc_reply(&root, &parsed, &|op| push_desktop_op(&app, &state, op), &fx)');
     const rpcBody = proto.slice(proto.indexOf('fn rpc_reply('), proto.indexOf('fn dispatch('));
-    expect(rpcBody, 'Rpc 执行体没接账').toContain('log(root, &method, verdict, t0.elapsed().as_micros(), &trace, &args, if note.is_empty() { None } else { Some(&note) }, "desktop", "ui")');
+    expect(rpcBody, 'Rpc 执行体没接账').toMatch(/log\(\s*root,\s*&method,\s*verdict,\s*t0\.elapsed\(\)\.as_micros\(\),[\s\S]{0,260}"desktop",\s*"ui",\s*\);/);
     expect(rpcBody, '信封没带 trace（人手里那串对不上账）').toContain('m.insert("trace".into()');
     expect(proto, 'doc:edit 没上账').toContain('"doc:edit"');
     expect(proto, 'doc:completeBindings 没上账').toContain('"doc:completeBindings"');
@@ -897,7 +897,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rs, 'FFI 服务层失踪（桥回假状）').toContain('CreateNamedPipeW');
     expect(rs, '消息模式⛔ 复活（Node 管道＝byte 流，mcp-server.cjs 连不上消息管；87 探针实锤在册）').not.toContain('PIPE_TYPE_MESSAGE');
     expect(rs, 'SHA-1 手写失踪（管名对账的地基）').toContain('fn sha1_hex');
-    expect(rs, '身份两颗⛔ 硬编码回 ui（MCP 线＝agent/mcp，R154 分维）').toContain('"agent", "mcp"');
+    expect(rs, '身份两颗⛔ 硬编码回 ui（MCP 线＝agent/mcp，R154 分维）').toMatch(/"agent",\s*"mcp"/);
   });
 
   // ② 信封字面量：命令名/事件名/包裹键三份文本必须都认得
@@ -956,7 +956,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(shared, 'shared WRITE_REVIEW_SIZE_CAP 不再是 200 * 1024').toContain('WRITE_REVIEW_SIZE_CAP = 200 * 1024');
 
     // 「不出卡」判据同一条：新建档（old 空）与零变化（old==new）两态两端都不交
-    expect(rs, 'Rust 半边松了 old 空/同文那道闸＝扩展壳会收到一份没法审阅的审阅').toContain('if old.is_empty() || old == new { return None; }');
+    expect(rs, 'Rust 半边松了 old 空/同文那道闸＝扩展壳会收到一份没法审阅的审阅').toMatch(/if old\.is_empty\(\) \|\| old == new \{\s*return None;/);
     expect(shared, 'shared 半边松了同一道闸').toContain("if (e.old === '' || e.old === e.new) return null;");
 
     // 扩展那半确实走 shared 守卫（⛔ 自己另写一份对质条件）
@@ -1011,10 +1011,10 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // mcp 面那把值型尺（在场就要对型）当场红＋「缺席/没这档事」分不开；消费者 settingsStore 只认
     // typeof number＝零读者损失。钉的问法随改：⛔ 再 insert 那颗键（注释提及不咬——只查 insert 串）。
     expect(body, 'editorFontSize 省键在册（恒 null 回潮＝本钉红）').not.toContain('insert("editorFontSize"');
-    const rustKeys = [...new Set([...proto.matchAll(/VVSpec \{ key: "([^"]+)"/g)].map((m) => m[1]))].sort();
+    const rustKeys = [...new Set([...proto.matchAll(/VVSpec \{\s*key: "([^"]+)"/g)].map((m) => m[1]))].sort();
     expect(rustKeys.length, 'Rust 折叠表的键数⛔ 是零（尺聋）').toBeGreaterThanOrEqual(14);
     expect(rustKeys, '两壳的折叠表键集分岔').toEqual(VV_SPECS.map((s) => s.key).sort());
-    const rustSects = [...new Set([...proto.matchAll(/sect: "([a-z]+)"/g)].map((m) => m[1]))].sort();
+    const rustSects = [...new Set([...proto.matchAll(/VVSpec \{\s*key: "[^"]+",\s*sect: "([a-z]+)"/g)].map((m) => m[1]))].sort();
     expect(rustSects, 'Rust 表的域名单').toEqual([...new Set(VV_SPECS.map((s) => s.section))].sort());
   });
 
@@ -1077,7 +1077,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(protoProd, '合法空正文与缺正文必须继续分开').toContain('"edit" => DocAct::Edit(msg.get("content").and_then(|v| v.as_str()))');
     expect(protoProd, '开档效应读失败必须回 HANDLER_ERROR，⛔ 假报 opened').toContain('(fx.open_doc)(&rel).map_err(|e| errf("HANDLER_ERROR", e))?');
     const mcp = read('src-tauri/src/mcpserver.rs');
-    expect(mcp, 'MCP openDoc 没接开档效应的失败').toMatch(/host\.open_doc\(&rel\)[\s\S]{0,180}?map_err/);
+    expect(mcp, 'MCP openDoc 没接开档效应的失败').toMatch(/host\s*\.open_doc\(&rel\)[\s\S]{0,180}?\.map_err/);
   });
 
   // ⑥ R162 文档通道双壳同源。这颗闸的由来＝R161 的实坏：Rust 的 `vvh_request` 只按 RPC 解信封，
@@ -1105,8 +1105,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // R200／#140：这条线在**动盘之前**问闸②前半——两壳各两处（`doc:edit` 与 `doc:completeBindings`）。
     // ⚠ 桌面那颗 `doc_channel` 拿的是 AppHandle＋State，cargo 侧⛔ 可能在单元测试里驱动它，
     //   所以这两行**本批目前唯一**能抓到"桌面又回到⛔ 问闸就写盘"的证人（行为档＝仍欠一次真机／活闸，见 CHANGELOG 束15「开放」）。
-    expect(proto, 'Rust doc 通道⛔ 问闸就落盘＝#140 的缺陷本体回来').toContain('if doc_line_closed(app, state, &trace, "edit"');
-    expect(proto, '桌面那颗「写全配置」⛔ 问闸（同一条线的第二颗写面，漏一颗＝半个闸）').toContain('if doc_line_closed(app, state, &trace, "completeBindings"');
+    expect(proto, 'Rust doc 通道⛔ 问闸就落盘＝#140 的缺陷本体回来').toMatch(/if doc_line_closed\(\s*app,\s*state,\s*&trace,\s*"edit"/);
+    expect(proto, '桌面那颗「写全配置」⛔ 问闸（同一条线的第二颗写面，漏一颗＝半个闸）').toMatch(/if doc_line_closed\(\s*app,\s*state,\s*&trace,\s*"completeBindings"/);
     const asks = custom.split("channelOpen('doc')").length - 1;
     expect(asks, `扩展壳问闸的地方是 ${asks} 处（两颗写面各一处；少于 2＝这条线只裁了一半）`).toBeGreaterThanOrEqual(2);
     expect(custom, '扩展壳这条线的账⛔ 再是零（旧版无痕＝同一次写盘两壳两种账）').toContain("ref: 'doc:edit'");
@@ -1265,7 +1265,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const protoCode = proto.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
     const rawReturns = [...protoCode.matchAll(/return Err\((?!errf\(|unknown_method\(|HitShapeRejection\b)/g)];
     expect(rawReturns, `Rust 有 ${rawReturns.length} 处 return Err ⛔ 走 errf（前缀会漏）`).toEqual([]);
-    const rawMapErr = [...protoCode.matchAll(/\.map_err\(\|e\| (?!errf\()/g)];
+    const rawMapErr = [...protoCode.matchAll(/\.map_err\(\|e\|(?!\s*\{?\s*errf\()/g)];
     expect(rawMapErr, `Rust 有 ${rawMapErr.length} 处 map_err ⛔ 走 errf`).toEqual([]);
     // 反件（⛔ 恒真＝名册 411）：真代码里那一形照旧咬得到；而注释里同一串被抹掉后⛔ 算站点（本批那颗自坏的形状）
     expect(/return Err\((?!errf\(|unknown_method\()/.test('    return Err(format!("boom"));'), '谓词聋了＝禁项式空跑').toBe(true);
@@ -1324,7 +1324,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rsSave).toContain('Ok(json!({ "savedAs": final_name, "cancelled": false, "snapshot": snap }))');
     expect(rsSave, 'snapshot 不是从写盘主人手里接的＝这颗键会随下一次改形悄悄变成编的（名册 854）')
       .toContain('let snap = crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice())');
-    expect(rsSaveShell, 'mcp 线薄壳⛔ 再自己写盘＝本体出了第二颗主人').toContain('save_export_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)');
+    expect(rsSaveShell, 'mcp 线薄壳⛔ 再自己写盘＝本体出了第二颗主人').toMatch(/save_export_at\(\s*&project_root\(state\),\s*&\|op\| push_desktop_op\(app, state, op\),\s*args,?\s*\)/);
     // R169：表名的主人从 set_doc_bindings 搬进两路共用的 `write_doc_table`（画布对话框与
     // 「写全配置」都交回同一张表名）——这句按**新形状**问，⛔ 让旧字面串把这条腿判死。
     // R320／#193①：两颗都化 `_at` 本体（root＋push 回调），`write_doc_table(app, state, …)` 那颗
@@ -1333,10 +1333,10 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rsSetShell, 'Rust 写表那颗 mcp 薄壳抽取失配（形状变了要同步改本闸）').not.toBe('');
     // bc058f5（绑定写 diff 账）起薄壳多带第四参（who/channel——「谁在哪条线改的」进审计明细）；
     // 钉的还是同一件事：薄壳只委托 set_doc_bindings_at，⛔ 自己写表。
-    expect(rsSetShell, 'mcp 线薄壳⛔ 再自己写表＝表名出了第二颗主人').toContain('set_doc_bindings_at(&project_root(state), &|op| push_desktop_op(app, state, op), args, (crate::gates::SUBJECT_AGENT, "mcp"))');
+    expect(rsSetShell, 'mcp 线薄壳⛔ 再自己写表＝表名出了第二颗主人').toMatch(/set_doc_bindings_at\(\s*&project_root\(state\),\s*&\|op\| push_desktop_op\(app, state, op\),\s*args,\s*\(crate::gates::SUBJECT_AGENT, "mcp"\)/);
     expect(rsTable, 'Rust 落表那颗函数体抽取失配').not.toBe('');
     // bc058f5 起落表多交第二元（diff 明细——同工程改表⛔ 弹卡但留账）；钉的还是「交回表名」那颗。
-    expect(rsTable).toContain('Ok((table_rel,');
+    expect(rsTable).toMatch(/Ok\(\(\s*table_rel,/);
     expect(rsSave, 'Rust 另存为回 true ⇒ 桌面壳那句话永远空').not.toContain('json!(true)');
     // §4#2 下半颗（R211）：桌面**人面**的原生另存框——与 #142 同一颗 tauri-plugin-dialog（⛔ 新依赖）。
     // blocking_save_file ⛔ 主线程（插件文档明写；主线程上＝事件泵被堵死、对话框永远不出）⇒
@@ -1366,7 +1366,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // R331：全档文本里自检 assert 引用同文＝替本体答到——剥掉自检区再钉。
     expect(protoProd, '人面那臂没走原生另存框（路由到 _at 本体）').toContain('"saveExportFile" => save_export_ui_at(root, args, fx, push)');
     expect(read('src-tauri/src/mcpserver.rs'), 'agent 面也弹框＝agent 一发在用户脸上弹模态（R170 复发）')
-      .toContain('"host.saveExportFile" => crate::protocol::save_export(');
+      .toMatch(/"host\.saveExportFile" => \{\s*crate::protocol::save_export\(/);
     // §4#2 收尾（R212·一键开目录）：导出成功告示条上的「打开所在目录」。闸＝无实参（桥上⛔ 传路径），
     // 落点只在宿主手里（写盘成功那一刻记）；agent 面（save_export）⛔ 记——agent 导出没有那条告示条。
     const rsReveal = /fn reveal_last_export_at[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
@@ -1607,7 +1607,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto).toContain(shared);
     expect(dispatch).toContain(shared);
     // 只写不折那颗在两壳都管得到：⛔ 一侧收了而另一侧 NOT_FOUND（#155 那一族"同一份工程两种真值"）
-    expect(proto, '桌面写面名册又少了那颗语言键＝它再变回只能手改档').toContain('("language", VVKind::Str');
+    expect(proto, '桌面写面名册又少了那颗语言键＝它再变回只能手改档').toMatch(/\(\s*"language",\s*VVKind::Str/);
     const rs = read('shared/hostConfig.ts');
     expect(rs, 'TS 名册那颗的名单不见了＝与 contributes 分家').toContain("key: 'language', type: 'string', def: 'auto', enumOf: ['auto', 'zh-CN', 'en']");
   });

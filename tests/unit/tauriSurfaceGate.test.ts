@@ -21,7 +21,7 @@ describe('P1-3 · 递归拷贝不再静默丢链接（09 §3）', () => {
     const body = mcp.slice(i, i + 1800);
     expect(body, '签名要交回链接清单').toContain('Result<(u64, Vec<String>), String>');
     expect(body, '要真的收 links').toContain('let mut links: Vec<String> = Vec::new()');
-    expect(body, 'walk_subtree 要吃这颗清单').toContain('&mut links)?');
+    expect(body, 'walk_subtree 要吃这颗清单').toMatch(/&mut links,\s*\)\?/);
     expect(body, '旧形把清单丢进临时 Vec＝静默少拷回来了').not.toContain('&mut Vec::new())?');
     expect(body, '成功支要把清单带回').toContain('Ok((total, links))');
   });
@@ -30,7 +30,7 @@ describe('P1-3 · 递归拷贝不再静默丢链接（09 §3）', () => {
     const i = mcp.indexOf('fn fs_duplicate_folder_tool(');
     const body = mcp.slice(i, i + 3200);
     expect(body, '要接住 links').toContain('let (_bytes, links) = copy_entry_rec(');
-    expect(body, '非空才带 links').toContain('if !links.is_empty() { reply["links"] = json!(links); }');
+    expect(body, '非空才带 links').toMatch(/if !links\.is_empty\(\) \{\s*reply\["links"\] = json!\(links\);\s*\}/);
     // 正本（copyPath）的同款点名必须在，否则两颗又分家
     const j = proto.indexOf('fn copy_path_at(');
     expect(proto.slice(j, j + 6000), 'copyPath 的 links 点名被摘了').toContain('if !links.is_empty()');

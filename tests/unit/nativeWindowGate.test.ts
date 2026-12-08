@@ -92,7 +92,7 @@ describe('native window geometry gate', () => {
   it('native resize is implemented by the Tauri window command, not Chromium browser bounds', () => {
     const rust = read('src-tauri/src/main.rs');
     expect(rust).toContain('"resize" =>');
-    expect(rust).toContain('window.set_size(tauri::LogicalSize::new(width, height))');
+    expect(rust).toMatch(/\.set_size\(\s*tauri::LogicalSize::new\(width, height\)\)/);
   });
 
   it('does not grant WebView resize permissions just to support native tests', () => {

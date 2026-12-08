@@ -109,7 +109,7 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(conf.app.windows[0].visible, '主仓窗口配置 visible:false＝产品窗永隐（R453 报障根因）——红队零窗纪律走 worktree 本地补丁 ⛔ 进主仓配置').not.toBe(false);
     // vvh_open_project：root 缺席＝挑目录框；在场＝直开那颗。R666f（D-h）：带根臂的错走 Err 回执（⛔ 原生框＋静默 void）。
     expect(rsProd, 'command 本体（#[tauri::command] 直接压在 fn 上）').toContain('#[tauri::command]\nfn vvh_open_project');
-    expect(rsProd, 'root=None 分支委托给菜单同款 open_project').toContain('let Some(dir) = root else { open_project(window); return Ok(()); };');
+    expect(rsProd, 'root=None 分支委托给菜单同款 open_project').toMatch(/let Some\(dir\) = root else \{\s*open_project\(window\);\s*return Ok\(\(\)\);\s*\};/);
     expect(rsProd, 'root 在场臂的错误走回执（决策主人 catch 折 openError；⛔ dialog 双脸）').toContain('fn vvh_open_project(window: tauri::WebviewWindow, root: Option<String>) -> Result<(), String>');
     expect(rsProd, '不在盘上的目录当面拒（⛔ 静默无操作）').toContain('if !path.is_dir()');
     // vvh_recent_projects 与 vvh_window_control 两颗 command 本体。
@@ -155,7 +155,7 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(rsProd, '帽常量').toContain('const RECENT_PROJECTS_CAP: usize = 10;');
     expect(rsProd, '推入＝去重提最前＋裁帽').toContain('list.retain(|p| p != &opened);');
     expect(rsProd, '消失的颗当场滤掉（清单说的每颗都真开得出来）').toContain('.filter(|p| PathBuf::from(p).is_dir())');
-    expect(rsProd, 'spawn 主人里单值与清单各落各的档').toContain('save_last_project(&dir, &opened).err().or_else(|| push_recent_project(&dir, &opened).err())');
+    expect(rsProd, 'spawn 主人里单值与清单各落各的档').toMatch(/save_last_project\(&dir, &opened\)\s*\.err\(\)\s*\.or_else\(\|\| push_recent_project\(&dir, &opened\)\.err\(\)\)/);
     expect(rsProd, 'boot 单值档名原样').toContain('config_dir.join("last-project.json")');
     expect(rsProd, 'load_last_project 的 is_dir 防消失口径原样').toContain('path.is_dir().then_some(path)');
     const bootPin = rsProd.match(/fn load_last_project\(config_dir: &Path\) -> Option<PathBuf> \{[\s\S]*?\n\}/)?.[0] ?? '';
@@ -167,11 +167,11 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
   });
 
   it('③ spawn_project 单主人（开新窗那半段恰 2 调用点・记住工程恰 1 处）', () => {
-    expect(rsProd, '抽取出的主人本体在场').toMatch(/fn spawn_project\(window: &tauri::WebviewWindow, opened: PathBuf, launch: ProjectLaunch\)/);
+    expect(rsProd, '抽取出的主人本体在场').toMatch(/fn spawn_project\(\s*window: &tauri::WebviewWindow,\s*opened: PathBuf,\s*launch: ProjectLaunch,\s*\)/);
     const calls = rsProd.match(/spawn_project\(&window, /g) ?? [];
     expect(calls.length, `spawn_project 调用点应恰 2 处（直开＋挑目录回调），现读 ${calls.length}`).toBe(2);
     expect(rsProd.match(/save_last_project\(&dir, &opened\)/g)?.length, 'save_last_project 调用应只此 1 处（主人内）').toBe(1);
-    expect(rsProd.match(/project_command\(&executable, &opened\)\.spawn\(\)/g)?.length, 'project_command().spawn() 应只此 1 处（主人内）').toBe(1);
+    expect(rsProd.match(/project_command\(&executable, &opened\)\s*\.spawn\(\)/g)?.length, 'project_command().spawn() 应只此 1 处（主人内）').toBe(1);
   });
 
   it('④ 欢迎格（Home）数据链与锚一颗不少（四颗桥读数・data-home-* 全锚・最近工程区）', () => {
@@ -983,18 +983,18 @@ describe('R371／#202：⑪ watch 事件链（外部改盘→壳自动刷新）�
     expect(cargoToml, 'notify 钉 7.x（选型 why 在 Cargo.toml 注释里）').toContain('notify = "7"');
     expect(cargoToml, '防抖二选一的 why（手写 mpsc＋时间窗 vs debouncer 全家桶）').toContain('notify-debouncer');
     expect(cargoToml, '选型注记挂 R371').toContain('R371');
-    expect(rsCode, 'watcher 线程主人（§6-B：拥有权随 ProjectWatcher 交回调用方——换根要能据此回滚；N1/卷八十起带 on_table 表拍腿）').toContain("fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static, on_table: impl Fn() + Send + 'static) -> Result<ProjectWatcher, String> {");
+    expect(rsCode, 'watcher 线程主人（§6-B：拥有权随 ProjectWatcher 交回调用方——换根要能据此回滚；N1/卷八十起带 on_table 表拍腿）').toMatch(/fn spawn_project_watcher\(\s*root: PathBuf,\s*on_change: impl Fn\(\) \+ Send \+ 'static,\s*on_table: impl Fn\(\) \+ Send \+ 'static,\s*\) -> Result<ProjectWatcher, String> \{/);
     expect(rsCode, 'N1 分诊主人：一发事件双比特（通用变更, 摸没摸表）——doc 窗折叠视图靠这条腿跟手编表').toContain('fn watch_event_flags(event: &notify::Event) -> (bool, bool) {');
     expect(rsProd, 'N1 专推腿接线：表拍到了也要 emit bindingsChanged（setup 与 swap 两处接线各一发）').toContain('"op": "bindingsChanged"');
     expect(rsCode, '递归 watch（整棵工程；§6-B 起挂不上＝Err 交回调用方据此回滚）').toContain('watcher\n        .watch(&root, RecursiveMode::Recursive)');
-    expect(rsProd, 'setup 接线（project_dir 定下就起 watcher——emit 闭包交进 on_change）').toContain('match spawn_project_watcher(root.clone(), {');
-    expect(rsProd, '拥有权落 AppState.project_watcher（⛔ 起完就丢——drop＝stop 会当场掐死）').toContain('Ok(watcher) => *app.state::<AppState>().project_watcher.lock().unwrap() = Some(watcher)');
+    expect(rsProd, 'setup 接线（project_dir 定下就起 watcher——emit 闭包交进 on_change）').toMatch(/match spawn_project_watcher\(\s*root\.clone\(\),/);
+    expect(rsProd, '拥有权落 AppState.project_watcher（⛔ 起完就丢——drop＝stop 会当场掐死）').toMatch(/Ok\(watcher\) => \{\s*\*app\.state::<AppState>\(\)\.project_watcher\.lock\(\)\.unwrap\(\) = Some\(watcher\)\s*\}/);
     // 合并窗：固定尾窗常量＋⛔ 滑窗的 why 在场（选型注释密度）。
     expect(rsCode).toMatch(/const FS_MERGE_WINDOW: std::time::Duration = std::time::Duration::from_millis\(\d+\);/);
     expect(rsProd, '窗形 why（⛔ 滑窗——每事件续期＝连写饿死不发）').toContain('⛔ 滑窗');
     expect(rsProd, '线程形状 why（notify 回调线程 → mpsc → 收账线程；emit 线程安全性有出处）').toContain('收账线程');
     expect(rsCode, '推送信封＝推送先例同形（vvh:push／op:fsChanged）').toContain('json!({ "vvh": "push", "op": "fsChanged" })');
-    expect(rsCode, '推送通道＝vvh-message（与 configChanged 同一张）').toContain('app.emit("vvh-message"');
+    expect(rsCode, '推送通道＝vvh-message（与 configChanged 同一张）').toMatch(/app\.emit\(\s*"vvh-message"/);
   });
 
   it('⑪b Rust 过滤：噪声段名册（.vv/.git＋R394 构建产物/依赖三颗）过滤＋写族事件过滤＋cargo 口径单测在场', () => {
@@ -1002,7 +1002,7 @@ describe('R371／#202：⑪ watch 事件链（外部改盘→壳自动刷新）�
     expect(rsCode, '过滤主人②（事件族）').toContain('fn watched_event_is_change(kind: &EventKind) -> bool {');
     // 段名册判（.gitignore/.vvc ⛔ 陪葬——前缀 indexOf 形回潮即红）；R394：构建产物/依赖三颗
     // （node_modules/dist/target）入册——cargo/pnpm 搅动＝fsChanged 风暴⇒reload 洪流（R393 取证二）。
-    expect(rsCode, '噪声段名册（五颗显式・大小写不敏）').toContain('matches!(name.to_ascii_lowercase().as_str(), ".vv" | ".git" | "node_modules" | "dist" | "target")');
+    expect(rsCode, '噪声段名册（五颗显式・大小写不敏）').toMatch(/matches!\(\s*name\.to_ascii_lowercase\(\)\.as_str\(\),\s*"\.vv" \| "\.git" \| "node_modules" \| "dist" \| "target"\s*\)/);
     expect(rsProd, '⛔ is_excluded_dir_name 的 why（点前缀全排除会误伤 .vscode/settings.json）').toContain('显式名册（⛔ is_excluded_dir_name');
     // 写族过滤：读事件⛔ 过（读→刷新→再读的环断在事件族上）。
     expect(rsCode, '写族判（Create/Modify/Remove）').toContain('EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)');
@@ -1258,7 +1258,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     const rsAgent = rustProdDomain(read('src-tauri/src/agent.rs'));
     expect(rsAgent, 'agentConfig merge 必须保留缺席继承／显式 null 清').toContain('inherit("permissionMode", |c| c.permission_mode.clone())');
     expect(rsAgent, 'status.agent 必须回 permissionMode 档名').toContain('"permissionMode": permission_mode');
-    expect(rsAgent, '权限档回落只许 Rust agent_posture，前端不造映射').toContain('let mode = if known { requested.clone() } else { "default".to_string() };');
+    expect(rsAgent, '权限档回落只许 Rust agent_posture，前端不造映射').toMatch(/let mode = if known \{\s*requested\.clone\(\)\s*\} else \{\s*"default"\.to_string\(\)\s*\};/);
   });
 
   it('⑫i 工具活动默认紧凑（全文 result＋完整展开回路＋在源码格打开——⛔ 伪造 diff 反钉）', () => {
@@ -2236,7 +2236,7 @@ describe('W4／R416：另两颗 schema 的红线——层表 `.verilogviz.json`�
     expect(proto416, 'cargo 层表/声明档案在场（红黄同帧＋任意层＋⛔ 碰盘）')
       .toContain('fn check_config_text_judges_the_layer_table_and_the_declaration_doc()');
     expect(proto416, 'R415 那案翻面成 per-note 读数（⛔ 只在旧口径上绿）')
-      .toContain('assert!(ok.get("ineffective").is_none()');
+      .toMatch(/assert!\(\s*ok\.get\("ineffective"\)\.is_none\(\),/);
     // 假宿主四臂：`.vv` 三名 `==`＋层表按末段名；回执同形 per-note。
     expect(host416, '声明档替身臂').toContain("if (norm === '.vv/project.json')");
     expect(host416, '层表替身臂（任意层）').toContain("if (norm.split('/').pop() === '.verilogviz.json')");
@@ -2660,8 +2660,8 @@ describe('R441／#205：工作台上下文上行（sys.ctxSnapshot 三面交真�
     expect(arm441, '三面形状闸带码拒单（errf 交码——成品前缀运行期补）').toContain('errf("BAD_ARGS"');
     expect(arm441, '清槽支（Value::Null＝工作台离场——boot 窗/重载窗/关最后一格）').toContain('Value::Null');
     // trait 读面：默认 None（台架照实缺席）＋TauriHost 覆写读全局
-    expect(mcp441, 'trait 默认＝None（台架 ⛔ 有工作台）').toContain('fn workbench_ctx(&self) -> Option<Value> { None }');
-    expect(mcp441, 'TauriHost 覆写读全局').toContain('fn workbench_ctx(&self) -> Option<Value> { workbench_ctx() }');
+    expect(mcp441, 'trait 默认＝None（台架 ⛔ 有工作台）').toMatch(/fn workbench_ctx\(&self\) -> Option<Value> \{\s*None\s*\}/);
+    expect(mcp441, 'TauriHost 覆写读全局').toMatch(/fn workbench_ctx\(&self\) -> Option<Value> \{\s*workbench_ctx\(\)\s*\}/);
     // 折入：ctxSnapshot 三面吃宿主读面（⛔ 硬编码 null/[] 那族回来）
     expect(mcp441, '折入签名（宿主读面进参——FakeHost 槽/TauriHost 全局同一颗 trait 面）')
       .toContain('fn sys_ctx_snapshot_json(root: &Path, current_doc: Option<String>, ctx: Option<Value>) -> Value {');
