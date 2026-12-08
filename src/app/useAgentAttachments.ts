@@ -6,6 +6,7 @@ import { bridgeChildrenOf } from '../lib/host/desktop';
 import { integrityDirHit } from '../../shared/projectScan';
 import { QUICKOPEN_RENDER_CAP, walkQuickOpenFiles } from './quickOpen';
 import { showInput, showPick } from './quickInput/quickInputService';
+import { isCredentialPath } from './credentialPaths';
 
 export interface AgentAttachment {
   path: string;
@@ -23,14 +24,6 @@ interface AgentAttachmentComposer {
   clearAttachments(): Promise<void>;
   subscribe(callback: () => void): () => void;
 }
-
-const CREDENTIAL_NAMES = new Set([
-  '.env', '.envrc', '.npmrc', '.pypirc', '.netrc', '.git-credentials', '.gitconfig',
-  'credentials', 'credentials.json', 'application_default_credentials.json',
-  'api.json', 'api.grants.json', 'auth.json', 'token.json', 'service-account.json',
-  'secrets.json', '.secrets', 'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519',
-]);
-const CREDENTIAL_EXTENSIONS = ['.pem', '.key', '.p12', '.pfx', '.jks', '.keystore'];
 
 type CheckedPath = { ok: true; path: string } | { ok: false; error: string };
 
@@ -54,8 +47,7 @@ function checkPath(raw: string): CheckedPath {
   if (integrityDirHit(path.toLowerCase(), true)) {
     return { ok: false, error: t('不能添加 .git 或 .vv 目录。') };
   }
-  const base = path.slice(path.lastIndexOf('/') + 1).toLowerCase();
-  if (base.startsWith('.env.') || CREDENTIAL_NAMES.has(base) || CREDENTIAL_EXTENSIONS.some((ext) => base.endsWith(ext))) {
+  if (isCredentialPath(path)) {
     return { ok: false, error: t('不能添加密钥、令牌或环境变量等凭据文件。') };
   }
   return { ok: true, path };
