@@ -654,29 +654,28 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
   };
   return (
     <div style={statusRowStyle} data-workbench-ai-status>
-      {/* 深巡五轮咬伤（deep5-audit.png 实锤）：面板 320 宽时「助手 · 罐头演示（mock）」这颗
-          span 被按钮组挤到窄列——中文逐字换行竖成一列（用户看着像渲染坏了）。
-          修法＝文本整颗不折行（挤了截省略号，VS Code 状态栏同形）＋行允许 wrap（下拉/钮落第二行）。 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        {statusNote && (
-          <>
-            {/* R896：320/360 坞宽 170 时这颗只剩 146/149px，195px 的失败文案被省略号截尾；
-                省略号没有悬停全称＝鼠标用户读不到「请稍后重试」的后半句。title 补全称。 */}
-            <span role="status" title={statusNote} style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {statusNote}
-            </span>
-            {/* R667cg：状态读失败时文案让用户「稍后重试」，但面板没有重试入口——只能切栏/重载。
-                这里补一颗真刷新钮，与状态行同一颗 refresh 主人。 */}
-            <button
-              type="button"
-              data-workbench-ai-status-retry
-              onClick={() => void refresh()}
-              style={{ flex: 'none', minHeight: 24, padding: '0 7px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
-            >
-              {t('重试')}
-            </button>
-          </>
-        )}
+      {/* 读状态失败是独立回执，⛔ 跟「后端/上下文/API」抢同一行——否则窄坞里下拉会被挤成
+          二十几像素。回执行在上，控制行独占下一行。 */}
+      {statusNote && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, marginBottom: 4 }}>
+          {/* R896：320/360 坞宽 170 时这颗只剩 146/149px，195px 的失败文案被省略号截尾；
+              省略号没有悬停全称＝鼠标用户读不到「请稍后重试」的后半句。title 补全称。 */}
+          <span role="status" title={statusNote} style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {statusNote}
+          </span>
+          {/* R667cg：状态读失败时文案让用户「稍后重试」，但面板没有重试入口——只能切栏/重载。
+              这里补一颗真刷新钮，与状态行同一颗 refresh 主人。 */}
+          <button
+            type="button"
+            data-workbench-ai-status-retry
+            onClick={() => void refresh()}
+            style={{ flex: 'none', minHeight: 24, padding: '0 7px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
+          >
+            {t('重试')}
+          </button>
+        </div>
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'nowrap' }}>
         {/* 后端名只由下拉念一次（R667am：旧形文本与下拉各念一遍同一身份）。 */}
         <span style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('AI 服务')}</span>
         <select
@@ -690,7 +689,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
             : !agent
               ? t('AI 服务：还在读取可用后端…')
               : t('切换 AI 服务（下一轮生效）。')}`}
-          style={{ flex: 'none', maxWidth: '55%', fontSize: 11, padding: '1px 4px', height: 24, boxSizing: 'border-box', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, opacity: !agent || busy ? 0.55 : 1 }}
+          style={{ flex: '0 1 160px', minWidth: 0, maxWidth: '55%', fontSize: 11, padding: '1px 4px', height: 24, boxSizing: 'border-box', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, opacity: !agent || busy ? 0.55 : 1 }}
         >
           {!agent && <option value="">{t('在读…')}</option>}
           {(agent?.rows ?? []).map((r) => (
@@ -701,24 +700,24 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
         </select>
         {/* 块⑤：现场随行开关（默认开；localStorage 台账在 agentContext.ts——⛔ 这颗 state 当真源，
             它只是渲染拍子）。开＝发话采工作现场随行；关＝prompt 只带用户的话（context 字段缺席）。 */}
-        <ContextToggle />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
-        <button
-          type="button"
-          data-workbench-ai-config-toggle
-          aria-expanded={configOpen && !!agent}
-          aria-controls={configOpen && agent ? (agent.backend === 'aider' ? 'vv-ai-config-aider' : 'vv-ai-config-native') : undefined}
-          aria-disabled={busy || !agent || undefined}
-          onClick={() => { if (!busy && agent) onConfigOpenChange(!configOpen); }}
-          style={{ flex: 'none', padding: '3px 9px', minHeight: 24, fontSize: 11.5, background: configOpen && agent ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: busy || !agent ? 'default' : 'pointer', opacity: busy || !agent ? 0.55 : 1, fontFamily: 'inherit' }}
-        >
-          <span className="codicon codicon-settings" style={{ fontSize: 12, marginRight: 4 }} aria-hidden="true" />
-          {t('API 配置')}
-        </button>
-        <span style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ide-chrome-muted)' }}>
-          {agent?.backend === 'mock' ? t('当前只是演示，不会连接真实 AI。') : agent?.apiKeyPresent ? t('密钥已设') : t('模型与连接设置')}
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 'none' }}>
+          <ContextToggle />
+          <button
+            type="button"
+            data-workbench-ai-config-toggle
+            aria-expanded={configOpen && !!agent}
+            aria-controls={configOpen && agent ? (agent.backend === 'aider' ? 'vv-ai-config-aider' : 'vv-ai-config-native') : undefined}
+            aria-disabled={busy || !agent || undefined}
+            onClick={() => { if (!busy && agent) onConfigOpenChange(!configOpen); }}
+            style={{ flex: 'none', padding: '3px 9px', minHeight: 24, fontSize: 11.5, background: configOpen && agent ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: busy || !agent ? 'default' : 'pointer', opacity: busy || !agent ? 0.55 : 1, fontFamily: 'inherit' }}
+          >
+            <span className="codicon codicon-settings" style={{ fontSize: 12, marginRight: 4 }} aria-hidden="true" />
+            {t('API 配置')}
+          </button>
         </span>
+      </div>
+      <div style={{ marginTop: 2, minWidth: 0, color: 'var(--ide-chrome-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {agent?.backend === 'mock' ? t('当前只是演示，不会连接真实 AI。') : agent?.apiKeyPresent ? t('密钥已设') : t('模型与连接设置')}
       </div>
       {agent?.backend === 'mock' && !short && (
         <div data-workbench-ai-demo-warning style={{ marginTop: 4, padding: '5px 7px', color: 'color-mix(in srgb, var(--ide-chrome-fg) 84%, transparent)', background: 'var(--ide-list-inactive-sel)', borderRadius: 4 }}>
