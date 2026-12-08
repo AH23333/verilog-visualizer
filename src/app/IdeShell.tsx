@@ -1734,7 +1734,15 @@ export default function IdeShell() {
       // 一次通行证带时限：宿主回 ok 却没真关窗（被外部否决/事件丢失）时，下一枪仍回到脏格守卫，
       // ⛔ 让一次确认变成永久绕过。
       window.setTimeout(() => { allowWindowCloseRef.current = false; }, 2000);
-      await desktopInvoke('vvh_window_control', { op: 'close' });
+      // ⛔ 不能在 onCloseRequested 的同一拍里再 invoke Rust 的 window.close()：系统关窗已经把
+      //   CloseRequested 送进这条回调，第二次 close 会被 Tauri 当重入吞掉（命令的 Promise 也
+      //   可能等事件收尾而互锁）——窗就永远活着。延到下一拍，让第一次回调先返回，再由 JS 窗
+      //   主人关；allow 已置真，onCloseRequested 会放行。按钮路径与 Alt+F4 同走这一颗。
+      await new Promise<void>((resolve, reject) => {
+        window.setTimeout(() => {
+          getCurrentWindow().close().then(resolve).catch(reject);
+        }, 0);
+      });
     } catch (e) {
       allowWindowCloseRef.current = false;
       showNotice(t('关闭窗口失败：{msg}', { msg: errorText(e) }), { severity: 'error' });
