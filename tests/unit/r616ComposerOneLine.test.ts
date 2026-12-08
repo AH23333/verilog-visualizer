@@ -37,7 +37,8 @@ describe('R616 A) CSS 让位腿（绝对脱流域五路）', () => {
   });
   it('高窗不吃这条（compact 钩子只在 CSS 这一域消费＝R594 家法：只在有字据的档让位。R626 注：横向 `-w` 新域单列计数——⛔ 拿裸子串混账＝本钉原 split 会被 `-w` 误爆）', () => {
     expect(css.split('data-workbench-ai-compact="1"]').length - 1).toBe(5);
-    expect(css.split('data-workbench-ai-compact-w="1"]').length - 1).toBe(1);
+    // 横向 compact 两路：模型触发器的 label 与「模型管理」文字各收一次（同一域两颗选择器）。
+    expect(css.split('data-workbench-ai-compact-w="1"]').length - 1).toBe(2);
   });
 });
 
@@ -45,15 +46,41 @@ describe('R616 B) 钩子在册＋地板单主＋R589 字面原样', () => {
   it('输入框行带 data-workbench-ai-input-row 钩子（CSS 锚・⛔ 拿 class 名猜）', () => {
     const at = panel.indexOf('function ComposerRow');
     expect(at, 'ComposerRow 不在册').toBeGreaterThan(-1);
-    const seg = panel.slice(at, at + 2600);
+    const next = panel.indexOf('function AiThreadSwitcher', at);
+    const seg = panel.slice(at, next > at ? next : at + 5200);
     expect(seg, '行钩子⛔ 长在 textarea/Send 的容器 div 上').toContain('<div data-workbench-ai-input-row style=');
     expect(seg, 'composer root 钩子（Quote 锚那颗）照旧在册').toContain('data-workbench-ai-composer=""');
   });
-  it('R589 那两路字面⛔ 动（输入框独占一行＋钮行右对齐——并回同行＝轮在途宽度跳变回潮）', () => {
+  it('发送/停止改挂附件行：输入框独占一行，发送行由控件面单独接走', () => {
     expect(panel).toContain("style={{ flex: '1 1 100%', minWidth: 0, resize: 'none'");
-    expect(panel, 'justifyContent 甩边那颗被摘＝换了张脸').toContain("alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0");
+    expect(panel, '输入行不再塞发送/停止').not.toContain("alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0");
+    expect(panel, '发送/停止整组交给控件面').toContain('attachmentActions={sendActions}');
+    expect(panel).toContain('data-workbench-ai-stop=""');
   });
   it('thread 地板仍 132 单主（这颗让位⛔ 动它——动了＝R594 那批真窗读数全部作废重来）', () => {
     expect(AI_PANEL_THREAD_MIN).toBe(132);
+  });
+});
+
+describe('AI 面板按钮落位（2026-12-08 用户报障）', () => {
+  const controls = readFileSync(resolve(ROOT, 'src/app/AgentComposerControls.tsx'), 'utf8');
+  it('顶部「API 配置」与「上下文」同一行：钮在 ContextToggle 之后、首行 div 收口之前', () => {
+    const at = panel.indexOf('<ContextToggle />');
+    const close = panel.indexOf('</div>', at);
+    expect(at).toBeGreaterThan(-1);
+    const firstRow = panel.slice(at, close);
+    expect(firstRow).toContain('data-workbench-ai-config-toggle');
+  });
+  it('底部发送/停止与「添加文件/路径」同排，输入行紧随其下，权限/模型再下一行', () => {
+    const addFile = controls.indexOf('data-workbench-ai-add-file');
+    const actions = controls.indexOf('{attachmentActions}');
+    const slot = controls.indexOf('{beforeSettings}');
+    const permission = controls.indexOf('data-workbench-ai-permission=""');
+    expect(addFile, '添加文件不在册').toBeGreaterThan(-1);
+    expect(actions, '发送/停止槽不在附件行内').toBeGreaterThan(addFile);
+    expect(slot, '输入槽不在册').toBeGreaterThan(actions);
+    expect(permission, '权限行不在输入槽之后').toBeGreaterThan(slot);
+    expect(panel).toContain('beforeSettings={inputRow}');
+    expect(panel).toContain('attachmentActions={sendActions}');
   });
 });

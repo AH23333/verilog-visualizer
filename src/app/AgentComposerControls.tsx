@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';
 import { errorText } from './errorText';
@@ -21,6 +21,10 @@ export interface AgentComposerControlsProps {
   onModelChange(id: string): void;
   onPermissionChange(mode: string): void;
   onManageModels(): void;
+  /** AI 面板：把输入框行插在「附件行」与「权限/模型行」之间——输入区紧贴添加文件/路径。 */
+  beforeSettings?: ReactNode;
+  /** AI 面板：发送/停止与「添加文件/添加路径」同排，右侧对齐。 */
+  attachmentActions?: ReactNode;
 }
 
 interface MenuOption {
@@ -185,7 +189,7 @@ function OptionMenu({ id, label, options, onPick, onClose, confirmation, align =
 /** Composer 输入框下方的常驻控制面：显式附件、权限、真实模型名册与配置入口。 */
 export function AgentComposerControls({
   backend, model, models, modelsError, permissionMode, disabled = false,
-  attachments, onAddFile, onAddPath, onRemove, onModelChange, onPermissionChange, onManageModels,
+  attachments, onAddFile, onAddPath, onRemove, onModelChange, onPermissionChange, onManageModels, beforeSettings, attachmentActions,
 }: AgentComposerControlsProps): React.JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -343,34 +347,38 @@ export function AgentComposerControls({
         [data-workbench-ai-composer-controls] button[data-workbench-ai-attachment-remove][aria-disabled='true'],
         [data-workbench-ai-composer-controls] button[data-workbench-ai-manage-models][aria-disabled='true'] { opacity: 0.55; }
       `}</style>
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, minWidth: 0 }}>
-        <button type="button" data-workbench-ai-add-file="" aria-haspopup="dialog" aria-disabled={disabled || undefined}
-          onClick={() => { if (!disabled) onAddFile(); }} style={actionStyle}>
-          <span className="codicon codicon-add" style={{ fontSize: 12 }} aria-hidden="true" />{t('添加文件')}
-        </button>
-        <button type="button" data-workbench-ai-add-path="" aria-haspopup="dialog" aria-disabled={disabled || undefined}
-          onClick={() => { if (!disabled) onAddPath(); }} style={actionStyle}>
-          <span className="codicon codicon-folder" style={{ fontSize: 12 }} aria-hidden="true" />{t('添加路径')}
-        </button>
-        {attachments.map((attachment) => (
-          <span key={attachment.path} data-workbench-ai-attachment={attachment.path} data-workbench-ai-context-chip=""
-            title={`${attachment.kind === 'dir' ? t('目录') : t('文件')} · ${attachment.path}`}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 3, maxWidth: '100%', minWidth: 0,
-              height: 24, padding: '0 2px 0 6px', boxSizing: 'border-box', borderRadius: 4,
-              border: '1px solid var(--ide-border-strong)', background: 'var(--ide-list-inactive-sel)',
-              color: 'var(--ide-chrome-fg)', fontSize: 11,
-            }}>
-            <span className={`codicon ${attachment.kind === 'dir' ? 'codicon-folder' : 'codicon-file'}`} style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{attachment.path}</span>
-            <button type="button" data-workbench-ai-attachment-remove="" aria-disabled={disabled || undefined}
-              aria-label={t('移除 {path}', { path: attachment.path })} onClick={() => { if (disabled) return; onRemove(attachment.path); focusAfterAttachmentRemoval(); }}
-              style={{ flex: 'none', width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>
-              <span className="codicon codicon-close" style={{ fontSize: 11 }} aria-hidden="true" />
-            </button>
-          </span>
-        ))}
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 4, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, flex: '1 1 auto', minWidth: 0 }}>
+          <button type="button" data-workbench-ai-add-file="" aria-haspopup="dialog" aria-disabled={disabled || undefined}
+            onClick={() => { if (!disabled) onAddFile(); }} style={actionStyle}>
+            <span className="codicon codicon-add" style={{ fontSize: 12 }} aria-hidden="true" />{t('添加文件')}
+          </button>
+          <button type="button" data-workbench-ai-add-path="" aria-haspopup="dialog" aria-disabled={disabled || undefined}
+            onClick={() => { if (!disabled) onAddPath(); }} style={actionStyle}>
+            <span className="codicon codicon-folder" style={{ fontSize: 12 }} aria-hidden="true" />{t('添加路径')}
+          </button>
+          {attachments.map((attachment) => (
+            <span key={attachment.path} data-workbench-ai-attachment={attachment.path} data-workbench-ai-context-chip=""
+              title={`${attachment.kind === 'dir' ? t('目录') : t('文件')} · ${attachment.path}`}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 3, maxWidth: '100%', minWidth: 0,
+                height: 24, padding: '0 2px 0 6px', boxSizing: 'border-box', borderRadius: 4,
+                border: '1px solid var(--ide-border-strong)', background: 'var(--ide-list-inactive-sel)',
+                color: 'var(--ide-chrome-fg)', fontSize: 11,
+              }}>
+              <span className={`codicon ${attachment.kind === 'dir' ? 'codicon-folder' : 'codicon-file'}`} style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{attachment.path}</span>
+              <button type="button" data-workbench-ai-attachment-remove="" aria-disabled={disabled || undefined}
+                aria-label={t('移除 {path}', { path: attachment.path })} onClick={() => { if (disabled) return; onRemove(attachment.path); focusAfterAttachmentRemoval(); }}
+                style={{ flex: 'none', width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>
+                <span className="codicon codicon-close" style={{ fontSize: 11 }} aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+        </div>
+        {attachmentActions && <div data-workbench-ai-attachment-actions="" style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>{attachmentActions}</div>}
       </div>
+      {beforeSettings}
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, width: '100%' }}>
         <div style={{ position: 'relative', flex: '1 1 0', minWidth: 24 }}>
           <button
@@ -395,8 +403,18 @@ export function AgentComposerControls({
             <span data-vv-trigger-label="" title={permissionFace} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {permissionFace}
             </span>
-            {canChangePermission && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} aria-hidden="true" />}
+            {canChangePermission && <span data-vv-trigger-chevron="" className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none', transform: openMenu === 'permission' ? 'rotate(180deg)' : 'none', transition: 'transform 120ms ease' }} aria-hidden="true" />}
           </button>
+          {openMenu === 'permission' && (
+            <OptionMenu id={`${menuId}-permission`} label={t('当前权限')}
+              options={permissionOptions.map((o) => ({ ...o, selected: o.id === currentPermission }))}
+              onPick={pickPermission} onClose={closeMenu} align="left"
+              confirmation={permissionConfirm ? {
+                message: permissionQuestion,
+                accept: () => void applyPermission('bypassPermissions'),
+                cancel: () => setPermissionConfirm(false),
+              } : undefined} />
+          )}
         </div>
         <div style={{ position: 'relative', flex: '1 1 0', minWidth: 24 }}>
           <button
@@ -415,8 +433,12 @@ export function AgentComposerControls({
           >
             <span className="codicon codicon-sparkle" style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
             <span data-vv-trigger-label="" title={modelFace(modelLabel)} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelFace(modelLabel)}</span>
-            {canSwitchModel && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} aria-hidden="true" />}
+            {canSwitchModel && <span data-vv-trigger-chevron="" className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none', transform: openMenu === 'model' ? 'rotate(180deg)' : 'none', transition: 'transform 120ms ease' }} aria-hidden="true" />}
           </button>
+          {openMenu === 'model' && (
+            <OptionMenu id={`${menuId}-model`} label={t('选择模型')} options={modelOptions}
+              onPick={(id) => { onModelChange(id); closeMenu(true); }} onClose={closeMenu} align="right" />
+          )}
         </div>
         <button type="button" data-workbench-ai-manage-models="" aria-disabled={disabled || undefined}
           aria-label={t('模型管理')} title={t('模型管理')} onClick={() => { if (!disabled) onManageModels(); }}
@@ -424,20 +446,6 @@ export function AgentComposerControls({
           <span className="codicon codicon-settings" style={{ fontSize: 12 }} aria-hidden="true" /><span data-vv-manage-models-label="">{t('模型管理')}</span>
         </button>
       </div>
-      {openMenu === 'permission' && (
-        <OptionMenu id={`${menuId}-permission`} label={t('当前权限')}
-          options={permissionOptions.map((o) => ({ ...o, selected: o.id === currentPermission }))}
-          onPick={pickPermission} onClose={closeMenu}
-          confirmation={permissionConfirm ? {
-            message: permissionQuestion,
-            accept: () => void applyPermission('bypassPermissions'),
-            cancel: () => setPermissionConfirm(false),
-          } : undefined} />
-      )}
-      {openMenu === 'model' && (
-        <OptionMenu id={`${menuId}-model`} label={t('选择模型')} options={modelOptions}
-          onPick={(id) => { onModelChange(id); closeMenu(true); }} onClose={closeMenu} />
-      )}
       {openMenu === 'permission' && permissionError && (
         <div role="alert" style={{ color: 'var(--ide-error)', fontSize: 11, overflowWrap: 'anywhere' }}>{permissionError}</div>
       )}

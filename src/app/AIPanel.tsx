@@ -1338,8 +1338,58 @@ function AssistantMessage() {
   );
 }
 
+/** 输入行与发送/停止可分别交给控件面；AI 面板把发送/停止放到附件行，普通调用仍排在输入行下。 */
+type ComposerControlsSlot = ReactNode | ((inputRow: ReactNode, sendActions: ReactNode) => ReactNode);
+
 /** Send 空串/运行中真禁用；Cancel 只在助手消息 running 时挂载。浏览器预览禁用输入。 */
-function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; canSend: boolean; controls: ReactNode; error: string | null }) {
+function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; canSend: boolean; controls: ComposerControlsSlot; error: string | null }) {
+  const inputRow = (
+    <div data-workbench-ai-input-row style={{ display: 'flex', alignItems: 'flex-end', minWidth: 0 }}>
+      <ComposerPrimitive.Input
+        autoFocus
+        data-workbench-ai-composer-input
+        minRows={1}
+        maxRows={6}
+        readOnly={noHost || !canSend}
+        aria-disabled={noHost || undefined}
+        aria-label={t('消息')}
+        placeholder={noHost ? t('浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。') : t('问点什么，或让它改代码…')}
+        title={noHost ? t('浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。') : t('问点什么，或让它改代码…')}
+        style={{ flex: '1 1 100%', minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, opacity: noHost ? 0.55 : 1 }}
+      />
+    </div>
+  );
+  const sendActions = (
+    <>
+      {/* R582：补一颗 data 钩子——真窗实测 20 颗可见钮里**只有这颗没有**（`停止` 有 `data-workbench-ai-stop`），
+          于是台架与测试只能按中文文本「发送」认它＝换 en 壳（`t('发送')`）必失效。纯钩子，⛔ 动形状与文案。 */}
+      <ComposerPrimitive.Send
+        data-workbench-ai-send=""
+        aria-disabled={noHost || !canSend || undefined}
+        onClick={(event) => {
+          if (noHost || !canSend) event.preventDefault();
+        }}
+        style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: noHost || !canSend ? 'default' : 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', opacity: noHost || !canSend ? 0.55 : 1 }}
+      >
+        <span className="codicon codicon-send" style={{ fontSize: 13 }} aria-hidden="true" />
+        {t('发送')}
+      </ComposerPrimitive.Send>
+      <AuiIf condition={(s) => {
+        const msgs = (s.optional.thread as { messages?: ReadonlyArray<{ role?: string; status?: { type?: string } }> } | undefined)?.messages ?? [];
+        return msgs.some((m) => m.role === 'assistant' && m.status?.type === 'running');
+      }}>
+        <ComposerPrimitive.Cancel
+          data-workbench-ai-stop=""
+          title={t('停止')}
+          style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontSize: 12.5, background: 'transparent', color: 'var(--ide-chrome-fg)' }}
+        >
+          <span className="codicon codicon-debug-stop" style={{ fontSize: 13 }} aria-hidden="true" />
+          {t('停止')}
+        </ComposerPrimitive.Cancel>
+      </AuiIf>
+    </>
+  );
+  const errorLine = error ? <div role="alert" style={{ color: 'var(--ide-error)', fontSize: 11, overflowWrap: 'anywhere' }}>{error}</div> : null;
   return (
     <ComposerPrimitive.Root
       data-workbench-ai-composer=""
@@ -1365,54 +1415,11 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
           <span className="codicon codicon-close" style={{ fontSize: 13 }} aria-hidden="true" />
         </ComposerPrimitive.QuoteDismiss>
       </ComposerPrimitive.Quote>
-      {/* R589（B）：这一行原本把「输入框＋发送＋（在途才挂的）停止」挤在同一 flex 行——真窗量到轮在途
-          textarea 宽 231→160 来回跳 4 次（`.tmpbuild/r589-base.log` 的 taWidthSeq），因为那颗「停止」是
-          AuiIf 条件挂载，它一出现就从可缩的输入框身上拿走 71px。改法＝输入框自己占一行（`1 1 100%`＋
-          容器照旧 wrap ⇒ 钮天然落到第二行），钮行右对齐保住原来「发送/停止贴右下」的脸。
-          效果＝宽度不再随轮态变（输入框还比先前宽 73px）；代价＝composer 高一行（约 +32px），
-          而 composer 是 `flex:none` 坐在面板底，多出的高度由消息区让——⛔ 让输入框替轮次状态买单。 */}
-      <div data-workbench-ai-input-row style={{ display: 'flex', gap: 6, alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
-        <ComposerPrimitive.Input
-          autoFocus
-          data-workbench-ai-composer-input
-          minRows={1}
-          maxRows={6}
-          readOnly={noHost || !canSend}
-          aria-disabled={noHost || undefined}
-          aria-label={t('消息')}
-          placeholder={noHost ? t('浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。') : t('问点什么，或让它改代码…')}
-          title={noHost ? t('浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。') : t('问点什么，或让它改代码…')}
-          style={{ flex: '1 1 100%', minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, opacity: noHost ? 0.55 : 1 }}
-        />
-        {/* R582：补一颗 data 钩子——真窗实测 20 颗可见钮里**只有这颗没有**（`停止` 有 `data-workbench-ai-stop`），
-            于是台架与测试只能按中文文本「发送」认它＝换 en 壳（`t('发送')`）必失效。纯钩子，⛔ 动形状与文案。 */}
-        <ComposerPrimitive.Send
-          data-workbench-ai-send=""
-          aria-disabled={noHost || !canSend || undefined}
-          onClick={(event) => {
-            if (noHost || !canSend) event.preventDefault();
-          }}
-          style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: noHost || !canSend ? 'default' : 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', opacity: noHost || !canSend ? 0.55 : 1 }}
-        >
-          <span className="codicon codicon-send" style={{ fontSize: 13 }} aria-hidden="true" />
-          {t('发送')}
-        </ComposerPrimitive.Send>
-        <AuiIf condition={(s) => {
-          const msgs = (s.optional.thread as { messages?: ReadonlyArray<{ role?: string; status?: { type?: string } }> } | undefined)?.messages ?? [];
-          return msgs.some((m) => m.role === 'assistant' && m.status?.type === 'running');
-        }}>
-          <ComposerPrimitive.Cancel
-            data-workbench-ai-stop=""
-            title={t('停止')}
-            style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontSize: 12.5, background: 'transparent', color: 'var(--ide-chrome-fg)' }}
-          >
-            <span className="codicon codicon-debug-stop" style={{ fontSize: 13 }} aria-hidden="true" />
-            {t('停止')}
-          </ComposerPrimitive.Cancel>
-        </AuiIf>
-      </div>
-      {controls}
-      {error && <div role="alert" style={{ color: 'var(--ide-error)', fontSize: 11, overflowWrap: 'anywhere' }}>{error}</div>}
+      {/* AI 面板：输入行与发送/停止分别交给附件控件——发送/停止落在「添加文件/添加路径」同一行，
+          输入框紧随其下；普通控件槽仍按输入行→发送行→控件排。 */}
+      {typeof controls === 'function'
+        ? controls(<>{inputRow}{errorLine}</>, sendActions)
+        : <>{inputRow}<div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, minWidth: 0 }}>{sendActions}</div>{controls}{errorLine}</>}
     </ComposerPrimitive.Root>
   );
 }
@@ -2194,7 +2201,7 @@ export default function AIPanel() {
           <div data-workbench-ai-checkpoints-host style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', flex: 'none', margin: '4px 12px 0' }}>
             <CheckpointDock runtime={runtime} onBusyChange={setCheckpointBusy} blocked={branchBusy} />
           </div>
-          <ComposerRow noHost={noHost} canSend={agentStop.controller.canSend() && !mutationBusy} error={attachmentError} controls={
+          <ComposerRow noHost={noHost} canSend={agentStop.controller.canSend() && !mutationBusy} error={attachmentError} controls={(inputRow, sendActions) => (
             <AgentComposerControls
               backend={agent?.backend ?? ''}
               model={composerModel}
@@ -2209,8 +2216,10 @@ export default function AIPanel() {
               onModelChange={(id) => { void changeModel(id); }}
               onPermissionChange={(mode) => { void changePermission(mode); }}
               onManageModels={() => setConfigOpen(true)}
+              beforeSettings={inputRow}
+              attachmentActions={sendActions}
             />
-          } />
+          )} />
           </ThreadPrimitive.Root>
           </MessageBranchContext.Provider>
         </MessageQuoteContext.Provider>

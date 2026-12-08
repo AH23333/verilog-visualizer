@@ -4,6 +4,8 @@
  * 执行真实组件/事件处理器；发送路真跑 agentAdapterRun，在采集窗内追加下一轮附件防错清。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   isValidElement, type Dispatch, type MutableRefObject, type ReactElement, type ReactNode,
   type SetStateAction,
@@ -566,6 +568,23 @@ describe('useAgentAttachments：添加路与安全边界', () => {
     expect(view.current.error).toBeNull();
   });
 
+  it('空工程「没有可添加的文件」是行动回执：6s 自退，不常驻', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.bridgeChildrenOf.mockImplementation(async () => ({ dirs: [], files: [] }));
+      const view = mountAttachments();
+      const pending = view.current.addFile();
+      await pending;
+      view.render();
+      expect(view.current.error).toContain('工程里没有可添加的文件');
+      vi.advanceTimersByTime(6000);
+      view.render();
+      expect(view.current.error).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('添加文件走 walkQuickOpenFiles + showPick，选中后才落库', async () => {
     const view = mountAttachments();
     const pending = view.current.addFile();
@@ -840,12 +859,27 @@ describe('AgentComposerControls：共享控件行为', () => {
     expect(byData(mock, 'data-workbench-ai-model-picker').props['aria-disabled']).toBe(true);
   });
 
-  it('模型菜单从控制根左缘展开，不贴右缘', () => {
+  it('权限/模型菜单各自贴住触发钮，展开时箭头翻转', () => {
     const composer = mountComposer();
     click(composer, byData(composer, 'data-workbench-ai-model-picker'));
     const style = byData(composer, 'data-vv-agent-menu').props.style as { left?: unknown; right?: unknown };
-    expect(style.left).toBe(0);
-    expect(style.right).toBeUndefined();
+    expect(style.left).toBe('auto');
+    expect(style.right).toBe(0);
+    const chevrons = elements(composer.tree).filter((element) => element.props['data-vv-trigger-chevron'] !== undefined);
+    expect(chevrons.some((element) => (element.props.style as { transform?: string } | undefined)?.transform === 'rotate(180deg)')).toBe(true);
+
+    const src = readFileSync(resolve(__dirname, '../../src/app/AgentComposerControls.tsx'), 'utf8');
+    for (const [trigger, menu] of [
+      ['data-workbench-ai-permission=""', "openMenu === 'permission' &&"],
+      ['data-workbench-ai-model-picker=""', "openMenu === 'model' &&"],
+    ] as const) {
+      const at = src.indexOf(trigger);
+      const close = src.indexOf('</div>', at);
+      const menuAt = src.indexOf(menu, at);
+      expect(at, `${trigger} 不在册`).toBeGreaterThan(-1);
+      expect(menuAt, `${menu} 没挂进触发钮容器`).toBeGreaterThan(at);
+      expect(menuAt, `${menu} 挂到了容器外`).toBeLessThan(close);
+    }
   });
 
   it('未接模型 aria-disabled，点击不能选；键盘从首个可用项起并可回车选择', () => {
