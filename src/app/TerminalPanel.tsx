@@ -265,13 +265,21 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     };
     window.addEventListener('message', onMsg);
     // 尺寸腿：容器量出来 → fit → 宿主 resize（hidden〔display:none〕量不出格＝跳过⛔ 塞 0×0）。
+    // R1044：拖布局时 ResizeObserver 每帧都来；xterm 的 fit＋reflow 很贵，逐帧跑会把
+    // 侧栏宽/面板高拖成幻灯片。合并到「最后一帧后 80ms」再量一次，拖拽期只让 CSS 走布局。
+    let roFitTimer: number | null = null;
     const ro = new ResizeObserver(() => {
       if (el.offsetWidth === 0) return;
-      fit.fit();
-      const id = idRef.current;
-      if (id !== null && term!.cols > 0 && term!.rows > 0) {
-        void bridgeTermResize(id, term!.cols, term!.rows, termTokenGet(id) ?? '').catch(() => { /* resize 拒＝宿主夹界在收 */ });
-      }
+      if (roFitTimer !== null) window.clearTimeout(roFitTimer);
+      roFitTimer = window.setTimeout(() => {
+        roFitTimer = null;
+        if (disposed || el.offsetWidth === 0) return;
+        fit.fit();
+        const id = idRef.current;
+        if (id !== null && term!.cols > 0 && term!.rows > 0) {
+          void bridgeTermResize(id, term!.cols, term!.rows, termTokenGet(id) ?? '').catch(() => { /* resize 拒＝宿主夹界在收 */ });
+        }
+      }, 80);
     });
     ro.observe(el);
 
@@ -319,6 +327,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     })();
     return () => {
       disposed = true;
+      if (roFitTimer !== null) window.clearTimeout(roFitTimer);
       dataSub.dispose();
       titleSub.dispose();
       window.removeEventListener('message', onMsg);

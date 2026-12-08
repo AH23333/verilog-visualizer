@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const shell = readFileSync(join(process.cwd(), 'src/app/IdeShell.tsx'), 'utf8').replace(/\r\n/g, '\n');
+const terminal = readFileSync(join(process.cwd(), 'src/app/TerminalPanel.tsx'), 'utf8').replace(/\r\n/g, '\n');
 
 function between(src: string, start: string, end: string): string {
   const a = src.indexOf(start);
@@ -38,5 +39,13 @@ describe('R1041：布局拖拽只走 CSS 变量', () => {
   it('拖拽期间 sideFit effect 不抢回 CSS 变量', () => {
     expect(shell).toContain('const sideDrag = useRef<{ startX: number; startW: number; nextW: number; raf: number } | null>(null);');
     expect(shell).toContain('if (sideDrag.current) return;');
+  });
+
+  it('终端尺寸腿合并到尾帧，拖拽期不逐帧 reflow', () => {
+    const ro = between(terminal, 'const ro = new ResizeObserver', 'ro.observe(el);');
+    expect(ro).toContain('window.setTimeout');
+    expect(ro).toContain('}, 80);');
+    expect(ro).toContain('if (disposed || el.offsetWidth === 0) return;');
+    expect(terminal).toContain('if (roFitTimer !== null) window.clearTimeout(roFitTimer);');
   });
 });
