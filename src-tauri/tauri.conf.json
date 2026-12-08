@@ -52,7 +52,9 @@
     "resources": {
       "../extension/scripts/mock-agent.mjs": "scripts/mock-agent.mjs",
       "../mcp/mcp-server.cjs": "mcp/mcp-server.cjs",
-      "../sidecar/opencode-agent.mjs": "sidecar/opencode-agent.mjs"
+      "../sidecar/opencode-agent.mjs": "sidecar/opencode-agent.mjs",
+      "../node_modules/opencode-ai/bin/opencode.exe": "node_modules/opencode-ai/bin/opencode.exe",
+      "../node_modules/opencode-ai/LICENSE": "node_modules/opencode-ai/LICENSE"
     },
     "icon": [
       "icons/32x32.png",
