@@ -690,14 +690,18 @@ pub fn sidecar_script_in(
         if let Some(dir) = resource_dir {
             let p = dir.join("sidecar").join("opencode-agent.mjs");
             if exists(&p) {
-                return p;
+                // resource_dir 在 Windows 是 verbatim（`\\?\D:\…`）；node CJS loader 不认这颗
+                // 前缀，会把脚本名截成 `D:` 并 EISDIR（与 mock_script 同一颗主人）。
+                return crate::strip_verbatim(p);
             }
         }
     }
-    manifest_dir
-        .join("..")
-        .join("sidecar")
-        .join("opencode-agent.mjs")
+    crate::strip_verbatim(
+        manifest_dir
+            .join("..")
+            .join("sidecar")
+            .join("opencode-agent.mjs"),
+    )
 }
 
 /// 内部握手与停止回执不上屏，AgentEvent 原样转发。
@@ -2909,6 +2913,18 @@ mod tests {
         assert_eq!(
             got,
             man.join("..").join("sidecar").join("opencode-agent.mjs")
+        );
+        // release 的 resource_dir 在 Windows 是 verbatim；交回 node 前必须剥成普通盘形，
+        // 否则 CJS loader 把 `\\?\D:\…` 截成 `D:` 并 EISDIR（真机 packaged 安装实锤）。
+        let got = sidecar_script_in(
+            |_| true,
+            Some(PathBuf::from(r"\\?\D:\Verilog Visualizer")),
+            &man,
+            true,
+        );
+        assert_eq!(
+            got,
+            PathBuf::from(r"D:\Verilog Visualizer\sidecar\opencode-agent.mjs")
         );
     }
 
