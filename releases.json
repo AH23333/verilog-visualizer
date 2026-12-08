@@ -1,5 +1,12 @@
 [
   {
+    "tag_name": "v0.2.1",
+    "name": "Verilog Visualizer v0.2.1",
+    "draft": false,
+    "prerelease": false,
+    "html_url": "https://github.com/AH23333/verilog-visualizer/releases/tag/v0.2.1"
+  },
+  {
     "tag_name": "v0.2.0",
     "name": "Verilog Visualizer v0.2.0",
     "draft": false,
