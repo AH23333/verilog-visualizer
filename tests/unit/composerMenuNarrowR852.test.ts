@@ -25,4 +25,10 @@ describe('R852：composer 权限/模型菜单改挂控制根，窄坞不再被�
   it('菜单宽仍 240，上界吃控制根整宽（maxWidth 100%）', () => {
     expect(source).toContain("position: 'absolute', bottom: 'calc(100% + 4px)', left: 0, width: 240, maxWidth: '100%'");
   });
+
+  it('模型菜单也从控制根左缘展开，不再单独右贴根缘', () => {
+    const modelMenuAt = source.indexOf("openMenu === 'model' && (");
+    const modelMenu = source.slice(modelMenuAt, source.indexOf('onClose={closeMenu} />', modelMenuAt));
+    expect(modelMenu).not.toContain('align="right"');
+  });
 });

@@ -435,7 +435,7 @@ export function AgentComposerControls({
           } : undefined} />
       )}
       {openMenu === 'model' && (
-        <OptionMenu id={`${menuId}-model`} label={t('选择模型')} align="right" options={modelOptions}
+        <OptionMenu id={`${menuId}-model`} label={t('选择模型')} options={modelOptions}
           onPick={(id) => { onModelChange(id); closeMenu(true); }} onClose={closeMenu} />
       )}
       {openMenu === 'permission' && permissionError && (

@@ -840,6 +840,14 @@ describe('AgentComposerControls：共享控件行为', () => {
     expect(byData(mock, 'data-workbench-ai-model-picker').props['aria-disabled']).toBe(true);
   });
 
+  it('模型菜单从控制根左缘展开，不贴右缘', () => {
+    const composer = mountComposer();
+    click(composer, byData(composer, 'data-workbench-ai-model-picker'));
+    const style = byData(composer, 'data-vv-agent-menu').props.style as { left?: unknown; right?: unknown };
+    expect(style.left).toBe(0);
+    expect(style.right).toBeUndefined();
+  });
+
   it('未接模型 aria-disabled，点击不能选；键盘从首个可用项起并可回车选择', () => {
     const composer = mountComposer();
     click(composer, byData(composer, 'data-workbench-ai-model-picker'));
