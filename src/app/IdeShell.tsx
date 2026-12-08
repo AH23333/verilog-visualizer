@@ -3059,7 +3059,10 @@ export default function IdeShell() {
     //（⛔ 把「没接通」报成「已是最新」）。升级动作本体仍是下载新包覆盖装（安装器无静默自替换）。
     checkUpdate: async () => {
       // R665：扩展壳 webview⛔ 报桌面账（版本线与安装包都不是用户手里的东西）——指回宿主那颗命令。
-      if (getVsCodeApiOrNull()) {
+      // ⚠ 判据必须走 isDesktopShell()（__TAURI__ 主人）：app.html 的 Tauri 垫片同样装了
+      //   acquireVsCodeApi（桥 RPC 复用同一条），拿 getVsCodeApiOrNull() 判壳会把桌面误判成扩展，
+      //   「帮助 ▸ 检查更新」在桌面永远只弹扩展提示、从不发 Releases 请求。
+      if (!isDesktopShell()) {
         showNotice(t('这里是扩展壳：请用命令面板「Verilog Visualizer: 检查扩展更新」对账扩展版本线。'), { severity: 'info' });
         return;
       }
