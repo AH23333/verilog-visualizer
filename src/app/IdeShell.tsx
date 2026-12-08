@@ -2492,27 +2492,44 @@ export default function IdeShell() {
   }, []);
   // R592／#30：下发的是**落位后**那颗（`sideFit.width`），⛔ 用户的档——旧钉「宽度经 CSS var 下发」判据
   // 不变，随本批改地换代（同 R466⑪ 那条先例）。宽窗 ceiling 远大于 300 ⇒ 值与旧形逐档相同（真窗已核）。
-  useEffect(() => { rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideFit.width)}px`); }, [sideFit.width]);
+  // R1041：拖拽期由 pointermove 直改同一颗变量，effect ⛔ 抢回去（侧栏宽度/游标每帧都在变）。
+  const sideDrag = useRef<{ startX: number; startW: number; nextW: number; raf: number } | null>(null);
+  useEffect(() => {
+    if (sideDrag.current) return;
+    rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideFit.width)}px`);
+  }, [sideFit.width]);
   useEffect(() => { rootRef.current?.style.setProperty('--ide-panel-h', `${Math.round(panelHeight)}px`); }, [panelHeight]);
   // 拖宽（pointer capture——拖出侧栏外也跟手；实时夹紧）。
-  const dragging = useRef(false);
+  // R1041：拖拽期只改 CSS 变量（rAF 合拍），松手才 setState/落盘。旧形每帧 setSideWidth
+  // 都重渲染整壳（侧栏树＋dockview 面板），而 dockview 的 messages 旧形还是每帧新对象，
+  // 会连带全量重排——这就是「只有 AI 坞 sash 顺滑、其它调节卡」的根。变量直改只触发布局，
+  // React 树一帧都不跑；松开那拍再提交真值。
   const onResizeDown = (e: RPointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragging.current = true;
+    const measured = e.currentTarget.parentElement?.getBoundingClientRect().width ?? sideFit.width;
+    sideDrag.current = { startX: e.clientX, startW: measured, nextW: measured, raf: 0 };
   };
   const onResizeMove = (e: RPointerEvent<HTMLDivElement>) => {
-    if (!dragging.current) return;
-    // ⑪：换手随位——左位＝宽＝光标−活动栏（48＝活动栏宽，拖拽起点基准）；右位＝侧栏右缘贴
-    // 窗口右缘，宽＝窗口宽−光标（手柄在侧栏**左**缘，往左拖＝加宽）。
-    setSideWidth(clampSide(sideRight ? window.innerWidth - e.clientX : e.clientX - 48));
+    const st = sideDrag.current;
+    if (!st) return;
+    // ⑪：换手随位——左位＝光标右移加宽；右位＝光标左移加宽（手柄在侧栏**左**缘）。
+    const delta = sideRight ? st.startX - e.clientX : e.clientX - st.startX;
+    st.nextW = clampSide(st.startW + delta);
+    if (st.raf) return;
+    st.raf = requestAnimationFrame(() => {
+      st.raf = 0;
+      rootRef.current?.style.setProperty('--ide-side', `${Math.round(st.nextW)}px`);
+    });
   };
   const onResizeUp = () => {
-    if (!dragging.current) return;
-    dragging.current = false;
-    setSideWidth((w) => { // 落盘最新值（回调版拿拖完的真值，⛔ 拿渲染快照）。
-      try { localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(w))); } catch { /* 写不进＝内存里还留着 */ }
-      return w;
-    });
+    const st = sideDrag.current;
+    if (!st) return;
+    sideDrag.current = null;
+    if (st.raf) cancelAnimationFrame(st.raf);
+    const finalW = clampSide(st.nextW);
+    rootRef.current?.style.setProperty('--ide-side', `${Math.round(finalW)}px`);
+    setSideWidth(finalW);
+    try { localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(finalW))); } catch { /* 写不进＝内存里还留着 */ }
   };
   // R667pk：分隔条过去只有 pointer 拖。键盘用户无法改侧栏宽/面板高（WCAG 2.1.1）。
   // role=separator + tabIndex=0 + 方向键；Shift 加速、Home/End 到夹紧边界，落盘与拖拽同键。
@@ -2528,24 +2545,33 @@ export default function IdeShell() {
   };
   // R382：底面板拖高（上缘横条・pointer capture 照侧栏 resizer 同款手法）。量法＝delta：高度＝
   // 起点高−（现 y−起点 y），往上拖＝加高——布局偏移变了也算得对（⛔ 再算一遍面板在窗口里的
-  // 绝对几何，那套几何一改版就漂）；实时夹紧 100–400，落盘照侧栏（回调版真值）。
-  const panelDrag = useRef<{ y: number; h: number } | null>(null);
+  // 绝对几何，那套几何一改版就漂）；实时夹紧 100–400。
+  // R1041：与侧栏同款——拖拽期只改 CSS var（rAF 合拍），松手才 setState/落盘，⛔ 每帧重渲染整壳。
+  const panelDrag = useRef<{ startY: number; startH: number; nextH: number; raf: number } | null>(null);
   const onPanelResizeDown = (e: RPointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    panelDrag.current = { y: e.clientY, h: panelHeight };
+    const measured = e.currentTarget.parentElement?.getBoundingClientRect().height ?? panelHeight;
+    panelDrag.current = { startY: e.clientY, startH: measured, nextH: measured, raf: 0 };
   };
   const onPanelResizeMove = (e: RPointerEvent<HTMLDivElement>) => {
     const st = panelDrag.current;
     if (!st) return;
-    setPanelHeight(clampPanel(st.h - (e.clientY - st.y)));
+    st.nextH = clampPanel(st.startH - (e.clientY - st.startY));
+    if (st.raf) return;
+    st.raf = requestAnimationFrame(() => {
+      st.raf = 0;
+      rootRef.current?.style.setProperty('--ide-panel-h', `${Math.round(st.nextH)}px`);
+    });
   };
   const onPanelResizeUp = () => {
-    if (!panelDrag.current) return;
+    const st = panelDrag.current;
+    if (!st) return;
     panelDrag.current = null;
-    setPanelHeight((h) => {
-      try { localStorage.setItem(PANEL_HEIGHT_KEY, String(Math.round(h))); } catch { /* 写不进＝内存里还留着 */ }
-      return h;
-    });
+    if (st.raf) cancelAnimationFrame(st.raf);
+    const finalH = clampPanel(st.nextH);
+    rootRef.current?.style.setProperty('--ide-panel-h', `${Math.round(finalH)}px`);
+    setPanelHeight(finalH);
+    try { localStorage.setItem(PANEL_HEIGHT_KEY, String(Math.round(finalH))); } catch { /* 写不进＝内存里还留着 */ }
   };
   const onPanelResizeKeyDown = (e: RKeyboardEvent<HTMLDivElement>): void => {
     if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
